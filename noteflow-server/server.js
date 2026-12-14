@@ -68,6 +68,7 @@ class DB {
       `CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, user_id TEXT, amount REAL, currency TEXT, source TEXT, status TEXT, ref TEXT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS support(id TEXT PRIMARY KEY, user_id TEXT, email TEXT, message TEXT, status TEXT DEFAULT 'open', created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)`,
+      `CREATE TABLE IF NOT EXISTS auth_codes(code_hash TEXT PRIMARY KEY, user_id TEXT, expires_at BIGINT, used BIGINT DEFAULT 0, created_at BIGINT)`,
     ];
     for (const s of stmts) await this.q(s);
     if (this.pg) { try { await this.q('SELECT 1'); } catch (e) { this.warning = 'تعذر الاتصال بـNeon: ' + e.message; } }
@@ -125,6 +126,52 @@ function readBody(req) {
 }
 const clean = (v, max = 500) => String(v == null ? '' : v).slice(0, max);
 
+
+/* ---- Google login via server page (GSI needs an authorized https origin;
+        the Android WebView runs from file://, which Google rejects) ---- */
+const sha256 = v => crypto.createHash('sha256').update(String(v)).digest('hex');
+function authPage(state) {
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيل الدخول — NoteFlow</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#050f2b,#0a2a6b 55%,#1d4ed8);color:#fff;min-height:100vh;display:grid;place-items:center}
+.card{background:#fff;color:#0f1a33;border-radius:24px;padding:32px 26px;margin:20px;max-width:380px;width:calc(100% - 40px);text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+h1{margin:0 0 6px;font-size:30px}.sub{color:#5b6b8c;margin:0 0 24px}
+#gbtn{display:flex;justify-content:center;min-height:44px}
+#msg{margin-top:18px;color:#5b6b8c;min-height:22px}
+#back{display:none;margin-top:14px;background:#0a2a6b;color:#fff;text-decoration:none;padding:14px 20px;border-radius:14px;font-weight:700}</style>
+<div class="card"><h1>NoteFlow</h1><p class="sub">التقط • نظّم • أنجز</p>
+<p>سجّل دخولك بحساب Google لحفظ ملاحظاتك ومزامنتها.</p>
+<div id="gbtn"></div><div id="msg">جارٍ التحميل…</div>
+<a id="back" href="#">العودة إلى تطبيق NoteFlow</a></div>
+<script>
+const STATE=${JSON.stringify(state)};
+const msg=document.getElementById('msg');
+function fail(t){msg.textContent=t}
+window.onload=()=>{
+ if(!window.google||!google.accounts){fail('تعذّر تحميل Google. تحقق من الإنترنت ثم حدّث الصفحة.');return}
+ google.accounts.id.initialize({client_id:${JSON.stringify(GOOGLE_CLIENT_ID)},callback:async resp=>{
+  msg.textContent='جارٍ تسجيل الدخول…';
+  try{
+   const r=await fetch('/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({idToken:resp.credential,state:STATE,mode:'code'})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.code)throw new Error(d.error||'تعذّر تسجيل الدخول');
+   const deep='noteflow://auth?code='+encodeURIComponent(d.code)+'&state='+encodeURIComponent(STATE);
+   const back=document.getElementById('back');back.href=deep;back.style.display='block';
+   msg.textContent='تم تسجيل الدخول ✓ جارٍ العودة إلى التطبيق…';
+   location.href=deep;
+  }catch(e){fail(e.message||'تعذّر تسجيل الدخول، حاول مرة أخرى.')}
+ }});
+ google.accounts.id.renderButton(document.getElementById('gbtn'),
+   {theme:'outline',size:'large',width:320,text:'continue_with',locale:'ar'});
+ msg.textContent='';
+};
+</script></html>`;
+}
+
 /* ---------------- routes ---------------- */
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -141,6 +188,48 @@ async function handle(req, res) {
   if (p === '/' ) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>NoteFlow</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h1>NoteFlow 📝</h1><p>خادم تطبيق المفكرة يعمل.</p><p><a href="/api/health">حالة الخادم</a></p></body></html>');
+  }
+
+
+  if (p === '/auth/google' && req.method === 'GET') {
+    const state = clean(url.searchParams.get('state') || '', 128);
+    if (!GOOGLE_CLIENT_ID || !/^[A-Za-z0-9_-]{16,128}$/.test(state)) {
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>NoteFlow</h2><p>رابط تسجيل الدخول غير صالح. افتح التطبيق وحاول مرة أخرى.</p></body></html>');
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(authPage(state));
+  }
+
+  // Exchange the one-time code from the deep link for the real session.
+  if (p === '/api/auth/exchange' && req.method === 'POST') {
+    const b = await readBody(req);
+    const code = clean(b.code || '', 200);
+    if (!code) return send(res, 400, { error: 'رمز الدخول مطلوب' });
+    const rows = await db.q('SELECT * FROM auth_codes WHERE code_hash=?', [sha256(code)]);
+    const row = rows[0];
+    if (!row || Number(row.used) || Number(row.expires_at) < now())
+      return send(res, 401, { error: 'انتهى رمز الدخول أو استُخدم. حاول تسجيل الدخول من التطبيق مرة أخرى.' });
+    // burn it first: one-time only, even if a later step fails
+    await db.q('UPDATE auth_codes SET used=1 WHERE code_hash=?', [sha256(code)]);
+    const urows = await db.q('SELECT * FROM users WHERE id=?', [row.user_id]);
+    const u = urows[0];
+    if (!u) return send(res, 401, { error: 'الحساب غير موجود' });
+    if (Number(u.suspended)) return send(res, 403, { error: 'الحساب موقوف' });
+    if (b.mode === 'code') {
+      // App flow: never put the 90-day session in a deep link. Issue a
+      // one-time code (5 min, stored hashed); the app exchanges it over https.
+      if (!/^[A-Za-z0-9_-]{16,128}$/.test(clean(b.state || '', 128)))
+        return send(res, 400, { error: 'طلب دخول غير صالح' });
+      const code = crypto.randomBytes(32).toString('base64url');
+      await db.q('DELETE FROM auth_codes WHERE expires_at<?', [now()]);
+      await db.q('INSERT INTO auth_codes(code_hash,user_id,expires_at,used,created_at) VALUES(?,?,?,?,?)',
+        [sha256(code), u.id, now() + 5 * 60 * 1000, 0, now()]);
+      return send(res, 200, { code });
+    }
+    const token = sign({ sub: u.id, exp: now() + 90 * 24 * 3600 * 1000 });
+    return send(res, 200, { token, user: await publicUser(u) });
   }
 
   // Google sign-in: verify ID token with Google, upsert user
@@ -160,6 +249,17 @@ async function handle(req, res) {
         [u.id, u.google_sub, u.email, u.name, u.picture, u.role, 0, u.created_at]);
     }
     if (Number(u.suspended)) return send(res, 403, { error: 'الحساب موقوف' });
+    if (b.mode === 'code') {
+      // App flow: never put the 90-day session in a deep link. Issue a
+      // one-time code (5 min, stored hashed); the app exchanges it over https.
+      if (!/^[A-Za-z0-9_-]{16,128}$/.test(clean(b.state || '', 128)))
+        return send(res, 400, { error: 'طلب دخول غير صالح' });
+      const code = crypto.randomBytes(32).toString('base64url');
+      await db.q('DELETE FROM auth_codes WHERE expires_at<?', [now()]);
+      await db.q('INSERT INTO auth_codes(code_hash,user_id,expires_at,used,created_at) VALUES(?,?,?,?,?)',
+        [sha256(code), u.id, now() + 5 * 60 * 1000, 0, now()]);
+      return send(res, 200, { code });
+    }
     const token = sign({ sub: u.id, exp: now() + 90 * 24 * 3600 * 1000 });
     return send(res, 200, { token, user: await publicUser(u) });
   }

@@ -17,6 +17,10 @@ async function j(path, opts = {}) {
     const unauth = await j('/api/notes'); assert.strictEqual(unauth.status, 401); console.log('notes require auth ok');
     const g = await j('/api/auth/google', { method: 'POST', body: JSON.stringify({ idToken: 'x' }) });
     assert.strictEqual(g.status, 503); console.log('google not-configured returns 503 (no fake login) ok');
+    const page = await fetch(base + '/auth/google?state=abcdefghijklmnop1234');
+    assert.strictEqual(page.status, 400); console.log('auth page without client id returns 400 ok');
+    const exch = await j('/api/auth/exchange', { method: 'POST', body: JSON.stringify({ code: 'nope' }) });
+    assert.strictEqual(exch.status, 401); console.log('exchange rejects unknown code ok');
     const sup = await j('/api/support', { method: 'POST', body: JSON.stringify({ email: 'a@b.c', message: 'test' }) });
     assert.strictEqual(sup.body.ok, true); console.log('support ok');
     const adm = await j('/api/admin/stats'); assert.strictEqual(adm.status, 401); console.log('admin protected ok');
