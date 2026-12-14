@@ -15,6 +15,7 @@ const tls = require('tls');
 const path = require('path');
 
 const PORT = process.env.PORT || 8080;
+let apkCache = null; // APK التطبيق لفك ترميزه مرة واحدة عند أول تنزيل
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const nowISO = () => new Date().toISOString();
 
@@ -345,7 +346,23 @@ async function route(req, res) {
     return res.end('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>خادم البحّار</title></head>' +
       '<body style="font-family:system-ui;background:#06283d;color:#fff;text-align:center;padding:60px 20px">' +
       '<div style="font-size:64px">⚓</div><h1>خادم تطبيق البحّار يعمل</h1>' +
+      '<p><a style="color:#f6cf6b;font-size:20px" href="/sailor-app.apk">تنزيل تطبيق البحّار</a></p>' +
       '<p>قاعدة البيانات: ' + db.kind + '</p><p><a style="color:#f6cf6b" href="/api/health">فحص الحالة</a></p></body></html>');
+  }
+  if ((p === '/sailor-app.apk' || p === '/download') && (method === 'GET' || method === 'HEAD')) {
+    try {
+      if (!apkCache) {
+        const b64 = fs.readFileSync(path.join(__dirname, 'sailor-app.apk.b64'), 'utf8').replace(/\s+/g, '');
+        apkCache = Buffer.from(b64, 'base64');
+      }
+    } catch (e) { return send(res, 404, { error: 'apk not available' }); }
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Disposition': 'attachment; filename="sailor-app.apk"',
+      'Content-Length': apkCache.length,
+      'Cache-Control': 'public, max-age=3600',
+    });
+    return res.end(method === 'HEAD' ? undefined : apkCache);
   }
   if (!p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
   if (!rateLimit('ip:' + ip, 1200, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظر قليلاً' });
@@ -548,7 +565,8 @@ async function route(req, res) {
 
   /* --- سجل الصيد: مشاركة عامة لجميع المستخدمين، دون خاص --- */
   if (p === '/api/catches/public' && method === 'GET') {
-    if (needAuth()) return;
+    /* مشاركة عامة فعلاً: تُعرض دون تسجيل دخول، فلا تنكسر بجلسة قديمة */
+
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '100', 10)));
     const rows = (await db.query(
       'SELECT c.id,c.user_id,u.name,c.type,c.weight,c.count,c.place,c.when_at,c.notes,c.photo,c.created_at ' +
