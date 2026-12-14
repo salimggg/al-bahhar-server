@@ -134,7 +134,8 @@ async function handle(req, res) {
   if (p === '/api/health') {
     const users = await db.q('SELECT COUNT(*) AS c FROM users');
     return send(res, 200, { ok: true, app: 'NoteFlow', version: '1.0', db: db.kind, dbWarning: db.warning || undefined,
-      googleLogin: !!GOOGLE_CLIENT_ID, playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
+      googleLogin: !!GOOGLE_CLIENT_ID, googleClientId: GOOGLE_CLIENT_ID || undefined,
+      playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
       freeLimit: FREE_LIMIT, priceUsd: PRICE, users: Number(users[0].c) });
   }
   if (p === '/' ) {
