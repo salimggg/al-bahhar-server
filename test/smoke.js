@@ -83,6 +83,9 @@ function assert(cond, label) {
     assert(c.status === 201, 'add catch');
     const catches = await call('GET', '/api/catches', null, tok);
     assert(catches.j.catches.length === 1, 'list catches');
+    const pub = await call('GET', '/api/catches/public', null, atok);
+    assert(pub.j.catches.length === 1 && pub.j.catches[0].name === 'بحّار' && pub.j.catches[0].type === 'كنعد',
+      'public catch sharing: other user sees the catch');
 
     const sp = await call('POST', '/api/spots', { name: 'شعاب', lat: 23.6, lon: 58.6 }, tok);
     assert(sp.status === 201, 'add spot');

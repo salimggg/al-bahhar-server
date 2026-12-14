@@ -546,7 +546,16 @@ async function route(req, res) {
     return send(res, 200, { ok: true });
   }
 
-  /* --- سجل الصيد --- */
+  /* --- سجل الصيد: مشاركة عامة لجميع المستخدمين، دون خاص --- */
+  if (p === '/api/catches/public' && method === 'GET') {
+    if (needAuth()) return;
+    const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '100', 10)));
+    const rows = (await db.query(
+      'SELECT c.id,c.user_id,u.name,c.type,c.weight,c.count,c.place,c.when_at,c.notes,c.photo,c.created_at ' +
+      'FROM catches c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC LIMIT ?',
+      [limit])).rows;
+    return send(res, 200, { catches: rows });
+  }
   if (p === '/api/catches' && method === 'GET') {
     if (needAuth()) return;
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '100', 10)));
@@ -569,7 +578,9 @@ async function route(req, res) {
   }
   if ((m = p.match(/^\/api\/catches\/(\d+)$/)) && method === 'DELETE') {
     if (needAuth()) return;
-    const r = await db.query('DELETE FROM catches WHERE id=? AND user_id=?', [m[1], me.id]);
+    const r = me.is_admin
+      ? await db.query('DELETE FROM catches WHERE id=?', [m[1]])
+      : await db.query('DELETE FROM catches WHERE id=? AND user_id=?', [m[1], me.id]);
     return send(res, r.changes ? 200 : 404, { ok: !!r.changes });
   }
 
