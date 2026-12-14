@@ -349,6 +349,17 @@ async function route(req, res) {
       '<p><a style="color:#f6cf6b;font-size:20px" href="/sailor-app.apk">تنزيل تطبيق البحّار</a></p>' +
       '<p>قاعدة البيانات: ' + db.kind + '</p><p><a style="color:#f6cf6b" href="/api/health">فحص الحالة</a></p></body></html>');
   }
+  if (p === '/update.json' && (method === 'GET' || method === 'HEAD')) {
+    let manifest;
+    try { manifest = fs.readFileSync(path.join(__dirname, 'update.json'), 'utf8'); }
+    catch (e) { return send(res, 404, { error: 'update manifest not available' }); }
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(manifest),
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+    });
+    return res.end(method === 'HEAD' ? undefined : manifest);
+  }
   if ((p === '/sailor-app.apk' || p === '/download') && (method === 'GET' || method === 'HEAD')) {
     try {
       if (!apkCache) {
