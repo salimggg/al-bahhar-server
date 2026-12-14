@@ -71,6 +71,7 @@ class DB {
       `CREATE TABLE IF NOT EXISTS announcements(id TEXT PRIMARY KEY, title TEXT, body TEXT, active BIGINT DEFAULT 1, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS pending_grants(email TEXT PRIMARY KEY, days BIGINT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, user_id TEXT, note_count BIGINT DEFAULT 0, data TEXT, created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS purged_notes(id TEXT, user_id TEXT, purged_at BIGINT, PRIMARY KEY(id, user_id))`,
       `CREATE TABLE IF NOT EXISTS auth_codes(code_hash TEXT PRIMARY KEY, user_id TEXT, expires_at BIGINT, used BIGINT DEFAULT 0, created_at BIGINT)`,
     ];
     for (const s of stmts) await this.q(s);
@@ -283,7 +284,7 @@ async function handle(req, res) {
   if (p === '/api/me' && req.method === 'GET') { if (needAuth()) return; return send(res, 200, { user: await publicUser(me) }); }
   if (p === '/api/me' && req.method === 'DELETE') { // delete account + all data
     if (needAuth()) return;
-    for (const t of ['notes', 'subscriptions', 'payments', 'support', 'backups']) await db.q(`DELETE FROM ${t} WHERE user_id=?`, [me.id]);
+    for (const t of ['notes', 'subscriptions', 'payments', 'support', 'backups', 'purged_notes']) await db.q(`DELETE FROM ${t} WHERE user_id=?`, [me.id]);
     await db.q('DELETE FROM users WHERE id=?', [me.id]);
     return send(res, 200, { ok: true });
   }
@@ -297,7 +298,18 @@ async function handle(req, res) {
   if (p === '/api/notes/sync' && req.method === 'POST') {
     if (needAuth()) return;
     const b = await readBody(req);
-    const incoming = Array.isArray(b.notes) ? b.notes.slice(0, 5000) : [];
+    const incomingAll = Array.isArray(b.notes) ? b.notes.slice(0, 5000) : [];
+    // Permanent-delete tombstones: once purged from trash, a note must
+    // never come back, whatever any device re-uploads.
+    const purgedIn = (Array.isArray(b.purged) ? b.purged : []).map(x => clean(x, 64)).filter(Boolean).slice(0, 5000);
+    for (const pid of purgedIn) {
+      const ex = await db.q('SELECT id FROM purged_notes WHERE id=? AND user_id=?', [pid, me.id]);
+      if (!ex.length) await db.q('INSERT INTO purged_notes(id,user_id,purged_at) VALUES(?,?,?)', [pid, me.id, now()]);
+      await db.q('DELETE FROM notes WHERE id=? AND user_id=?', [pid, me.id]);
+    }
+    const tombRows = await db.q('SELECT id FROM purged_notes WHERE user_id=?', [me.id]);
+    const tomb = new Set(tombRows.map(r => r.id));
+    const incoming = incomingAll.filter(n => !tomb.has(clean(n.id, 64)));
     const pu = await publicUser(me);
     const active = incoming.filter(n => !n.deleted_at).length;
     if (!pu.premium && active > FREE_LIMIT)
@@ -313,10 +325,16 @@ async function handle(req, res) {
       else
         await db.q('INSERT INTO notes(title,body,folder,tags,pinned,favorite,archived,locked,deleted_at,created_at,updated_at,id,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [...vals, id, me.id]);
     }
-    // purge trash older than 30 days
+    // purge trash older than 30 days, leaving tombstones so other
+    // devices drop their copies instead of re-uploading them
+    const oldTrash = await db.q('SELECT id FROM notes WHERE user_id=? AND deleted_at>0 AND deleted_at<?', [me.id, now() - 30 * 24 * 3600 * 1000]);
+    for (const r of oldTrash) if (!tomb.has(r.id)) {
+      await db.q('INSERT INTO purged_notes(id,user_id,purged_at) VALUES(?,?,?)', [r.id, me.id, now()]);
+      tomb.add(r.id);
+    }
     await db.q('DELETE FROM notes WHERE user_id=? AND deleted_at>0 AND deleted_at<?', [me.id, now() - 30 * 24 * 3600 * 1000]);
     const rows = await db.q('SELECT * FROM notes WHERE user_id=? ORDER BY updated_at DESC', [me.id]);
-    return send(res, 200, { ok: true, notes: rows, user: await publicUser(me) });
+    return send(res, 200, { ok: true, notes: rows, purged: [...tomb], user: await publicUser(me) });
   }
 
   // Premium cloud backup snapshots (free plan: 402, never fake)
