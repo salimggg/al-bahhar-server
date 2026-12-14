@@ -63,16 +63,21 @@ class DB {
   async init() {
     const stmts = [
       `CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, google_sub TEXT UNIQUE, email TEXT UNIQUE, name TEXT, picture TEXT, role TEXT DEFAULT 'user', suspended BIGINT DEFAULT 0, created_at BIGINT)`,
-      `CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, user_id TEXT, title TEXT, body TEXT, folder TEXT, tags TEXT, pinned BIGINT DEFAULT 0, favorite BIGINT DEFAULT 0, archived BIGINT DEFAULT 0, deleted_at BIGINT DEFAULT 0, created_at BIGINT, updated_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, user_id TEXT, title TEXT, body TEXT, folder TEXT, tags TEXT, pinned BIGINT DEFAULT 0, favorite BIGINT DEFAULT 0, archived BIGINT DEFAULT 0, locked BIGINT DEFAULT 0, deleted_at BIGINT DEFAULT 0, created_at BIGINT, updated_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, user_id TEXT, plan TEXT, status TEXT, source TEXT, purchase_token TEXT, started_at BIGINT, expires_at BIGINT, updated_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, user_id TEXT, amount REAL, currency TEXT, source TEXT, status TEXT, ref TEXT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS support(id TEXT PRIMARY KEY, user_id TEXT, email TEXT, message TEXT, status TEXT DEFAULT 'open', created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)`,
       `CREATE TABLE IF NOT EXISTS announcements(id TEXT PRIMARY KEY, title TEXT, body TEXT, active BIGINT DEFAULT 1, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS pending_grants(email TEXT PRIMARY KEY, days BIGINT, created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, user_id TEXT, note_count BIGINT DEFAULT 0, data TEXT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS auth_codes(code_hash TEXT PRIMARY KEY, user_id TEXT, expires_at BIGINT, used BIGINT DEFAULT 0, created_at BIGINT)`,
     ];
     for (const s of stmts) await this.q(s);
+    // migration: locked notes (premium) on pre-existing databases
+    try { await this.q(this.pg
+      ? 'ALTER TABLE notes ADD COLUMN IF NOT EXISTS locked BIGINT DEFAULT 0'
+      : 'ALTER TABLE notes ADD COLUMN locked BIGINT DEFAULT 0'); } catch (e) { /* column exists */ }
     if (this.pg) { try { await this.q('SELECT 1'); } catch (e) { this.warning = 'تعذر الاتصال بـNeon: ' + e.message; } }
   }
 }
@@ -278,7 +283,7 @@ async function handle(req, res) {
   if (p === '/api/me' && req.method === 'GET') { if (needAuth()) return; return send(res, 200, { user: await publicUser(me) }); }
   if (p === '/api/me' && req.method === 'DELETE') { // delete account + all data
     if (needAuth()) return;
-    for (const t of ['notes', 'subscriptions', 'payments', 'support']) await db.q(`DELETE FROM ${t} WHERE user_id=?`, [me.id]);
+    for (const t of ['notes', 'subscriptions', 'payments', 'support', 'backups']) await db.q(`DELETE FROM ${t} WHERE user_id=?`, [me.id]);
     await db.q('DELETE FROM users WHERE id=?', [me.id]);
     return send(res, 200, { ok: true });
   }
@@ -300,18 +305,50 @@ async function handle(req, res) {
     for (const n of incoming) {
       const id = clean(n.id, 64); if (!id) continue;
       const vals = [clean(n.title, 300), clean(n.body, 200000), clean(n.folder, 100), clean(n.tags, 300),
-        n.pinned ? 1 : 0, n.favorite ? 1 : 0, n.archived ? 1 : 0, Number(n.deleted_at) || 0,
+        n.pinned ? 1 : 0, n.favorite ? 1 : 0, n.archived ? 1 : 0, n.locked ? 1 : 0, Number(n.deleted_at) || 0,
         Number(n.created_at) || now(), Number(n.updated_at) || now()];
       const existing = await db.q('SELECT id FROM notes WHERE id=? AND user_id=?', [id, me.id]);
       if (existing.length)
-        await db.q('UPDATE notes SET title=?,body=?,folder=?,tags=?,pinned=?,favorite=?,archived=?,deleted_at=?,created_at=?,updated_at=? WHERE id=? AND user_id=?', [...vals, id, me.id]);
+        await db.q('UPDATE notes SET title=?,body=?,folder=?,tags=?,pinned=?,favorite=?,archived=?,locked=?,deleted_at=?,created_at=?,updated_at=? WHERE id=? AND user_id=?', [...vals, id, me.id]);
       else
-        await db.q('INSERT INTO notes(title,body,folder,tags,pinned,favorite,archived,deleted_at,created_at,updated_at,id,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', [...vals, id, me.id]);
+        await db.q('INSERT INTO notes(title,body,folder,tags,pinned,favorite,archived,locked,deleted_at,created_at,updated_at,id,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [...vals, id, me.id]);
     }
     // purge trash older than 30 days
     await db.q('DELETE FROM notes WHERE user_id=? AND deleted_at>0 AND deleted_at<?', [me.id, now() - 30 * 24 * 3600 * 1000]);
     const rows = await db.q('SELECT * FROM notes WHERE user_id=? ORDER BY updated_at DESC', [me.id]);
     return send(res, 200, { ok: true, notes: rows, user: await publicUser(me) });
+  }
+
+  // Premium cloud backup snapshots (free plan: 402, never fake)
+  if (p === '/api/backup' && req.method === 'POST') {
+    if (needAuth()) return;
+    const pu = await publicUser(me);
+    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بدولار واحد شهرياً' });
+    const b = await readBody(req);
+    const list = Array.isArray(b.notes) ? b.notes.slice(0, 5000) : [];
+    const id = uid();
+    await db.q('INSERT INTO backups(id,user_id,note_count,data,created_at) VALUES(?,?,?,?,?)',
+      [id, me.id, list.filter(n => !n.deleted_at).length, JSON.stringify(list).slice(0, 6000000), now()]);
+    const old = await db.q('SELECT id FROM backups WHERE user_id=? ORDER BY created_at DESC', [me.id]);
+    for (const o of old.slice(10)) await db.q('DELETE FROM backups WHERE id=? AND user_id=?', [o.id, me.id]);
+    return send(res, 200, { ok: true, id });
+  }
+  if (p === '/api/backups' && req.method === 'GET') {
+    if (needAuth()) return;
+    const pu = await publicUser(me);
+    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بدولار واحد شهرياً' });
+    const rows = await db.q('SELECT id,note_count,created_at FROM backups WHERE user_id=? ORDER BY created_at DESC', [me.id]);
+    return send(res, 200, { backups: rows.map(r => ({ id: r.id, noteCount: Number(r.note_count), created_at: Number(r.created_at) })) });
+  }
+  if (p === '/api/backup/restore' && req.method === 'POST') {
+    if (needAuth()) return;
+    const pu = await publicUser(me);
+    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بدولار واحد شهرياً' });
+    const b = await readBody(req);
+    const rows = await db.q('SELECT data FROM backups WHERE id=? AND user_id=?', [clean(b.id, 64), me.id]);
+    if (!rows.length) return send(res, 404, { error: 'النسخة الاحتياطية غير موجودة' });
+    let list = []; try { list = JSON.parse(rows[0].data || '[]'); } catch {}
+    return send(res, 200, { ok: true, notes: Array.isArray(list) ? list : [] });
   }
 
   // Subscription: verify Google Play purchase (never fake-activate)
