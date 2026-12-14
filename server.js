@@ -16,6 +16,7 @@ const path = require('path');
 
 const PORT = process.env.PORT || 8080;
 let apkCache = null; // APK التطبيق لفك ترميزه مرة واحدة عند أول تنزيل
+let noteflowApkCache = null;
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const nowISO = () => new Date().toISOString();
 
@@ -446,6 +447,21 @@ async function route(req, res) {
       'Cache-Control': 'public, max-age=3600',
     });
     return res.end(method === 'HEAD' ? undefined : apkCache);
+  }
+  if (p === '/noteflow-app.apk' && (method === 'GET' || method === 'HEAD')) {
+    try {
+      if (!noteflowApkCache) {
+        const b64 = fs.readFileSync(path.join(__dirname, 'noteflow-app.apk.b64'), 'utf8').replace(/\s+/g, '');
+        noteflowApkCache = Buffer.from(b64, 'base64');
+      }
+    } catch (e) { return send(res, 404, { error: 'apk not available' }); }
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Disposition': 'attachment; filename="noteflow-app.apk"',
+      'Content-Length': noteflowApkCache.length,
+      'Cache-Control': 'public, max-age=3600',
+    });
+    return res.end(method === 'HEAD' ? undefined : noteflowApkCache);
   }
   if (!p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
   if (!rateLimit('ip:' + ip, 1200, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظر قليلاً' });
