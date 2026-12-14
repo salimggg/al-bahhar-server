@@ -304,7 +304,7 @@ async function handle(req, res) {
       return send(res, 402, { error: `الخطة المجانية حتى ${FREE_LIMIT} ملاحظة. اشترك بدولار واحد شهرياً لملاحظات غير محدودة.`, freeLimit: FREE_LIMIT });
     for (const n of incoming) {
       const id = clean(n.id, 64); if (!id) continue;
-      const vals = [clean(n.title, 300), clean(n.body, 200000), clean(n.folder, 100), clean(n.tags, 300),
+      const vals = [clean(n.title, 300), clean(n.body, 3000000), clean(n.folder, 100), clean(n.tags, 300),
         n.pinned ? 1 : 0, n.favorite ? 1 : 0, n.archived ? 1 : 0, n.locked ? 1 : 0, Number(n.deleted_at) || 0,
         Number(n.created_at) || now(), Number(n.updated_at) || now()];
       const existing = await db.q('SELECT id FROM notes WHERE id=? AND user_id=?', [id, me.id]);
