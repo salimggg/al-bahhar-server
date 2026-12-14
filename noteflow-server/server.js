@@ -69,6 +69,7 @@ class DB {
       `CREATE TABLE IF NOT EXISTS support(id TEXT PRIMARY KEY, user_id TEXT, email TEXT, message TEXT, status TEXT DEFAULT 'open', created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)`,
       `CREATE TABLE IF NOT EXISTS announcements(id TEXT PRIMARY KEY, title TEXT, body TEXT, active BIGINT DEFAULT 1, created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS pending_grants(email TEXT PRIMARY KEY, days BIGINT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS auth_codes(code_hash TEXT PRIMARY KEY, user_id TEXT, expires_at BIGINT, used BIGINT DEFAULT 0, created_at BIGINT)`,
     ];
     for (const s of stmts) await this.q(s);
@@ -248,6 +249,11 @@ async function handle(req, res) {
         role: ADMIN_EMAILS.includes((info.email || '').toLowerCase()) ? 'admin' : 'user', suspended: 0, created_at: now() };
       await db.q('INSERT INTO users(id,google_sub,email,name,picture,role,suspended,created_at) VALUES(?,?,?,?,?,?,?,?)',
         [u.id, u.google_sub, u.email, u.name, u.picture, u.role, 0, u.created_at]);
+      const pg = await db.q('SELECT * FROM pending_grants WHERE email=?', [(u.email||'').toLowerCase()]);
+      if (pg[0]) { const exp = now() + Number(pg[0].days) * 24 * 3600 * 1000;
+        await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+          [uid(), u.id, 'premium', 'active', 'admin', '', now(), exp, now()]);
+        await db.q('DELETE FROM pending_grants WHERE email=?', [(u.email||'').toLowerCase()]); }
     }
     if (Number(u.suspended)) return send(res, 403, { error: 'الحساب موقوف' });
     if (b.mode === 'code') {
@@ -410,12 +416,22 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
         await db.q('UPDATE users SET suspended=? WHERE id=?', [b.suspended ? 1 : 0, clean(b.userId, 64)]);
         return send(res, 200, { ok: true });
       }
-      if (p === '/api/admin/grant-premium') { // manual grant (support/testing), recorded as payment source=admin
-        const days = Math.min(366, Math.max(1, parseInt(b.days || '30', 10)));
-        const exp = now() + days * 24 * 3600 * 1000;
+      if (p === '/api/admin/grant-premium') { // free Premium grant by userId or email (admin only)
+        const days = Math.min(3660, Math.max(1, parseInt(b.days || '30', 10)));
+        let target = null;
+        if (b.email) { const rows = await db.q('SELECT * FROM users WHERE lower(email)=?', [clean(b.email,200).trim().toLowerCase()]); target = rows[0] || null;
+          if (!target) { const em = clean(b.email,200).trim().toLowerCase();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return send(res, 400, { error: 'إيميل غير صحيح' });
+            await db.q(db.pg ? 'INSERT INTO pending_grants(email,days,created_at) VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET days=pending_grants.days+EXCLUDED.days'
+              : 'INSERT INTO pending_grants(email,days,created_at) VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET days=days+excluded.days', [em, days, now()]);
+            return send(res, 200, { ok: true, pending: true, email: em, days }); } }
+        else if (b.userId) { const rows = await db.q('SELECT * FROM users WHERE id=?', [clean(b.userId,64)]); target = rows[0] || null; }
+        if (!target) return send(res, 404, { error: 'المستخدم غير موجود' });
+        const cur = await premiumUntil(target.id);
+        const exp = Math.max(now(), cur) + days * 24 * 3600 * 1000;
         await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
-          [uid(), clean(b.userId, 64), 'premium', 'active', 'admin', '', now(), exp, now()]);
-        return send(res, 200, { ok: true, expiresAt: exp });
+          [uid(), target.id, 'premium', 'active', 'admin', '', now(), exp, now()]);
+        return send(res, 200, { ok: true, email: target.email, expiresAt: exp });
       }
       if (p === '/api/admin/announce') {
         if (!clean(b.title, 200) || !clean(b.body, 2000)) return send(res, 400, { error: 'اكتب عنوان الإشعار ونصه' });
