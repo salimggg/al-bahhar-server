@@ -68,6 +68,7 @@ class DB {
       `CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, user_id TEXT, amount REAL, currency TEXT, source TEXT, status TEXT, ref TEXT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS support(id TEXT PRIMARY KEY, user_id TEXT, email TEXT, message TEXT, status TEXT DEFAULT 'open', created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)`,
+      `CREATE TABLE IF NOT EXISTS announcements(id TEXT PRIMARY KEY, title TEXT, body TEXT, active BIGINT DEFAULT 1, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS auth_codes(code_hash TEXT PRIMARY KEY, user_id TEXT, expires_at BIGINT, used BIGINT DEFAULT 0, created_at BIGINT)`,
     ];
     for (const s of stmts) await this.q(s);
@@ -325,12 +326,52 @@ async function handle(req, res) {
     return send(res, 200, { user: await publicUser(me), subscriptions: rows, payments: pays, product: PLAY_PRODUCT, priceUsd: PRICE });
   }
 
+
+/* Support messages are forwarded to the admin inbox by email (Resend).
+   The admin address lives only in server env (SUPPORT_EMAIL or the first
+   ADMIN_EMAILS entry) and is never sent to users; Reply-To is the user. */
+async function forwardSupportEmail(fromEmail, message) {
+  const to = process.env.SUPPORT_EMAIL || ADMIN_EMAILS[0] || '';
+  const key = process.env.RESEND_API_KEY || '';
+  if (!to || !key) return false;
+  try {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: process.env.SUPPORT_FROM || 'NoteFlow Support <onboarding@resend.dev>',
+        to: [to], reply_to: fromEmail || undefined,
+        subject: 'رسالة دعم جديدة من NoteFlow',
+        text: 'من: ' + (fromEmail || 'زائر') + '\n\n' + message }) });
+    return r.ok;
+  } catch { return false; }
+}
+const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>سياسة الخصوصية — NoteFlow</title>
+<body style="font-family:sans-serif;max-width:720px;margin:auto;padding:24px;line-height:1.9">
+<h1>سياسة الخصوصية — NoteFlow</h1>
+<p>آخر تحديث: 14 ديسمبر 2026</p>
+<h3>ما الذي نجمعه؟</h3><p>عند تسجيل الدخول بحساب Google نجمع اسمك وبريدك الإلكتروني وصورة حسابك. ونحفظ ملاحظاتك (النصوص والصور والروابط والمجلدات) في قاعدة بيانات آمنة لكي تتزامن بين أجهزتك. لا نجمع كلمة مرورك أبداً.</p>
+<h3>كيف نستخدم بياناتك؟</h3><p>فقط لتشغيل حسابك ومزامنة ملاحظاتك والرد على رسائل الدعم وإدارة اشتراكك. لا نبيع بياناتك ولا نشاركها مع أي طرف ثالث للإعلان.</p>
+<h3>ملاحظاتك ملكك</h3><p>كل مستخدم يرى ملاحظاته فقط. عند تسجيل الخروج تُمسح ملاحظاتك من الهاتف وتبقى في حسابك، وتعود عند الدخول بنفس البريد.</p>
+<h3>الاشتراك</h3><p>الاشتراك المميز بدولار واحد شهرياً عبر Google Play، ويمكن إلغاؤه في أي وقت من متجر Play. لا نحفظ بيانات بطاقتك.</p>
+<h3>حذف حسابك</h3><p>يمكنك حذف حسابك وكل بياناتك نهائياً من داخل التطبيق: الإعدادات ← حذف الحساب وكل البيانات.</p>
+<h3>التواصل</h3><p>لأي سؤال عن الخصوصية راسلنا من قسم «المساعدة والدعم» داخل التطبيق، وسيصلك الرد على بريدك.</p>
+<hr><div dir="ltr" style="text-align:left"><h2>Privacy Policy — NoteFlow</h2>
+<p>When you sign in with Google we collect your name, email and profile picture, and store your notes in a secure database to sync across your devices. We never collect your password, never sell your data, and never share it for advertising. Your notes are visible only to you; signing out removes them from the phone and they return when you sign in with the same email. Premium is $1/month via Google Play and can be cancelled anytime; we never store card details. You can delete your account and all data permanently inside the app (Settings). For privacy questions, contact us from Help &amp; Support in the app.</p></div>
+</body></html>`;
+
+  if (p === '/privacy' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PRIVACY_HTML); }
+  if (p === '/api/announcements' && req.method === 'GET') {
+    const rows = await db.q('SELECT id,title,body,created_at FROM announcements WHERE active=1 ORDER BY created_at DESC');
+    return send(res, 200, { announcements: rows.slice(0, 20) });
+  }
   if (p === '/api/support' && req.method === 'POST') {
     const b = await readBody(req);
     if (!clean(b.message, 2000)) return send(res, 400, { error: 'اكتب رسالتك' });
+    const fromEmail = me ? me.email : clean(b.email, 200);
     await db.q('INSERT INTO support(id,user_id,email,message,status,created_at) VALUES(?,?,?,?,?,?)',
-      [uid(), me ? me.id : '', me ? me.email : clean(b.email, 200), clean(b.message, 2000), 'open', now()]);
-    return send(res, 200, { ok: true });
+      [uid(), me ? me.id : '', fromEmail, clean(b.message, 2000), 'open', now()]);
+    const emailed = await forwardSupportEmail(fromEmail, clean(b.message, 2000));
+    return send(res, 200, { ok: true, emailed });
   }
 
   /* ---------------- admin ---------------- */
@@ -343,7 +384,9 @@ async function handle(req, res) {
         db.q("SELECT COUNT(*) AS c FROM subscriptions WHERE status='active' AND expires_at>?", [now()]),
         db.q("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE status='paid' AND created_at>?", [now() - 30 * 24 * 3600 * 1000])]);
       return send(res, 200, { users: Number(users[0].c), notes: Number(notes[0].c),
-        activeSubscribers: Number(subs[0].c), monthlyRevenueUsd: Number(rev[0].s), db: db.kind, priceUsd: PRICE, freeLimit: FREE_LIMIT });
+        activeSubscribers: Number(subs[0].c), monthlyRevenueUsd: Number(rev[0].s), db: db.kind, priceUsd: PRICE, freeLimit: FREE_LIMIT,
+        totalRevenueUsd: Number((await db.q("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE status='paid'"))[0].s),
+        openSupport: Number((await db.q("SELECT COUNT(*) AS c FROM support WHERE status='open'"))[0].c) });
     }
     if (p === '/api/admin/users') {
       const q = clean(url.searchParams.get('q') || '', 100).toLowerCase();
@@ -373,6 +416,20 @@ async function handle(req, res) {
         await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
           [uid(), clean(b.userId, 64), 'premium', 'active', 'admin', '', now(), exp, now()]);
         return send(res, 200, { ok: true, expiresAt: exp });
+      }
+      if (p === '/api/admin/announce') {
+        if (!clean(b.title, 200) || !clean(b.body, 2000)) return send(res, 400, { error: 'اكتب عنوان الإشعار ونصه' });
+        const id = uid();
+        await db.q('INSERT INTO announcements(id,title,body,active,created_at) VALUES(?,?,?,1,?)', [id, clean(b.title, 200), clean(b.body, 2000), now()]);
+        return send(res, 200, { ok: true, id });
+      }
+      if (p === '/api/admin/announce-delete') {
+        await db.q('UPDATE announcements SET active=0 WHERE id=?', [clean(b.id, 64)]);
+        return send(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/support-close') {
+        await db.q("UPDATE support SET status='closed' WHERE id=?", [clean(b.id, 64)]);
+        return send(res, 200, { ok: true });
       }
       if (p === '/api/admin/settings') {
         for (const [k, v] of Object.entries(b.settings || {}))
