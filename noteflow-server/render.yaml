@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: noteflow-server
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GOOGLE_PLAY_PACKAGE
+        value: com.noteflow.app
+      - key: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: FREE_NOTE_LIMIT
+        value: "200"
+      - key: PREMIUM_PRICE_USD
+        value: "1"

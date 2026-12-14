@@ -1,0 +1,1 @@
+{"name":"noteflow-server","version":"1.0.0","private":true,"description":"NoteFlow server: Google login, notes sync, $1 subscription, admin. Neon PostgreSQL via DATABASE_URL.","main":"server.js","scripts":{"start":"node server.js","test":"node test/smoke.js"},"engines":{"node":">=22"},"dependencies":{"pg":"^8.13.0"}}

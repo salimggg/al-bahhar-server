@@ -1,0 +1,293 @@
+'use strict';
+/**
+ * NoteFlow server — one place for users, notes, subscriptions, admin.
+ * Production DB: Neon PostgreSQL via DATABASE_URL (postgresql://...).
+ * Local dev fallback: node:sqlite file (data/noteflow.db) — dev only.
+ * Google login: client sends Google ID token; server verifies it with Google
+ *   and checks audience == GOOGLE_CLIENT_ID. No passwords stored.
+ * Subscription: Google Play product "noteflow_premium_monthly" ($1/month).
+ *   Purchase verification needs a Play service account (env below); without it
+ *   the endpoint returns 503 — premium is NEVER activated without verified payment.
+ *   Admins may grant premium manually from the admin API (testing/support).
+ *
+ * Env: PORT, DATABASE_URL, GOOGLE_CLIENT_ID, JWT_SECRET, ADMIN_EMAILS (comma list),
+ *      GOOGLE_PLAY_PACKAGE, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (for purchase verify),
+ *      FREE_NOTE_LIMIT (default 200), PREMIUM_PRICE_USD (default 1)
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 8080;
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'); // set JWT_SECRET in production so sessions survive restarts
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const FREE_LIMIT = parseInt(process.env.FREE_NOTE_LIMIT || '200', 10);
+const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1');
+const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.noteflow.app';
+const PLAY_PRODUCT = 'noteflow_premium_monthly';
+
+/* ---------------- DB layer (pg / sqlite, same SQL subset) ---------------- */
+class DB {
+  constructor() {
+    this.kind = 'sqlite'; this.pg = null; this.warning = '';
+    const url = process.env.DATABASE_URL || '';
+    if (/^postgres(ql)?:\/\/.+@.+\/.+/.test(url)) {
+      try {
+        const { Pool } = require('pg');
+        this.pg = new Pool({ connectionString: url, ssl: /neon\.tech|render\.com/.test(url) ? { rejectUnauthorized: false } : undefined, max: 10 });
+        this.pg.on('error', e => console.error('pg pool error', e.message));
+        this.kind = 'postgresql';
+      } catch (e) { this.warning = 'pg module missing: npm install'; }
+    } else if (url) this.warning = 'DATABASE_URL غير صالح: الصق رابط Neon الكامل';
+    if (!this.pg) {
+      const { DatabaseSync } = require('node:sqlite');
+      fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
+      this.sqlite = new DatabaseSync(path.join(__dirname, 'data', 'noteflow.db'));
+      this.sqlite.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
+    }
+  }
+  // sql uses ? placeholders; converted to $n for pg
+  async q(sql, params = []) {
+    if (this.pg) {
+      let i = 0; const text = sql.replace(/\?/g, () => '$' + (++i));
+      const r = await this.pg.query(text, params);
+      return r.rows;
+    }
+    const stmt = this.sqlite.prepare(sql);
+    if (/^\s*(select|pragma)/i.test(sql)) return stmt.all(...params);
+    const info = stmt.run(...params);
+    return [{ changes: Number(info.changes), lastInsertRowid: Number(info.lastInsertRowid) }];
+  }
+  async init() {
+    const stmts = [
+      `CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, google_sub TEXT UNIQUE, email TEXT UNIQUE, name TEXT, picture TEXT, role TEXT DEFAULT 'user', suspended BIGINT DEFAULT 0, created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, user_id TEXT, title TEXT, body TEXT, folder TEXT, tags TEXT, pinned BIGINT DEFAULT 0, favorite BIGINT DEFAULT 0, archived BIGINT DEFAULT 0, deleted_at BIGINT DEFAULT 0, created_at BIGINT, updated_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, user_id TEXT, plan TEXT, status TEXT, source TEXT, purchase_token TEXT, started_at BIGINT, expires_at BIGINT, updated_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, user_id TEXT, amount REAL, currency TEXT, source TEXT, status TEXT, ref TEXT, created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS support(id TEXT PRIMARY KEY, user_id TEXT, email TEXT, message TEXT, status TEXT DEFAULT 'open', created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)`,
+    ];
+    for (const s of stmts) await this.q(s);
+    if (this.pg) { try { await this.q('SELECT 1'); } catch (e) { this.warning = 'تعذر الاتصال بـNeon: ' + e.message; } }
+  }
+}
+const db = new DB();
+const uid = () => crypto.randomUUID();
+const now = () => Date.now();
+
+/* ---------------- auth tokens (HMAC) ---------------- */
+function sign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', JWT_SECRET).update(body).digest('base64url');
+  return body + '.' + sig;
+}
+function verify(token) {
+  if (!token || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expect = crypto.createHmac('sha256', JWT_SECRET).update(body).digest('base64url');
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+  try { const p = JSON.parse(Buffer.from(body, 'base64url').toString()); return p.exp > now() ? p : null; } catch { return null; }
+}
+async function userFromReq(req) {
+  const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const p = verify(t); if (!p) return null;
+  const rows = await db.q('SELECT * FROM users WHERE id=?', [p.sub]);
+  return rows[0] || null;
+}
+const isAdmin = u => u && (u.role === 'admin' || ADMIN_EMAILS.includes((u.email || '').toLowerCase()));
+
+async function premiumUntil(userId) {
+  const rows = await db.q("SELECT MAX(expires_at) AS e FROM subscriptions WHERE user_id=? AND status='active'", [userId]);
+  return rows[0] && rows[0].e ? Number(rows[0].e) : 0;
+}
+async function publicUser(u) {
+  const exp = await premiumUntil(u.id);
+  const cnt = await db.q('SELECT COUNT(*) AS c FROM notes WHERE user_id=? AND deleted_at=0', [u.id]);
+  return { id: u.id, email: u.email, name: u.name, picture: u.picture, role: isAdmin(u) ? 'admin' : 'user',
+    premium: exp > now(), premiumExpiresAt: exp, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
+}
+
+/* ---------------- http helpers ---------------- */
+function send(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = ''; req.on('data', c => { data += c; if (data.length > 8 * 1024 * 1024) req.destroy(); });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Error('bad json')); } });
+    req.on('error', reject);
+  });
+}
+const clean = (v, max = 500) => String(v == null ? '' : v).slice(0, max);
+
+/* ---------------- routes ---------------- */
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  if (req.method === 'OPTIONS') return send(res, 200, { ok: true });
+
+  if (p === '/api/health') {
+    const users = await db.q('SELECT COUNT(*) AS c FROM users');
+    return send(res, 200, { ok: true, app: 'NoteFlow', version: '1.0', db: db.kind, dbWarning: db.warning || undefined,
+      googleLogin: !!GOOGLE_CLIENT_ID, playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
+      freeLimit: FREE_LIMIT, priceUsd: PRICE, users: Number(users[0].c) });
+  }
+  if (p === '/' ) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>NoteFlow</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h1>NoteFlow 📝</h1><p>خادم تطبيق المفكرة يعمل.</p><p><a href="/api/health">حالة الخادم</a></p></body></html>');
+  }
+
+  // Google sign-in: verify ID token with Google, upsert user
+  if (p === '/api/auth/google' && req.method === 'POST') {
+    const b = await readBody(req);
+    if (!GOOGLE_CLIENT_ID) return send(res, 503, { error: 'دخول Google غير مضبوط بعد: ضع GOOGLE_CLIENT_ID في الخادم' });
+    if (!b.idToken) return send(res, 400, { error: 'idToken مطلوب' });
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(b.idToken));
+    const info = await r.json().catch(() => ({}));
+    if (!r.ok || info.aud !== GOOGLE_CLIENT_ID || !info.sub) return send(res, 401, { error: 'رمز Google غير صالح' });
+    let rows = await db.q('SELECT * FROM users WHERE google_sub=?', [info.sub]);
+    let u = rows[0];
+    if (!u) {
+      u = { id: uid(), google_sub: info.sub, email: info.email || '', name: info.name || '', picture: info.picture || '',
+        role: ADMIN_EMAILS.includes((info.email || '').toLowerCase()) ? 'admin' : 'user', suspended: 0, created_at: now() };
+      await db.q('INSERT INTO users(id,google_sub,email,name,picture,role,suspended,created_at) VALUES(?,?,?,?,?,?,?,?)',
+        [u.id, u.google_sub, u.email, u.name, u.picture, u.role, 0, u.created_at]);
+    }
+    if (Number(u.suspended)) return send(res, 403, { error: 'الحساب موقوف' });
+    const token = sign({ sub: u.id, exp: now() + 90 * 24 * 3600 * 1000 });
+    return send(res, 200, { token, user: await publicUser(u) });
+  }
+
+  const me = await userFromReq(req);
+  const needAuth = () => { if (!me) { send(res, 401, { error: 'سجّل الدخول أولاً' }); return true; }
+    if (Number(me.suspended)) { send(res, 403, { error: 'الحساب موقوف' }); return true; } return false; };
+
+  if (p === '/api/me' && req.method === 'GET') { if (needAuth()) return; return send(res, 200, { user: await publicUser(me) }); }
+  if (p === '/api/me' && req.method === 'DELETE') { // delete account + all data
+    if (needAuth()) return;
+    for (const t of ['notes', 'subscriptions', 'payments', 'support']) await db.q(`DELETE FROM ${t} WHERE user_id=?`, [me.id]);
+    await db.q('DELETE FROM users WHERE id=?', [me.id]);
+    return send(res, 200, { ok: true });
+  }
+
+  // Notes sync (strict per-user isolation: every query scoped by user_id)
+  if (p === '/api/notes' && req.method === 'GET') {
+    if (needAuth()) return;
+    const rows = await db.q('SELECT * FROM notes WHERE user_id=? ORDER BY updated_at DESC', [me.id]);
+    return send(res, 200, { notes: rows });
+  }
+  if (p === '/api/notes/sync' && req.method === 'POST') {
+    if (needAuth()) return;
+    const b = await readBody(req);
+    const incoming = Array.isArray(b.notes) ? b.notes.slice(0, 5000) : [];
+    const pu = await publicUser(me);
+    const active = incoming.filter(n => !n.deleted_at).length;
+    if (!pu.premium && active > FREE_LIMIT)
+      return send(res, 402, { error: `الخطة المجانية حتى ${FREE_LIMIT} ملاحظة. اشترك بدولار واحد شهرياً لملاحظات غير محدودة.`, freeLimit: FREE_LIMIT });
+    for (const n of incoming) {
+      const id = clean(n.id, 64); if (!id) continue;
+      const vals = [clean(n.title, 300), clean(n.body, 200000), clean(n.folder, 100), clean(n.tags, 300),
+        n.pinned ? 1 : 0, n.favorite ? 1 : 0, n.archived ? 1 : 0, Number(n.deleted_at) || 0,
+        Number(n.created_at) || now(), Number(n.updated_at) || now()];
+      const existing = await db.q('SELECT id FROM notes WHERE id=? AND user_id=?', [id, me.id]);
+      if (existing.length)
+        await db.q('UPDATE notes SET title=?,body=?,folder=?,tags=?,pinned=?,favorite=?,archived=?,deleted_at=?,created_at=?,updated_at=? WHERE id=? AND user_id=?', [...vals, id, me.id]);
+      else
+        await db.q('INSERT INTO notes(title,body,folder,tags,pinned,favorite,archived,deleted_at,created_at,updated_at,id,user_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', [...vals, id, me.id]);
+    }
+    // purge trash older than 30 days
+    await db.q('DELETE FROM notes WHERE user_id=? AND deleted_at>0 AND deleted_at<?', [me.id, now() - 30 * 24 * 3600 * 1000]);
+    const rows = await db.q('SELECT * FROM notes WHERE user_id=? ORDER BY updated_at DESC', [me.id]);
+    return send(res, 200, { ok: true, notes: rows, user: await publicUser(me) });
+  }
+
+  // Subscription: verify Google Play purchase (never fake-activate)
+  if (p === '/api/subscription/verify-play' && req.method === 'POST') {
+    if (needAuth()) return;
+    const b = await readBody(req);
+    if (!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)
+      return send(res, 503, { error: 'التحقق من شراء Google Play غير مضبوط بعد في الخادم', product: PLAY_PRODUCT, priceUsd: PRICE });
+    // Full Play Developer API verification is wired once the service account is set:
+    // GET androidpublisher/v3/applications/{pkg}/purchases/subscriptionsv2/tokens/{token}
+    // then activate only when subscriptionState is ACTIVE and expiryTime is in future.
+    return send(res, 501, { error: 'تحقق Play يحتاج إكمال ربط حساب الخدمة', product: PLAY_PRODUCT, package: PLAY_PACKAGE, tokenReceived: !!b.purchaseToken });
+  }
+  if (p === '/api/subscription' && req.method === 'GET') {
+    if (needAuth()) return;
+    const rows = await db.q('SELECT * FROM subscriptions WHERE user_id=? ORDER BY updated_at DESC', [me.id]);
+    const pays = await db.q('SELECT * FROM payments WHERE user_id=? ORDER BY created_at DESC', [me.id]);
+    return send(res, 200, { user: await publicUser(me), subscriptions: rows, payments: pays, product: PLAY_PRODUCT, priceUsd: PRICE });
+  }
+
+  if (p === '/api/support' && req.method === 'POST') {
+    const b = await readBody(req);
+    if (!clean(b.message, 2000)) return send(res, 400, { error: 'اكتب رسالتك' });
+    await db.q('INSERT INTO support(id,user_id,email,message,status,created_at) VALUES(?,?,?,?,?,?)',
+      [uid(), me ? me.id : '', me ? me.email : clean(b.email, 200), clean(b.message, 2000), 'open', now()]);
+    return send(res, 200, { ok: true });
+  }
+
+  /* ---------------- admin ---------------- */
+  if (p.startsWith('/api/admin/')) {
+    if (needAuth()) return;
+    if (!isAdmin(me)) return send(res, 403, { error: 'للإدارة فقط' });
+    if (p === '/api/admin/stats') {
+      const [users, notes, subs, rev] = await Promise.all([
+        db.q('SELECT COUNT(*) AS c FROM users'), db.q('SELECT COUNT(*) AS c FROM notes WHERE deleted_at=0'),
+        db.q("SELECT COUNT(*) AS c FROM subscriptions WHERE status='active' AND expires_at>?", [now()]),
+        db.q("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE status='paid' AND created_at>?", [now() - 30 * 24 * 3600 * 1000])]);
+      return send(res, 200, { users: Number(users[0].c), notes: Number(notes[0].c),
+        activeSubscribers: Number(subs[0].c), monthlyRevenueUsd: Number(rev[0].s), db: db.kind, priceUsd: PRICE, freeLimit: FREE_LIMIT });
+    }
+    if (p === '/api/admin/users') {
+      const q = clean(url.searchParams.get('q') || '', 100).toLowerCase();
+      let rows = await db.q('SELECT * FROM users ORDER BY created_at DESC');
+      if (q) rows = rows.filter(u => (u.email + ' ' + u.name).toLowerCase().includes(q));
+      const out = [];
+      for (const u of rows.slice(0, 500)) out.push({ ...(await publicUser(u)), suspended: !!Number(u.suspended), createdAt: Number(u.created_at) });
+      return send(res, 200, { users: out });
+    }
+    if (p === '/api/admin/subscriptions') {
+      const rows = await db.q('SELECT s.*, u.email FROM subscriptions s LEFT JOIN users u ON u.id=s.user_id ORDER BY s.updated_at DESC');
+      const pays = await db.q('SELECT p.*, u.email FROM payments p LEFT JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC');
+      return send(res, 200, { subscriptions: rows, payments: pays });
+    }
+    if (p === '/api/admin/support') {
+      return send(res, 200, { tickets: await db.q('SELECT * FROM support ORDER BY created_at DESC') });
+    }
+    if (req.method === 'POST') {
+      const b = await readBody(req);
+      if (p === '/api/admin/user-suspend') {
+        await db.q('UPDATE users SET suspended=? WHERE id=?', [b.suspended ? 1 : 0, clean(b.userId, 64)]);
+        return send(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/grant-premium') { // manual grant (support/testing), recorded as payment source=admin
+        const days = Math.min(366, Math.max(1, parseInt(b.days || '30', 10)));
+        const exp = now() + days * 24 * 3600 * 1000;
+        await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+          [uid(), clean(b.userId, 64), 'premium', 'active', 'admin', '', now(), exp, now()]);
+        return send(res, 200, { ok: true, expiresAt: exp });
+      }
+      if (p === '/api/admin/settings') {
+        for (const [k, v] of Object.entries(b.settings || {}))
+          await db.q(db.pg
+            ? 'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value'
+            : 'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [clean(k, 100), clean(v, 500)]);
+        return send(res, 200, { ok: true });
+      }
+    }
+    return send(res, 404, { error: 'not found' });
+  }
+
+  return send(res, 404, { error: 'not found' });
+}
+
+db.init().then(() => {
+  http.createServer((req, res) => handle(req, res).catch(e => { console.error(e); send(res, 500, { error: 'خطأ في الخادم' }); }))
+    .listen(PORT, () => console.log(`NoteFlow server on :${PORT} db=${db.kind} google=${!!GOOGLE_CLIENT_ID}`));
+}).catch(e => { console.error('DB init failed', e); process.exit(1); });
