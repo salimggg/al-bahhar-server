@@ -22,7 +22,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8080;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'); // set JWT_SECRET in production so sessions survive restarts
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase().replace(/@gamil\.com$/, '@gmail.com')).filter(Boolean);
 const FREE_LIMIT = parseInt(process.env.FREE_NOTE_LIMIT || '200', 10);
 const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1');
 const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.noteflow.app';
