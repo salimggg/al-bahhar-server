@@ -19,25 +19,89 @@ let apkCache = null; // APK التطبيق لفك ترميزه مرة واحدة
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const nowISO = () => new Date().toISOString();
 
-/* ---------------- قاعدة البيانات ---------------- */
+/* ---------------- قاعدة البيانات ----------------
+   DATABASE_URL يجب أن يكون رابط PostgreSQL كاملاً بصيغة:
+   postgresql://user:password@host:5432/dbname
+   (في Render: Internal Database URL من صفحة قاعدة البيانات، يُلصق كاملاً
+   في VALUE — لا كلمة postgresql وحدها). إن كان الرابط ناقصاً/خاطئاً أو
+   تعذّر الاتصال، لا ينهار الخادم ولا يفشل النشر: يرجع مؤقتاً إلى SQLite
+   ويُظهر ذلك في /api/health (db + dbWarning) حتى يُصحَّح الرابط ويُعاد النشر. */
+function parseDatabaseUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  let url;
+  try { url = new URL(value); } catch (e) { return { invalid: true }; }
+  if (!/^postgres(ql)?:$/.test(url.protocol) || !url.hostname || !url.username ||
+      !url.pathname || url.pathname === '/') return { invalid: true };
+  const sslMode = (url.searchParams.get('sslmode') || '').toLowerCase();
+  url.searchParams.delete('sslmode'); // نضبط SSL بأنفسنا أدناه
+  /* رابط Render الخارجي (*.render.com) يحتاج SSL، والداخلي لا يحتاجه */
+  const needSsl = process.env.DB_SSL === '1' ||
+    (process.env.DB_SSL !== '0' &&
+     (sslMode === 'require' || sslMode === 'verify-ca' || sslMode === 'verify-full' ||
+      /\.render\.com$/i.test(url.hostname)));
+  return { connectionString: url.toString(), ssl: needSsl ? { rejectUnauthorized: false } : undefined };
+}
+
 class DB {
   constructor() {
-    if (process.env.DATABASE_URL) {
-      const { Pool } = require('pg');
+    this.kind = 'sqlite';
+    this.warning = null; // سبب عدم استخدام PostgreSQL إن وُجد (دون أي سر)
+    const parsed = parseDatabaseUrl(process.env.DATABASE_URL);
+    if (parsed && !parsed.invalid) {
+      let Pool;
+      try { ({ Pool } = require('pg')); }
+      catch (e) {
+        this.warning = 'مكتبة pg غير مثبّتة، الخادم على SQLite مؤقتاً';
+        console.error('pg module missing, falling back to SQLite');
+        this.openSqlite();
+        return;
+      }
       this.pg = new Pool({
-        connectionString: process.env.DATABASE_URL,
-        max: parseInt(process.env.DB_POOL_MAX || '20', 10),
-        ssl: process.env.DB_SSL === '1' ? { rejectUnauthorized: false } : undefined,
+        connectionString: parsed.connectionString,
+        max: parseInt(process.env.DB_POOL_MAX || '10', 10),
+        ssl: parsed.ssl,
+        connectionTimeoutMillis: 10000,
+        idleTimeoutMillis: 30000,
       });
+      /* خطأ عميل خامل في الـPool يجب ألا يُسقط العملية كلها */
+      this.pg.on('error', e => console.error('pg pool error:', e.message));
       this.kind = 'postgresql';
     } else {
-      const { DatabaseSync } = require('node:sqlite');
-      const file = process.env.DB_PATH || path.join(__dirname, 'data', 'sailor.db');
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      this.sqlite = new DatabaseSync(file);
-      this.sqlite.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;');
-      this.kind = 'sqlite';
+      if (parsed && parsed.invalid) {
+        this.warning = 'DATABASE_URL غير صالح: الصق رابط PostgreSQL الكامل في Render';
+        console.error('DATABASE_URL is set but is not a full postgresql:// URL; falling back to SQLite');
+      }
+      this.openSqlite();
     }
+  }
+  openSqlite() {
+    const { DatabaseSync } = require('node:sqlite');
+    const file = process.env.DB_PATH || path.join(__dirname, 'data', 'sailor.db');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    this.sqlite = new DatabaseSync(file);
+    this.sqlite.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;');
+    this.kind = 'sqlite';
+  }
+  /* إن تعذّر الوصول إلى PostgreSQL عند الإقلاع (رابط خاطئ/منطقة مختلفة/القاعدة
+     لم تجهز) نعيد المحاولة قليلاً ثم نرجع إلى SQLite بدل فشل نشر Render. */
+  async initWithFallback() {
+    if (!this.pg) { await this.init(); return; }
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      try { await this.init(); console.log('PostgreSQL connected'); return; }
+      catch (e) {
+        lastErr = e;
+        console.error('PostgreSQL init attempt ' + attempt + ' failed:', e.message);
+        if (attempt < 5) await new Promise(r => setTimeout(r, attempt * 2000));
+      }
+    }
+    console.error('PostgreSQL unreachable, falling back to SQLite:', lastErr && lastErr.message);
+    this.warning = 'تعذّر الاتصال بـPostgreSQL، الخادم على SQLite مؤقتاً: صحّح DATABASE_URL في Render';
+    try { await this.pg.end(); } catch (e) {}
+    this.pg = null;
+    this.openSqlite();
+    await this.init();
   }
   async init() {
     const id = this.pg ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
@@ -48,9 +112,9 @@ class DB {
          is_admin INTEGER NOT NULL DEFAULT 0,
          token_version INTEGER NOT NULL DEFAULT 0,
          email_verified INTEGER NOT NULL DEFAULT 0,
-         verify_code_hash TEXT, verify_expires INTEGER,
+         verify_code_hash TEXT, verify_expires BIGINT,
          verify_attempts INTEGER NOT NULL DEFAULT 0,
-         reset_code_hash TEXT, reset_expires INTEGER,
+         reset_code_hash TEXT, reset_expires BIGINT,
          reset_attempts INTEGER NOT NULL DEFAULT 0,
          created_at TEXT NOT NULL, last_login TEXT)`,
       `CREATE TABLE IF NOT EXISTS messages(
@@ -70,7 +134,7 @@ class DB {
       `CREATE TABLE IF NOT EXISTS regions(
          id ${id}, name_ar TEXT NOT NULL, name_en TEXT, lat REAL NOT NULL, lon REAL NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS sea_cache(
-         cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at INTEGER NOT NULL)`,
+         cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at BIGINT NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS idx_messages_id ON messages(id DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id)`,
       `CREATE INDEX IF NOT EXISTS idx_catches_user ON catches(user_id, id DESC)`,
@@ -80,10 +144,18 @@ class DB {
     for (const s of stmts) await this.query(s);
     /* ترحيل قواعد قديمة: أعمدة تأكيد الإيميل واستعادة كلمة المرور */
     for (const col of ['email_verified INTEGER NOT NULL DEFAULT 0', 'verify_code_hash TEXT',
-                       'verify_expires INTEGER', 'verify_attempts INTEGER NOT NULL DEFAULT 0',
-                       'reset_code_hash TEXT', 'reset_expires INTEGER',
+                       'verify_expires BIGINT', 'verify_attempts INTEGER NOT NULL DEFAULT 0',
+                       'reset_code_hash TEXT', 'reset_expires BIGINT',
                        'reset_attempts INTEGER NOT NULL DEFAULT 0']) {
       try { await this.query('ALTER TABLE users ADD COLUMN ' + col); } catch (e) { /* موجود أصلاً */ }
+    }
+    /* قواعد PostgreSQL أُنشئت بنسخة أقدم: أعمدة الوقت بالميلي ثانية تحتاج BIGINT */
+    if (this.pg) {
+      for (const stmt of [
+        'ALTER TABLE users ALTER COLUMN verify_expires TYPE BIGINT',
+        'ALTER TABLE users ALTER COLUMN reset_expires TYPE BIGINT',
+        'ALTER TABLE sea_cache ALTER COLUMN fetched_at TYPE BIGINT',
+      ]) { try { await this.query(stmt); } catch (e) { /* لا حاجة */ } }
     }
   }
   async query(sql, params = []) {
@@ -380,7 +452,7 @@ async function route(req, res) {
 
   if (p === '/api/health' && method === 'GET') {
     const u = await db.one('SELECT COUNT(*) AS c FROM users');
-    return send(res, 200, { ok: true, app: 'al-bahhar-server', version: '1.2', db: db.kind, mail: mailConfigured(), users: Number(u.c), time: nowISO() });
+    return send(res, 200, { ok: true, app: 'al-bahhar-server', version: '1.3', db: db.kind, dbWarning: db.warning || undefined, mail: mailConfigured(), users: Number(u.c), time: nowISO() });
   }
 
   /* --- الحسابات --- */
@@ -449,7 +521,7 @@ async function route(req, res) {
     const user = await db.one('SELECT * FROM users WHERE email=?', [email]);
     if (!user) return send(res, 401, { error: 'الإيميل غير مسجل' });
     if (user.email_verified) return send(res, 200, { token: makeToken(user), user: pubUser(user) });
-    if (!user.verify_code_hash || !user.verify_expires || user.verify_expires < Date.now())
+    if (!user.verify_code_hash || !user.verify_expires || Number(user.verify_expires) < Date.now())
       return send(res, 400, { error: 'انتهت صلاحية الرمز، اطلب رمزاً جديداً', needsVerification: true, email });
     if ((user.verify_attempts || 0) >= 5)
       return send(res, 429, { error: 'محاولات خاطئة كثيرة، اطلب رمزاً جديداً', needsVerification: true, email });
@@ -502,7 +574,7 @@ async function route(req, res) {
     if (pass.length < 4) return send(res, 400, { error: 'كلمة المرور 4 أحرف على الأقل' });
     if (!rateLimit('reset:' + ip + ':' + email, 20, 900000)) return send(res, 429, { error: 'محاولات كثيرة، انتظر قليلاً' });
     const user = await db.one('SELECT * FROM users WHERE email=?', [email]);
-    if (!user || !user.reset_code_hash || !user.reset_expires || user.reset_expires < Date.now())
+    if (!user || !user.reset_code_hash || !user.reset_expires || Number(user.reset_expires) < Date.now())
       return send(res, 400, { error: 'رمز الاستعادة غير صحيح أو انتهت صلاحيته، اطلب رمزاً جديداً' });
     if ((user.reset_attempts || 0) >= 5)
       return send(res, 429, { error: 'محاولات خاطئة كثيرة، اطلب رمز استعادة جديداً' });
@@ -641,7 +713,7 @@ async function route(req, res) {
   if (p === '/api/favorites' && method === 'PUT') {
     if (needAuth()) return;
     const b = await readBody(req);
-    const favs = Array.isArray(b.favorites) ? b.favorites.slice(0, 100).map(x => clean(x, 60)).filter(Boolean) : [];
+    const favs = Array.isArray(b.favorites) ? [...new Set(b.favorites.slice(0, 100).map(x => clean(x, 60)).filter(Boolean))] : [];
     await db.query('DELETE FROM favorites WHERE user_id=?', [me.id]);
     for (const f of favs) await db.query('INSERT INTO favorites(user_id,coast) VALUES(?,?)', [me.id, f]);
     return send(res, 200, { favorites: favs });
@@ -769,7 +841,7 @@ server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
 (async () => {
-  await db.init();
+  await db.initWithFallback();
   await ensureSecret();
   server.listen(PORT, () => console.log('Al Bahhar server on :' + PORT + ' db=' + db.kind));
 })();
