@@ -83,6 +83,7 @@ class DB {
   }
 }
 const db = new DB();
+const ANIMATIONS = ['wheel', 'pulse', 'slide', 'spin', 'off']; // admin-chosen app animation
 const uid = () => crypto.randomUUID();
 const now = () => Date.now();
 
@@ -421,6 +422,11 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
 </body></html>`;
 
   if (p === '/privacy' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PRIVACY_HTML); }
+  if (p === '/api/app-config' && req.method === 'GET') {
+    const rows = await db.q("SELECT value FROM settings WHERE key='app_animation'");
+    const animation = ANIMATIONS.includes(rows[0] && rows[0].value) ? rows[0].value : 'wheel';
+    return send(res, 200, { animation });
+  }
   if (p === '/api/announcements' && req.method === 'GET') {
     const rows = await db.q('SELECT id,title,body,created_at FROM announcements WHERE active=1 ORDER BY created_at DESC');
     return send(res, 200, { announcements: rows.slice(0, 20) });
@@ -503,6 +509,8 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
         return send(res, 200, { ok: true });
       }
       if (p === '/api/admin/settings') {
+        if (b.settings && b.settings.app_animation !== undefined && !ANIMATIONS.includes(b.settings.app_animation))
+          return send(res, 400, { error: 'حركة غير معروفة' });
         for (const [k, v] of Object.entries(b.settings || {}))
           await db.q(db.pg
             ? 'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value'
