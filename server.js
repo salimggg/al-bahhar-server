@@ -451,8 +451,15 @@ async function route(req, res) {
   if (p === '/noteflow-app.apk' && (method === 'GET' || method === 'HEAD')) {
     try {
       if (!noteflowApkCache) {
-        const b64 = fs.readFileSync(path.join(__dirname, 'noteflow-app.apk.b64'), 'utf8').replace(/\s+/g, '');
-        noteflowApkCache = Buffer.from(b64, 'base64');
+        // APK base64 may be split into .partN files (GitHub push size limit)
+        let b64 = '';
+        for (let i = 0; ; i++) {
+          const part = path.join(__dirname, 'noteflow-app.apk.b64.part' + i);
+          if (!fs.existsSync(part)) break;
+          b64 += fs.readFileSync(part, 'utf8');
+        }
+        if (!b64) b64 = fs.readFileSync(path.join(__dirname, 'noteflow-app.apk.b64'), 'utf8');
+        noteflowApkCache = Buffer.from(b64.replace(/\s+/g, ''), 'base64');
       }
     } catch (e) { return send(res, 404, { error: 'apk not available' }); }
     res.writeHead(200, {
