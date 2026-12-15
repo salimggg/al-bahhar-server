@@ -25,7 +25,8 @@ const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('he
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase().replace(/@gamil\.com$/, '@gmail.com')).filter(Boolean);
 const FREE_LIMIT = parseInt(process.env.FREE_NOTE_LIMIT || '50', 10);
 const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1.5');
-const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.noteflow.app';
+const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.salimgggg.noteflow';
+const PLAY_BASE_PLAN = 'monthly';
 const PLAY_PRODUCT = 'noteflow_premium_monthly';
 
 /* ---------------- DB layer (pg / sqlite, same SQL subset) ---------------- */
@@ -79,6 +80,10 @@ class DB {
     try { await this.q(this.pg
       ? 'ALTER TABLE notes ADD COLUMN IF NOT EXISTS locked BIGINT DEFAULT 0'
       : 'ALTER TABLE notes ADD COLUMN locked BIGINT DEFAULT 0'); } catch (e) { /* column exists */ }
+    // migration: deferred account deletion (30-day restore window, 3.29)
+    try { await this.q(this.pg
+      ? 'ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at BIGINT DEFAULT 0'
+      : 'ALTER TABLE users ADD COLUMN deleted_at BIGINT DEFAULT 0'); } catch (e) { /* column exists */ }
     if (this.pg) { try { await this.q('SELECT 1'); } catch (e) { this.warning = 'تعذر الاتصال بـNeon: ' + e.message; } }
   }
 }
@@ -116,7 +121,35 @@ async function publicUser(u) {
   const exp = await premiumUntil(u.id);
   const cnt = await db.q('SELECT COUNT(*) AS c FROM notes WHERE user_id=? AND deleted_at=0', [u.id]);
   return { id: u.id, email: u.email, name: u.name, picture: u.picture, role: isAdmin(u) ? 'admin' : 'user',
-    premium: exp > now(), premiumExpiresAt: exp, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
+    premium: exp > now(), premiumExpiresAt: exp, deletedAt: Number(u.deleted_at) || 0, restoreUntil: Number(u.deleted_at) ? Number(u.deleted_at) + DELETE_GRACE_MS : 0, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
+}
+
+/* ---- deferred account deletion: 30 days to restore by signing in,
+        then everything is purged and the email registers as new ---- */
+const DELETE_GRACE_MS = 30 * 24 * 3600 * 1000;
+async function purgeUserData(userId) {
+  for (const t of ['notes', 'subscriptions', 'payments', 'support', 'backups', 'purged_notes', 'auth_codes'])
+    await db.q(`DELETE FROM ${t} WHERE user_id=?`, [userId]);
+  await db.q('DELETE FROM users WHERE id=?', [userId]);
+}
+async function purgeExpiredDeletedAccounts() {
+  try {
+    const rows = await db.q('SELECT id FROM users WHERE deleted_at>0 AND deleted_at<?', [now() - DELETE_GRACE_MS]);
+    for (const r of rows) await purgeUserData(r.id);
+    return rows.length;
+  } catch (e) { return 0; }
+}
+/* On sign-in: within grace -> restore; past grace -> purge (caller then
+   treats the person as a brand-new registration). */
+async function handleDeletedOnLogin(u) {
+  if (!u || !Number(u.deleted_at)) return 'ok';
+  if (Number(u.deleted_at) > now() - DELETE_GRACE_MS) {
+    await db.q('UPDATE users SET deleted_at=0 WHERE id=?', [u.id]);
+    u.deleted_at = 0;
+    return 'restored';
+  }
+  await purgeUserData(u.id);
+  return 'purged';
 }
 
 /* ---------------- http helpers ---------------- */
@@ -181,6 +214,113 @@ window.onload=()=>{
 </script></html>`;
 }
 
+
+/* ---- Google Play purchase verification (Developer API) ----
+   Premium is granted ONLY from a subscriptionsv2 response fetched with a
+   service-account access token. Without GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+   the endpoint stays closed (503) and nothing is activated. The service
+   account JSON lives only in Render env — never in the app or chat.
+   Env overrides GOOGLE_PLAY_API_BASE / GOOGLE_PLAY_TOKEN_URL exist so the
+   test-suite can point at a local mock; production uses Google defaults. */
+let playTokenCache = { token: '', exp: 0 };
+function playServiceAccount() {
+  const raw = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || '';
+  if (!raw) return null;
+  try {
+    const text = raw.trim().startsWith('{') ? raw
+      : Buffer.from(raw.trim(), 'base64').toString('utf8');
+    const sa = JSON.parse(text);
+    if (!sa.client_email || !sa.private_key) return null;
+    return sa;
+  } catch { return null; }
+}
+async function playAccessToken() {
+  if (playTokenCache.token && playTokenCache.exp > now() + 60000)
+    return playTokenCache.token;
+  const sa = playServiceAccount();
+  if (!sa) return '';
+  const tokenUrl = process.env.GOOGLE_PLAY_TOKEN_URL || 'https://oauth2.googleapis.com/token';
+  const iat = Math.floor(now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const claims = Buffer.from(JSON.stringify({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: tokenUrl, iat, exp: iat + 3600,
+  })).toString('base64url');
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(header + '.' + claims);
+  const jwt = header + '.' + claims + '.' +
+    signer.sign(sa.private_key.replace(/\\n/g, '\n')).toString('base64url');
+  const r = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt,
+    }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) throw new Error('play token exchange failed: ' + r.status);
+  playTokenCache = { token: d.access_token, exp: now() + (Number(d.expires_in) || 3600) * 1000 };
+  return playTokenCache.token;
+}
+function playApiBase() {
+  return (process.env.GOOGLE_PLAY_API_BASE || 'https://androidpublisher.googleapis.com').replace(/\/$/, '');
+}
+// States in which the user keeps Premium (paid period still running).
+// CANCELED = auto-renew off but expiry still in the future.
+// Not entitled: ON_HOLD, PAUSED, EXPIRED, PENDING, UNSPECIFIED.
+const PLAY_ENTITLED_STATES = new Set([
+  'SUBSCRIPTION_STATE_ACTIVE',
+  'SUBSCRIPTION_STATE_CANCELED',
+  'SUBSCRIPTION_STATE_IN_GRACE_PERIOD',
+]);
+async function verifyPlaySubscription(purchaseToken) {
+  const access = await playAccessToken();
+  if (!access) return null;
+  const url = playApiBase() + '/androidpublisher/v3/applications/'
+    + encodeURIComponent(PLAY_PACKAGE) + '/purchases/subscriptionsv2/tokens/'
+    + encodeURIComponent(purchaseToken);
+  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + access } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error('play verify failed: ' + r.status);
+    e.status = r.status;
+    throw e;
+  }
+  const items = Array.isArray(d.lineItems) ? d.lineItems : [];
+  const item = items.find(i => i.productId === PLAY_PRODUCT);
+  if (!item) return { entitled: false, reason: 'wrong-product', state: d.subscriptionState || '' };
+  const expiry = Date.parse(item.expiryTime || '') || 0;
+  const entitled = PLAY_ENTITLED_STATES.has(d.subscriptionState) && expiry > now();
+  return {
+    entitled,
+    state: d.subscriptionState || '',
+    expiry,
+    basePlanId: (item.offerDetails && item.offerDetails.basePlanId) || '',
+    orderId: item.latestSuccessfulOrderId || d.latestOrderId || '',
+    acknowledgementState: d.acknowledgementState || '',
+    startTime: Date.parse(d.startTime || '') || now(),
+  };
+}
+async function acknowledgePlaySubscription(purchaseToken) {
+  // Backstop acknowledgement via the Developer API (the app also
+  // acknowledges after this server grants Premium). Best-effort only.
+  try {
+    const access = await playAccessToken();
+    if (!access) return false;
+    const url = playApiBase() + '/androidpublisher/v3/applications/'
+      + encodeURIComponent(PLAY_PACKAGE) + '/purchases/subscriptions/'
+      + encodeURIComponent(PLAY_PRODUCT) + '/tokens/'
+      + encodeURIComponent(purchaseToken) + ':acknowledge';
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 /* ---------------- routes ---------------- */
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -191,7 +331,7 @@ async function handle(req, res) {
     const users = await db.q('SELECT COUNT(*) AS c FROM users');
     return send(res, 200, { ok: true, app: 'NoteFlow', version: '1.0', db: db.kind, dbWarning: db.warning || undefined,
       googleLogin: !!GOOGLE_CLIENT_ID, googleClientId: GOOGLE_CLIENT_ID || undefined,
-      playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
+      playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, playPackage: PLAY_PACKAGE, playProduct: PLAY_PRODUCT,
       freeLimit: FREE_LIMIT, priceUsd: PRICE, users: Number(users[0].c) });
   }
   if (p === '/' ) {
@@ -225,6 +365,8 @@ async function handle(req, res) {
     const urows = await db.q('SELECT * FROM users WHERE id=?', [row.user_id]);
     const u = urows[0];
     if (!u) return send(res, 401, { error: 'الحساب غير موجود' });
+    const delState = await handleDeletedOnLogin(u);
+    if (delState === 'purged') return send(res, 401, { error: 'حُذف الحساب نهائياً بعد 30 يوماً. سجّل من جديد بإيميلك كحساب جديد.' });
     if (Number(u.suspended)) return send(res, 403, { error: 'الحساب موقوف' });
     if (b.mode === 'code') {
       // App flow: never put the 90-day session in a deep link. Issue a
@@ -238,7 +380,7 @@ async function handle(req, res) {
       return send(res, 200, { code });
     }
     const token = sign({ sub: u.id, exp: now() + 90 * 24 * 3600 * 1000 });
-    return send(res, 200, { token, user: await publicUser(u) });
+    return send(res, 200, { token, restored: delState === 'restored', user: await publicUser(u) });
   }
 
   // Google sign-in: verify ID token with Google, upsert user
@@ -251,6 +393,17 @@ async function handle(req, res) {
     if (!r.ok || info.aud !== GOOGLE_CLIENT_ID || !info.sub) return send(res, 401, { error: 'رمز Google غير صالح' });
     let rows = await db.q('SELECT * FROM users WHERE google_sub=?', [info.sub]);
     let u = rows[0];
+    let restored = false;
+    if (u && Number(u.deleted_at)) {
+      if (b.mode === 'code' && Number(u.deleted_at) > now() - DELETE_GRACE_MS) {
+        // app flow: restore happens at code exchange so the app can
+        // tell the user their account/data came back
+      } else {
+        const st = await handleDeletedOnLogin(u);
+        if (st === 'purged') u = null; // grace over: register as new below
+        else restored = st === 'restored';
+      }
+    }
     if (!u) {
       u = { id: uid(), google_sub: info.sub, email: info.email || '', name: info.name || '', picture: info.picture || '',
         role: ADMIN_EMAILS.includes((info.email || '').toLowerCase()) ? 'admin' : 'user', suspended: 0, created_at: now() };
@@ -275,19 +428,27 @@ async function handle(req, res) {
       return send(res, 200, { code });
     }
     const token = sign({ sub: u.id, exp: now() + 90 * 24 * 3600 * 1000 });
-    return send(res, 200, { token, user: await publicUser(u) });
+    return send(res, 200, { token, restored, user: await publicUser(u) });
   }
 
   const me = await userFromReq(req);
   const needAuth = () => { if (!me) { send(res, 401, { error: 'سجّل الدخول أولاً' }); return true; }
+    if (Number(me.deleted_at)) { send(res, 403, { error: 'الحساب محذوف. سجّل الدخول من جديد خلال 30 يوماً لاستعادته، وبعدها يُحذف نهائياً.', accountDeleted: true, restoreUntil: Number(me.deleted_at) + DELETE_GRACE_MS }); return true; }
     if (Number(me.suspended)) { send(res, 403, { error: 'الحساب موقوف' }); return true; } return false; };
 
   if (p === '/api/me' && req.method === 'GET') { if (needAuth()) return; return send(res, 200, { user: await publicUser(me) }); }
-  if (p === '/api/me' && req.method === 'DELETE') { // delete account + all data
+  if (p === '/api/me/restore' && req.method === 'POST') { // undo deferred deletion within grace
+    if (!me) return send(res, 401, { error: 'سجّل الدخول أولاً' });
+    const st = await handleDeletedOnLogin(me);
+    if (st === 'purged') return send(res, 410, { error: 'حُذف الحساب نهائياً بعد 30 يوماً. سجّل من جديد بإيميلك كحساب جديد.' });
+    return send(res, 200, { ok: true, restored: st === 'restored', user: await publicUser(me) });
+  }
+  if (p === '/api/me' && req.method === 'DELETE') { // deferred delete: 30-day restore window
     if (needAuth()) return;
-    for (const t of ['notes', 'subscriptions', 'payments', 'support', 'backups', 'purged_notes']) await db.q(`DELETE FROM ${t} WHERE user_id=?`, [me.id]);
-    await db.q('DELETE FROM users WHERE id=?', [me.id]);
-    return send(res, 200, { ok: true });
+    const deletedAt = now();
+    await db.q('UPDATE users SET deleted_at=? WHERE id=?', [deletedAt, me.id]);
+    return send(res, 200, { ok: true, deferred: true, deletedAt, restoreUntil: deletedAt + DELETE_GRACE_MS,
+      message: 'يمكنك الرجوع واستعادة حسابك وبياناتك بتسجيل الدخول خلال 30 يوماً. بعد 30 يوماً تُحذف البيانات نهائياً وتسجّل من جديد بإيميلك كحساب جديد.' });
   }
 
   // Notes sync (strict per-user isolation: every query scoped by user_id)
@@ -370,16 +531,48 @@ async function handle(req, res) {
     return send(res, 200, { ok: true, notes: Array.isArray(list) ? list : [] });
   }
 
-  // Subscription: verify Google Play purchase (never fake-activate)
+  // Subscription: verify Google Play purchase (never fake-activate).
+  // Grants Premium only when Google's subscriptionsv2 response says the
+  // subscription is entitled and unexpired. Cancelled-but-unexpired keeps
+  // Premium until expiry; expired/on-hold/paused removes it.
   if (p === '/api/subscription/verify-play' && req.method === 'POST') {
     if (needAuth()) return;
     const b = await readBody(req);
-    if (!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)
+    const purchaseToken = clean(b.purchaseToken || '', 2000);
+    if (!purchaseToken) return send(res, 400, { error: 'purchaseToken مطلوب' });
+    if (!playServiceAccount())
       return send(res, 503, { error: 'التحقق من شراء Google Play غير مضبوط بعد في الخادم', product: PLAY_PRODUCT, priceUsd: PRICE });
-    // Full Play Developer API verification is wired once the service account is set:
-    // GET androidpublisher/v3/applications/{pkg}/purchases/subscriptionsv2/tokens/{token}
-    // then activate only when subscriptionState is ACTIVE and expiryTime is in future.
-    return send(res, 501, { error: 'تحقق Play يحتاج إكمال ربط حساب الخدمة', product: PLAY_PRODUCT, package: PLAY_PACKAGE, tokenReceived: !!b.purchaseToken });
+    // A purchase token belongs to exactly one NoteFlow account.
+    const tokenHash = sha256(purchaseToken);
+    const existing = await db.q('SELECT * FROM subscriptions WHERE purchase_token=?', [tokenHash]);
+    if (existing.length && existing[0].user_id !== me.id)
+      return send(res, 409, { error: 'هذا الاشتراك مرتبط بحساب NoteFlow آخر' });
+    let v;
+    try { v = await verifyPlaySubscription(purchaseToken); }
+    catch (e) {
+      if (e.status === 404 || e.status === 410)
+        return send(res, 400, { error: 'رمز شراء غير صالح عند Google Play' });
+      console.error('play verify error', e.message);
+      return send(res, 502, { error: 'تعذّر التحقق من Google Play الآن، حاول لاحقاً' });
+    }
+    if (!v) return send(res, 503, { error: 'التحقق من شراء Google Play غير مضبوط بعد في الخادم', product: PLAY_PRODUCT });
+    const status = v.entitled ? 'active' : 'expired';
+    // Store only a hash of the purchase token, never the token itself.
+    if (existing.length) {
+      await db.q('UPDATE subscriptions SET status=?, expires_at=?, updated_at=? WHERE id=?',
+        [status, v.expiry || now(), now(), existing[0].id]);
+    } else {
+      await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+        [uid(), me.id, 'premium', status, 'google_play', tokenHash, v.startTime || now(), v.expiry || now(), now()]);
+    }
+    let acknowledged = v.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+    if (v.entitled && !acknowledged)
+      acknowledged = await acknowledgePlaySubscription(purchaseToken);
+    return send(res, 200, {
+      ok: true, entitled: v.entitled, state: v.state, acknowledged,
+      product: PLAY_PRODUCT, basePlanId: v.basePlanId || PLAY_BASE_PLAN,
+      user: await publicUser(me),
+    });
   }
   if (p === '/api/subscription' && req.method === 'GET') {
     if (needAuth()) return;
@@ -524,7 +717,9 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
   return send(res, 404, { error: 'not found' });
 }
 
-db.init().then(() => {
+db.init().then(async () => {
+  await purgeExpiredDeletedAccounts();
+  setInterval(purgeExpiredDeletedAccounts, 6 * 3600 * 1000).unref?.();
   http.createServer((req, res) => handle(req, res).catch(e => { console.error(e); send(res, 500, { error: 'خطأ في الخادم' }); }))
     .listen(PORT, () => console.log(`NoteFlow server on :${PORT} db=${db.kind} google=${!!GOOGLE_CLIENT_ID}`));
 }).catch(e => { console.error('DB init failed', e); process.exit(1); });
