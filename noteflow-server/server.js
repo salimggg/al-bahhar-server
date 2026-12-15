@@ -5,14 +5,14 @@
  * Local dev fallback: node:sqlite file (data/noteflow.db) — dev only.
  * Google login: client sends Google ID token; server verifies it with Google
  *   and checks audience == GOOGLE_CLIENT_ID. No passwords stored.
- * Subscription: Google Play product "noteflow_premium_monthly" ($1/month).
+ * Subscription: Google Play product "noteflow_premium_monthly" ($1.50/month).
  *   Purchase verification needs a Play service account (env below); without it
  *   the endpoint returns 503 — premium is NEVER activated without verified payment.
  *   Admins may grant premium manually from the admin API (testing/support).
  *
  * Env: PORT, DATABASE_URL, GOOGLE_CLIENT_ID, JWT_SECRET, ADMIN_EMAILS (comma list),
  *      GOOGLE_PLAY_PACKAGE, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (for purchase verify),
- *      FREE_NOTE_LIMIT (default 50), PREMIUM_PRICE_USD (default 1)
+ *      FREE_NOTE_LIMIT (default 50), PREMIUM_PRICE_USD (default 1.5)
  */
 const http = require('http');
 const fs = require('fs');
@@ -24,7 +24,7 @@ const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'); // set JWT_SECRET in production so sessions survive restarts
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase().replace(/@gamil\.com$/, '@gmail.com')).filter(Boolean);
 const FREE_LIMIT = parseInt(process.env.FREE_NOTE_LIMIT || '50', 10);
-const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1');
+const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1.5');
 const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.noteflow.app';
 const PLAY_PRODUCT = 'noteflow_premium_monthly';
 
@@ -314,7 +314,7 @@ async function handle(req, res) {
     const pu = await publicUser(me);
     const active = incoming.filter(n => !n.deleted_at).length;
     if (!pu.premium && active > FREE_LIMIT)
-      return send(res, 402, { error: `الخطة المجانية حتى ${FREE_LIMIT} ملاحظة. اشترك بدولار واحد شهرياً لملاحظات غير محدودة.`, freeLimit: FREE_LIMIT });
+      return send(res, 402, { error: `الخطة المجانية حتى ${FREE_LIMIT} ملاحظة. اشترك بـ1.50 دولار شهرياً لملاحظات غير محدودة.`, freeLimit: FREE_LIMIT });
     for (const n of incoming) {
       const id = clean(n.id, 64); if (!id) continue;
       const vals = [clean(n.title, 300), clean(n.body, 3000000), clean(n.folder, 100), clean(n.tags, 300),
@@ -342,7 +342,7 @@ async function handle(req, res) {
   if (p === '/api/backup' && req.method === 'POST') {
     if (needAuth()) return;
     const pu = await publicUser(me);
-    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بدولار واحد شهرياً' });
+    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بـ1.50 دولار شهرياً' });
     const b = await readBody(req);
     const list = Array.isArray(b.notes) ? b.notes.slice(0, 5000) : [];
     const id = uid();
@@ -355,14 +355,14 @@ async function handle(req, res) {
   if (p === '/api/backups' && req.method === 'GET') {
     if (needAuth()) return;
     const pu = await publicUser(me);
-    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بدولار واحد شهرياً' });
+    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بـ1.50 دولار شهرياً' });
     const rows = await db.q('SELECT id,note_count,created_at FROM backups WHERE user_id=? ORDER BY created_at DESC', [me.id]);
     return send(res, 200, { backups: rows.map(r => ({ id: r.id, noteCount: Number(r.note_count), created_at: Number(r.created_at) })) });
   }
   if (p === '/api/backup/restore' && req.method === 'POST') {
     if (needAuth()) return;
     const pu = await publicUser(me);
-    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بدولار واحد شهرياً' });
+    if (!pu.premium) return send(res, 402, { error: 'النسخ الاحتياطي السحابي ميزة Premium — اشترك بـ1.50 دولار شهرياً' });
     const b = await readBody(req);
     const rows = await db.q('SELECT data FROM backups WHERE id=? AND user_id=?', [clean(b.id, 64), me.id]);
     if (!rows.length) return send(res, 404, { error: 'النسخة الاحتياطية غير موجودة' });
@@ -414,11 +414,11 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
 <h3>ما الذي نجمعه؟</h3><p>عند تسجيل الدخول بحساب Google نجمع اسمك وبريدك الإلكتروني وصورة حسابك. ونحفظ ملاحظاتك (النصوص والصور والروابط والمجلدات) في قاعدة بيانات آمنة لكي تتزامن بين أجهزتك. لا نجمع كلمة مرورك أبداً.</p>
 <h3>كيف نستخدم بياناتك؟</h3><p>فقط لتشغيل حسابك ومزامنة ملاحظاتك والرد على رسائل الدعم وإدارة اشتراكك. لا نبيع بياناتك ولا نشاركها مع أي طرف ثالث للإعلان.</p>
 <h3>ملاحظاتك ملكك</h3><p>كل مستخدم يرى ملاحظاته فقط. عند تسجيل الخروج تُمسح ملاحظاتك من الهاتف وتبقى في حسابك، وتعود عند الدخول بنفس البريد.</p>
-<h3>الاشتراك</h3><p>الاشتراك المميز بدولار واحد شهرياً عبر Google Play، ويمكن إلغاؤه في أي وقت من متجر Play. لا نحفظ بيانات بطاقتك.</p>
+<h3>الاشتراك</h3><p>الاشتراك المميز بـ1.50 دولار شهرياً عبر Google Play، ويمكن إلغاؤه في أي وقت من متجر Play. لا نحفظ بيانات بطاقتك.</p>
 <h3>حذف حسابك</h3><p>يمكنك حذف حسابك وكل بياناتك نهائياً من داخل التطبيق: الإعدادات ← حذف الحساب وكل البيانات.</p>
 <h3>التواصل</h3><p>لأي سؤال عن الخصوصية راسلنا من قسم «المساعدة والدعم» داخل التطبيق، وسيصلك الرد على بريدك.</p>
 <hr><div dir="ltr" style="text-align:left"><h2>Privacy Policy — NoteFlow</h2>
-<p>When you sign in with Google we collect your name, email and profile picture, and store your notes in a secure database to sync across your devices. We never collect your password, never sell your data, and never share it for advertising. Your notes are visible only to you; signing out removes them from the phone and they return when you sign in with the same email. Premium is $1/month via Google Play and can be cancelled anytime; we never store card details. You can delete your account and all data permanently inside the app (Settings). For privacy questions, contact us from Help &amp; Support in the app.</p></div>
+<p>When you sign in with Google we collect your name, email and profile picture, and store your notes in a secure database to sync across your devices. We never collect your password, never sell your data, and never share it for advertising. Your notes are visible only to you; signing out removes them from the phone and they return when you sign in with the same email. Premium is $1.50/month via Google Play and can be cancelled anytime; we never store card details. You can delete your account and all data permanently inside the app (Settings). For privacy questions, contact us from Help &amp; Support in the app.</p></div>
 </body></html>`;
 
   if (p === '/privacy' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PRIVACY_HTML); }

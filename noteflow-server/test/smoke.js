@@ -12,7 +12,7 @@ async function j(path, opts = {}) {
   try {
     for (let i = 0; i < 50; i++) { try { const h = await j('/api/health'); if (h.body.ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
     const h = await j('/api/health');
-    assert.strictEqual(h.body.ok, true); assert.strictEqual(h.body.freeLimit, 200); assert.strictEqual(h.body.priceUsd, 1);
+    assert.strictEqual(h.body.ok, true); assert.strictEqual(h.body.freeLimit, 50); assert.strictEqual(h.body.priceUsd, 1.5);
     console.log('health ok db=' + h.body.db);
     const unauth = await j('/api/notes'); assert.strictEqual(unauth.status, 401); console.log('notes require auth ok');
     const g = await j('/api/auth/google', { method: 'POST', body: JSON.stringify({ idToken: 'x' }) });

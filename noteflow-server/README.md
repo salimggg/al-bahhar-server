@@ -4,10 +4,10 @@ Users, notes, subscriptions and admin in ONE place.
   Without it, local dev uses data/noteflow.db (SQLite) — never for production users.
 - Google login: set GOOGLE_CLIENT_ID (Web client ID). Server verifies ID tokens with Google.
 - Admin: ADMIN_EMAILS=your@email — that Google account gets the admin dashboard/API.
-- Subscription: Google Play product `noteflow_premium_monthly`, $1/month.
+- Subscription: Google Play product `noteflow_premium_monthly`, $1.50/month.
   Purchase verification needs GOOGLE_PLAY_SERVICE_ACCOUNT_JSON; until set, premium
   is not activated by purchase (no fake activation). Admin can grant premium manually.
-- Free plan: 200 notes (FREE_NOTE_LIMIT). Premium: unlimited.
+- Free plan: 50 notes (FREE_NOTE_LIMIT). Premium: unlimited.
 Run: npm install && npm start   Test: npm test
 
 ## Deploy on Render (exact steps, no secrets in Git)
@@ -29,7 +29,7 @@ Run: npm install && npm start   Test: npm test
    - ADMIN_EMAILS = admin Google email(s), comma-separated.
    - GOOGLE_PLAY_PACKAGE = com.noteflow.app
    - GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = later, for Play purchase verification.
-   - FREE_NOTE_LIMIT = 200, PREMIUM_PRICE_USD = 1, NODE_VERSION = 22.
+   - FREE_NOTE_LIMIT = 50, PREMIUM_PRICE_USD = 1.5, NODE_VERSION = 22.
    Do NOT set PORT — Render provides it; the server reads process.env.PORT.
 3. Create Web Service / Apply Blueprint and wait for "Live".
 4. Verify: open https://noteflow-server.onrender.com/api/health and check
