@@ -49,7 +49,7 @@ Note: the free instance sleeps when idle; first request can take ~50s.
   Output in `public/app/`; because the GitHub connector pushes text
   only, run `node scripts/pack-web.js` to pack it into
   `web-assets.tar.gz.b64.partN`, which the server unpacks at boot
-  when `public/app` is absent (Dockerfile also copies `public/`).
+  when `public/app` is absent (the Dockerfile copies the parts).
 - Google sign-in reuses `/auth/google?return=web&state=...`, which
   returns a one-time code to this origin's `/app/` only (no caller URL
   is honoured; Android keeps the `noteflow://` deep link).
