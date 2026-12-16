@@ -42,8 +42,8 @@ mustReplace('<meta name="viewport" content="width=device-width,initial-scale=1,m
   '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
   'viewport/PWA head');
 
-mustReplace('<div class="sver">NoteFlow v3.47</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
-mustReplace('NoteFlow 3.47</p>', 'NoteFlow Web</p>', 'settings version');
+mustReplace('<div class="sver">NoteFlow v3.48</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
+mustReplace('NoteFlow 3.48</p>', 'NoteFlow Web</p>', 'settings version');
 
 /* Same-origin API: the web edition is served by the NoteFlow server
    itself, so notes/accounts/sync are literally the same backend. */
@@ -172,7 +172,7 @@ window.__NF_WEB=true;
       corePath:location.origin+'/app/ocr',
       langPath:location.origin+'/app/tessdata',gzip:false});
      const text=(out&&out.data&&out.data.text)||'';
-     if(!text.trim()){toast(ar()?'⚠️ لم أقرأ نصاً واضحاً من الصورة. جرّب صورة أوضح وإضاءة أفضل.':'⚠️ No clear text read from the photo. Try a clearer, well-lit photo.');return}
+     /* 3.48: even with no readable text the full image (shapes/tables/handwriting) is saved and can be marked up. */
      window.onScanResult(text,dataUrl);
     }catch(e){
      toast(ar()?'⚠️ تعذّر مسح المستند على الويب الآن. تحقق من الإنترنت وحاول مرة أخرى، أو امسح من تطبيق أندرويد.':'⚠️ Web scanning failed just now. Check your connection and retry, or scan from the Android app.');
