@@ -27,7 +27,7 @@ Run: npm install && npm start   Test: npm test
      disabled until set — health shows googleLogin:false).
    - JWT_SECRET = long random value (Blueprint generates one automatically).
    - ADMIN_EMAILS = admin Google email(s), comma-separated.
-   - GOOGLE_PLAY_PACKAGE = com.noteflow.app
+   - GOOGLE_PLAY_PACKAGE = com.salimgggg.noteflow
    - GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = later, for Play purchase verification.
    - FREE_NOTE_LIMIT = 50, PREMIUM_PRICE_USD = 1.5, NODE_VERSION = 22.
    Do NOT set PORT — Render provides it; the server reads process.env.PORT.
@@ -37,3 +37,28 @@ Run: npm install && npm start   Test: npm test
    missing/invalid — fix it in Environment and redeploy; sqlite data is
    temporary and must not hold real users.
 Note: the free instance sleeps when idle; first request can take ~50s.
+
+## Web / iPhone PWA edition (/app/)
+- Served by this same server at `/app/` (root `/` links to it), so the
+  web edition uses the identical accounts, notes, subscriptions and
+  sync API as Android. No App Store / Apple cost: on iPhone open the
+  link in Safari -> Share -> Add to Home Screen.
+- The page is generated from the Android UI source so identity, fonts,
+  RTL/LTR, themes, templates, shifts and diary stay identical:
+  `node scripts/build-web.js` (reads `../noteflow-apk/assets`).
+  Output in `public/app/`; because the GitHub connector pushes text
+  only, run `node scripts/pack-web.js` to pack it into
+  `web-assets.tar.gz.b64.partN`, which the server unpacks at boot
+  when `public/app` is absent (Dockerfile also copies `public/`).
+- Google sign-in reuses `/auth/google?return=web&state=...`, which
+  returns a one-time code to this origin's `/app/` only (no caller URL
+  is honoured; Android keeps the `noteflow://` deep link).
+- Service worker caches only the static shell, never `/api/` or
+  account data. Sign-out wipes local notes/session immediately.
+- Web limits, stated in the app: purchase and WhatsApp sticker-pack
+  adding happen in the Android app (Premium then shows here);
+  reminders appear while the web app is open (no background alarm
+  without Web Push); document scan is Premium and runs in-browser
+  with the bundled Tesseract engine in `public/app/ocr/` plus
+  `public/app/tessdata/` — the photo never leaves the device.
+- Tests: `node test/smoke.js`, `node test/billing.js`, `node test/web.js`.

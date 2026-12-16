@@ -172,7 +172,7 @@ const clean = (v, max = 500) => String(v == null ? '' : v).slice(0, max);
 /* ---- Google login via server page (GSI needs an authorized https origin;
         the Android WebView runs from file://, which Google rejects) ---- */
 const sha256 = v => crypto.createHash('sha256').update(String(v)).digest('hex');
-function authPage(state) {
+function authPage(state, web) {
   const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -201,7 +201,7 @@ window.onload=()=>{
      body:JSON.stringify({idToken:resp.credential,state:STATE,mode:'code'})});
    const d=await r.json().catch(()=>({}));
    if(!r.ok||!d.code)throw new Error(d.error||'تعذّر تسجيل الدخول');
-   const deep='noteflow://auth?code='+encodeURIComponent(d.code)+'&state='+encodeURIComponent(STATE);
+   const deep=${JSON.stringify(web ? '/app/?code=' : 'noteflow://auth?code=')}+encodeURIComponent(d.code)+'&state='+encodeURIComponent(STATE);
    const back=document.getElementById('back');back.href=deep;back.style.display='block';
    msg.textContent='تم تسجيل الدخول ✓ جارٍ العودة إلى التطبيق…';
    location.href=deep;
@@ -321,6 +321,75 @@ async function acknowledgePlaySubscription(purchaseToken) {
   } catch { return false; }
 }
 
+/* ---- Web/PWA edition (iPhone Safari), served by this same server so
+        accounts, notes and sync are the identical backend. Only files
+        under public/app with whitelisted extensions are served; the
+        shell is network-first via the service worker, API/auth are
+        never cached. ---- */
+const WEB_DIR = path.join(__dirname, 'public', 'app');
+/* The repo carries the web assets as web-assets.tar.gz.b64.partN text
+   files (the GitHub connector cannot push binary). Unpack once at boot
+   when public/app is absent; a present public/app is never overwritten. */
+function ensureWebAssets() {
+  try {
+    if (fs.existsSync(path.join(WEB_DIR, 'index.html'))) return;
+    const parts = fs.readdirSync(__dirname)
+      .filter(f => /^web-assets\.tar\.gz\.b64\.part\d+$/.test(f))
+      .sort((a, b) => Number(a.split('part')[1]) - Number(b.split('part')[1]));
+    if (!parts.length) return;
+    const b64 = parts.map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('');
+    const tar = require('zlib').gunzipSync(Buffer.from(b64, 'base64'));
+    const destRoot = path.join(__dirname, 'public');
+    for (let off = 0; off + 512 <= tar.length;) {
+      const header = tar.subarray(off, off + 512);
+      const name = header.subarray(0, 100).toString('utf8').replace(/\0.*$/, '');
+      if (!name) break;
+      const size = parseInt(header.subarray(124, 136).toString('ascii').trim() || '0', 8) || 0;
+      const type = String.fromCharCode(header[156] || 48);
+      const data = tar.subarray(off + 512, off + 512 + size);
+      off += 512 + Math.ceil(size / 512) * 512;
+      if (type !== '0' && type !== '\0') continue;
+      const dest = path.resolve(destRoot, name);
+      if (!dest.startsWith(destRoot + path.sep)) continue;
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, data);
+    }
+    console.log('NoteFlow web assets unpacked (' + parts.length + ' parts)');
+  } catch (e) { console.error('web assets unpack failed:', e.message); }
+}
+ensureWebAssets();
+const WEB_TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.jpg': 'image/jpeg',
+  '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.traineddata': 'application/octet-stream',
+};
+function serveWeb(req, res, p) {
+  let rel;
+  try { rel = decodeURIComponent(p.slice('/app/'.length)); } catch { return false; }
+  if (rel === '' || rel === 'index.html') rel = 'index.html';
+  const ext = path.extname(rel).toLowerCase();
+  if (!WEB_TYPES[ext]) return false;
+  const file = path.resolve(WEB_DIR, rel);
+  if (file !== WEB_DIR && !file.startsWith(WEB_DIR + path.sep)) return false;
+  let stat;
+  try { stat = fs.statSync(file); } catch { return false; }
+  if (!stat.isFile()) return false;
+  const shell = rel === 'index.html' || rel === 'sw.js' || rel === 'manifest.webmanifest';
+  res.writeHead(200, {
+    'Content-Type': WEB_TYPES[ext],
+    'Content-Length': stat.size,
+    'Cache-Control': shell ? 'no-cache' : 'public, max-age=604800',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'X-Frame-Options': 'SAMEORIGIN',
+  });
+  if (req.method === 'HEAD') return res.end(), true;
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
+
 /* ---------------- routes ---------------- */
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -336,7 +405,13 @@ async function handle(req, res) {
   }
   if (p === '/' ) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>NoteFlow</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h1>NoteFlow 📝</h1><p>خادم تطبيق المفكرة يعمل.</p><p><a href="/api/health">حالة الخادم</a></p></body></html>');
+    return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NoteFlow — مفكرة ذكية</title><body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 20px;background:linear-gradient(160deg,#050f2b,#0a2a6b 55%,#1d4ed8);color:#fff;min-height:100vh;margin:0;box-sizing:border-box"><img src="/app/icon-192.png" alt="NoteFlow" width="96" height="96" style="border-radius:24px"><h1>NoteFlow</h1><p>التقط • نظّم • أنجز</p><p>مفكرتك الذكية بنفس حسابك وبياناتك على الآيفون والأندرويد.</p><p><a href="/app/" style="display:inline-block;background:#fff;color:#0a2a6b;font-weight:800;text-decoration:none;padding:14px 28px;border-radius:14px">افتح NoteFlow</a></p><p style="opacity:.85">على الآيفون: افتح الرابط في Safari ثم زر المشاركة ← إضافة إلى الشاشة الرئيسية.</p><p><a href="/privacy" style="color:#bfdbfe">سياسة الخصوصية</a></p></body></html>');
+  }
+  if (p === '/app') { res.writeHead(301, { Location: '/app/' }); return res.end(); }
+  if ((p === '/app/' || p.startsWith('/app/')) && (req.method === 'GET' || req.method === 'HEAD')) {
+    if (serveWeb(req, res, p)) return;
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>NoteFlow</h2><p>الصفحة غير موجودة. <a href="/app/">افتح التطبيق</a></p></body></html>');
   }
 
 
@@ -348,7 +423,9 @@ async function handle(req, res) {
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
-    return res.end(authPage(state));
+    // return=web goes back to this origin's /app/ only; any other value
+    // keeps the Android deep link. No caller-supplied URL is honoured.
+    return res.end(authPage(state, url.searchParams.get('return') === 'web'));
   }
 
   // Exchange the one-time code from the deep link for the real session.
