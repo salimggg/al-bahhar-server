@@ -117,11 +117,29 @@ async function premiumUntil(userId) {
   const rows = await db.q("SELECT MAX(expires_at) AS e FROM subscriptions WHERE user_id=? AND status='active'", [userId]);
   return rows[0] && rows[0].e ? Number(rows[0].e) : 0;
 }
+/* Premium source matters (3.47, Salem's rule): a manual admin grant may be
+   revoked by the admin, but a paid Google Play subscription may NEVER be
+   cancelled from the admin side — only by the user in Google Play, or by
+   expiring. premiumSource reports 'google_play' whenever a Google
+   subscription is active, even if a manual grant also exists. */
+async function premiumInfo(userId) {
+  const rows = await db.q("SELECT source, MAX(expires_at) AS e FROM subscriptions WHERE user_id=? AND status='active' GROUP BY source", [userId]);
+  let googleUntil = 0, adminUntil = 0;
+  for (const r of rows) {
+    if (r.source === 'google_play') googleUntil = Math.max(googleUntil, Number(r.e) || 0);
+    else if (r.source === 'admin') adminUntil = Math.max(adminUntil, Number(r.e) || 0);
+  }
+  const t = now();
+  return { googleUntil, adminUntil,
+    source: googleUntil > t ? 'google_play' : (adminUntil > t ? 'admin' : '') };
+}
 async function publicUser(u) {
   const exp = await premiumUntil(u.id);
+  const pinfo = await premiumInfo(u.id);
   const cnt = await db.q('SELECT COUNT(*) AS c FROM notes WHERE user_id=? AND deleted_at=0', [u.id]);
   return { id: u.id, email: u.email, name: u.name, picture: u.picture, role: isAdmin(u) ? 'admin' : 'user',
-    premium: exp > now(), premiumExpiresAt: exp, deletedAt: Number(u.deleted_at) || 0, restoreUntil: Number(u.deleted_at) ? Number(u.deleted_at) + DELETE_GRACE_MS : 0, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
+    premium: exp > now(), premiumExpiresAt: exp,
+    premiumSource: pinfo.source, premiumGoogleUntil: pinfo.googleUntil, premiumAdminUntil: pinfo.adminUntil, deletedAt: Number(u.deleted_at) || 0, restoreUntil: Number(u.deleted_at) ? Number(u.deleted_at) + DELETE_GRACE_MS : 0, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
 }
 
 /* ---- deferred account deletion: 30 days to restore by signing in,
@@ -739,7 +757,7 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
       return send(res, 200, { subscriptions: rows, payments: pays });
     }
     if (p === '/api/admin/support') {
-      return send(res, 200, { tickets: await db.q('SELECT * FROM support ORDER BY created_at DESC') });
+      return send(res, 200, { tickets: await db.q('SELECT s.*, u.name AS user_name FROM support s LEFT JOIN users u ON u.id=s.user_id ORDER BY s.created_at DESC') });
     }
     if (req.method === 'POST') {
       const b = await readBody(req);
@@ -763,6 +781,27 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
         await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
           [uid(), target.id, 'premium', 'active', 'admin', '', now(), exp, now()]);
         return send(res, 200, { ok: true, email: target.email, expiresAt: exp });
+      }
+      if (p === '/api/admin/revoke-premium') { // revoke MANUAL grant only; Google Play subs are untouchable here
+        let target = null;
+        if (b.email) { const rows = await db.q('SELECT * FROM users WHERE lower(email)=?', [clean(b.email,200).trim().toLowerCase()]); target = rows[0] || null;
+          if (!target) { const em = clean(b.email,200).trim().toLowerCase();
+            const pend = await db.q('SELECT * FROM pending_grants WHERE email=?', [em]);
+            if (!pend.length) return send(res, 404, { error: 'المستخدم غير موجود ولا يوجد منح معلّق لهذا الإيميل' });
+            await db.q('DELETE FROM pending_grants WHERE email=?', [em]);
+            return send(res, 200, { ok: true, pendingRevoked: true, email: em }); } }
+        else if (b.userId) { const rows = await db.q('SELECT * FROM users WHERE id=?', [clean(b.userId,64)]); target = rows[0] || null; }
+        if (!target) return send(res, 404, { error: 'المستخدم غير موجود' });
+        const info = await premiumInfo(target.id);
+        if (info.adminUntil <= now()) {
+          if (info.googleUntil > now())
+            return send(res, 403, { error: 'هذا اشتراك مدفوع عبر Google Play ولا يُلغى من الإدارة؛ إلغاؤه من حساب المستخدم في Google Play أو ينتهي بانتهاء مدته', premiumSource: 'google_play', premiumGoogleUntil: info.googleUntil });
+          return send(res, 400, { error: 'لا يوجد منح يدوي نشط لهذا المستخدم' });
+        }
+        await db.q("UPDATE subscriptions SET status='revoked', expires_at=?, updated_at=? WHERE user_id=? AND source='admin' AND status='active'", [now(), now(), target.id]);
+        const after = await premiumInfo(target.id);
+        return send(res, 200, { ok: true, email: target.email, revoked: 'admin',
+          premium: after.googleUntil > now(), premiumSource: after.source, premiumGoogleUntil: after.googleUntil });
       }
       if (p === '/api/admin/announce') {
         if (!clean(b.title, 200) || !clean(b.body, 2000)) return send(res, 400, { error: 'اكتب عنوان الإشعار ونصه' });

@@ -6,7 +6,7 @@
  "main": "server.js",
  "scripts": {
   "start": "node server.js",
-  "test": "node test/smoke.js && node test/billing.js && node test/web.js"
+  "test": "node test/smoke.js && node test/billing.js && node test/web.js && node test/admin-premium.js"
  },
  "engines": {
   "node": ">=22"
