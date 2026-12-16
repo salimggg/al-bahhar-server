@@ -42,8 +42,8 @@ mustReplace('<meta name="viewport" content="width=device-width,initial-scale=1,m
   '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
   'viewport/PWA head');
 
-mustReplace('<div class="sver">NoteFlow v3.48</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
-mustReplace('NoteFlow 3.48</p>', 'NoteFlow Web</p>', 'settings version');
+mustReplace('<div class="sver">NoteFlow v3.52</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
+mustReplace('NoteFlow 3.52</p>', 'NoteFlow Web</p>', 'settings version');
 
 /* Same-origin API: the web edition is served by the NoteFlow server
    itself, so notes/accounts/sync are literally the same backend. */
@@ -167,13 +167,36 @@ window.__NF_WEB=true;
     try{
      const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});
      await loadTesseract();
-     const out=await Tesseract.recognize(dataUrl,'ara+eng',{
+     /* 3.52: upscale + grayscale contrast, same as Android, so table
+        cell text is read instead of missed. */
+     const ocrUrl=await new Promise(res=>{const im=new Image();
+      im.onload=()=>{try{const k=Math.min(2.2,1900/Math.max(1,im.naturalWidth));
+        const W=Math.round(im.naturalWidth*k),H=Math.round(im.naturalHeight*k);
+        const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+        const ctx=cv.getContext('2d',{willReadFrequently:true});
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(im,0,0,W,H);
+        const d=ctx.getImageData(0,0,W,H),px=d.data;
+        for(let i=0;i<px.length;i+=4){const v=Math.max(0,Math.min(255,((px[i]+px[i+1]+px[i+2])/3-20)*1.25));
+         px[i]=px[i+1]=px[i+2]=v}
+        ctx.putImageData(d,0,0);res(cv.toDataURL('image/png'))}catch(e){res(dataUrl)}};
+      im.onerror=()=>res(dataUrl);im.src=dataUrl});
+     const out=await Tesseract.recognize(ocrUrl,'ara+eng',{
       workerPath:location.origin+'/app/ocr/worker.min.js',
       corePath:location.origin+'/app/ocr',
       langPath:location.origin+'/app/tessdata',gzip:false});
      const text=(out&&out.data&&out.data.text)||'';
+     /* 3.52: word boxes (normalised) so table cells can be filled. */
+     let wordsJson='[]';
+     try{
+      const dim=await new Promise(res=>{const im=new Image();im.onload=()=>res([im.naturalWidth||1,im.naturalHeight||1]);im.onerror=()=>res([1,1]);im.src=ocrUrl});
+      const ws=((out&&out.data&&out.data.words)||[]).map(w=>({t:String(w.text||'').trim(),
+       x:(w.bbox?w.bbox.x0:0)/dim[0],y:(w.bbox?w.bbox.y0:0)/dim[1],
+       x1:(w.bbox?w.bbox.x1:0)/dim[0],y1:(w.bbox?w.bbox.y1:0)/dim[1],c:w.confidence||0}))
+       .filter(w=>w.t);
+      wordsJson=JSON.stringify(ws);
+     }catch(e){}
      /* 3.48: even with no readable text the full image (shapes/tables/handwriting) is saved and can be marked up. */
-     window.onScanResult(text,dataUrl);
+     window.onScanResult(text,dataUrl,wordsJson);
     }catch(e){
      toast(ar()?'⚠️ تعذّر مسح المستند على الويب الآن. تحقق من الإنترنت وحاول مرة أخرى، أو امسح من تطبيق أندرويد.':'⚠️ Web scanning failed just now. Check your connection and retry, or scan from the Android app.');
     }
