@@ -42,8 +42,8 @@ mustReplace('<meta name="viewport" content="width=device-width,initial-scale=1,m
   '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
   'viewport/PWA head');
 
-mustReplace('<div class="sver">NoteFlow v3.52</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
-mustReplace('NoteFlow 3.52</p>', 'NoteFlow Web</p>', 'settings version');
+mustReplace('<div class="sver">NoteFlow v3.53</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
+mustReplace('NoteFlow 3.53</p>', 'NoteFlow Web</p>', 'settings version');
 
 /* Same-origin API: the web edition is served by the NoteFlow server
    itself, so notes/accounts/sync are literally the same backend. */
@@ -167,7 +167,7 @@ window.__NF_WEB=true;
     try{
      const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});
      await loadTesseract();
-     /* 3.52: upscale + grayscale contrast, same as Android, so table
+     /* 3.53: upscale + grayscale contrast, same as Android, so table
         cell text is read instead of missed. */
      const ocrUrl=await new Promise(res=>{const im=new Image();
       im.onload=()=>{try{const k=Math.min(2.2,1900/Math.max(1,im.naturalWidth));
@@ -185,7 +185,7 @@ window.__NF_WEB=true;
       corePath:location.origin+'/app/ocr',
       langPath:location.origin+'/app/tessdata',gzip:false});
      const text=(out&&out.data&&out.data.text)||'';
-     /* 3.52: word boxes (normalised) so table cells can be filled. */
+     /* 3.53: word boxes (normalised) so table cells can be filled. */
      let wordsJson='[]';
      try{
       const dim=await new Promise(res=>{const im=new Image();im.onload=()=>res([im.naturalWidth||1,im.naturalHeight||1]);im.onerror=()=>res([1,1]);im.src=ocrUrl});

@@ -12,7 +12,10 @@
  *
  * Env: PORT, DATABASE_URL, GOOGLE_CLIENT_ID, JWT_SECRET, ADMIN_EMAILS (comma list),
  *      GOOGLE_PLAY_PACKAGE, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (for purchase verify),
- *      FREE_NOTE_LIMIT (default 50), PREMIUM_PRICE_USD (default 1.5)
+ *      FREE_NOTE_LIMIT (default 50), PREMIUM_PRICE_USD (default 1.5),
+ *      FIREBASE_SERVICE_ACCOUNT_JSON (FCM push send; secret, Render only),
+ *      FIREBASE_API_KEY / FIREBASE_APP_ID / FIREBASE_PROJECT_ID /
+ *      FIREBASE_SENDER_ID (public client config served via /api/app-config)
  */
 const http = require('http');
 const fs = require('fs');
@@ -74,6 +77,7 @@ class DB {
       `CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY, user_id TEXT, note_count BIGINT DEFAULT 0, data TEXT, created_at BIGINT)`,
       `CREATE TABLE IF NOT EXISTS purged_notes(id TEXT, user_id TEXT, purged_at BIGINT, PRIMARY KEY(id, user_id))`,
       `CREATE TABLE IF NOT EXISTS auth_codes(code_hash TEXT PRIMARY KEY, user_id TEXT, expires_at BIGINT, used BIGINT DEFAULT 0, created_at BIGINT)`,
+      `CREATE TABLE IF NOT EXISTS device_tokens(token TEXT PRIMARY KEY, user_id TEXT, platform TEXT, updated_at BIGINT)`, 
     ];
     for (const s of stmts) await this.q(s);
     // migration: locked notes (premium) on pre-existing databases
@@ -168,6 +172,90 @@ async function handleDeletedOnLogin(u) {
   }
   await purgeUserData(u.id);
   return 'purged';
+}
+
+
+/* ---------------- FCM push (admin announcements, app closed) ----------------
+   Works only when FIREBASE_SERVICE_ACCOUNT_JSON is set in Render.
+   Without it, announcements still show in-app + 15-min polling. */
+function firebaseServiceAccount() {
+  try {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '';
+    if (!raw) return null;
+    const sa = JSON.parse(raw);
+    return sa && sa.client_email && sa.private_key && sa.project_id ? sa : null;
+  } catch { return null; }
+}
+function firebasePublicConfig() {
+  const c = {
+    apiKey: process.env.FIREBASE_API_KEY || '',
+    appId: process.env.FIREBASE_APP_ID || '',
+    projectId: process.env.FIREBASE_PROJECT_ID || '',
+    senderId: process.env.FIREBASE_SENDER_ID || '',
+  };
+  return c.apiKey && c.appId && c.projectId && c.senderId ? c : null;
+}
+let fcmTokenCache = { token: '', exp: 0 };
+async function fcmAccessToken(sa) {
+  if (fcmTokenCache.token && fcmTokenCache.exp > now() + 60000) return fcmTokenCache.token;
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const iat = Math.floor(now() / 1000);
+  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
+    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 });
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned)
+    .sign(sa.private_key.replace(/\\n/g, '\n'), 'base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: unsigned + '.' + sig }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) throw new Error('FCM auth failed');
+  fcmTokenCache = { token: d.access_token, exp: now() + (d.expires_in || 3600) * 1000 };
+  return d.access_token;
+}
+/** Send one announcement to device tokens. Re-checks the announcement is
+ *  still active before each batch, so deleting it stops later sends.
+ *  A notification already delivered to a phone cannot be recalled. */
+async function sendPush(ann, tokens) {
+  const sa = firebaseServiceAccount();
+  if (!sa) return { configured: false, sent: 0, failed: 0, devices: tokens.length };
+  let access;
+  try { access = await fcmAccessToken(sa); }
+  catch { return { configured: true, sent: 0, failed: tokens.length, devices: tokens.length, error: 'auth' }; }
+  let sent = 0, failed = 0;
+  for (let i = 0; i < tokens.length; i += 20) {
+    if (ann.id) {
+      const rows = await db.q('SELECT active FROM announcements WHERE id=?', [ann.id]);
+      if (!rows[0] || !Number(rows[0].active)) break; /* deleted: stop sending */
+    }
+    await Promise.all(tokens.slice(i, i + 20).map(async token => {
+      try {
+        const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
+          body: JSON.stringify({ message: {
+            token,
+            notification: { title: ann.title, body: ann.body },
+            data: { announcementId: String(ann.id || ''), title: ann.title, body: ann.body },
+            android: { priority: 'HIGH', notification: { channel_id: 'announcements' } },
+          } }) });
+        if (r.ok) sent++;
+        else {
+          failed++;
+          const d = await r.json().catch(() => ({}));
+          const status = d && d.error && d.error.status;
+          if (status === 'UNREGISTERED' || status === 'NOT_FOUND')
+            await db.q('DELETE FROM device_tokens WHERE token=?', [token]).catch(() => {});
+        }
+      } catch { failed++; }
+    }));
+  }
+  return { configured: true, sent, failed, devices: tokens.length };
+}
+async function sendPushToAll(ann) {
+  const rows = await db.q('SELECT token FROM device_tokens');
+  return sendPush(ann, rows.map(r => r.token).filter(Boolean));
 }
 
 /* ---------------- http helpers ---------------- */
@@ -713,7 +801,24 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
   if (p === '/api/app-config' && req.method === 'GET') {
     const rows = await db.q("SELECT value FROM settings WHERE key='app_animation'");
     const animation = ANIMATIONS.includes(rows[0] && rows[0].value) ? rows[0].value : 'wheel';
-    return send(res, 200, { animation });
+    return send(res, 200, { animation, firebase: firebasePublicConfig(), pushConfigured: !!firebaseServiceAccount() });
+  }
+  if (p === '/api/push/register' && req.method === 'POST') {
+    const u = await userFromReq(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولاً' });
+    const b = await readBody(req);
+    const token = clean(b.token, 512);
+    if (!token) return send(res, 400, { error: 'token required' });
+    await db.q(db.pg
+      ? 'INSERT INTO device_tokens(token,user_id,platform,updated_at) VALUES(?,?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id,platform=EXCLUDED.platform,updated_at=EXCLUDED.updated_at'
+      : 'INSERT INTO device_tokens(token,user_id,platform,updated_at) VALUES(?,?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,platform=excluded.platform,updated_at=excluded.updated_at',
+      [token, u.id, clean(b.platform, 32) || 'android', now()]);
+    return send(res, 200, { ok: true, pushConfigured: !!firebaseServiceAccount() });
+  }
+  if (p === '/api/push/unregister' && req.method === 'POST') {
+    const u = await userFromReq(req); if (!u) return send(res, 401, { error: 'سجل الدخول أولاً' });
+    const b = await readBody(req);
+    await db.q('DELETE FROM device_tokens WHERE token=? AND user_id=?', [clean(b.token, 512), u.id]);
+    return send(res, 200, { ok: true });
   }
   if (p === '/api/announcements' && req.method === 'GET') {
     const rows = await db.q('SELECT id,title,body,created_at FROM announcements WHERE active=1 ORDER BY created_at DESC');
@@ -806,12 +911,22 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
       if (p === '/api/admin/announce') {
         if (!clean(b.title, 200) || !clean(b.body, 2000)) return send(res, 400, { error: 'اكتب عنوان الإشعار ونصه' });
         const id = uid();
-        await db.q('INSERT INTO announcements(id,title,body,active,created_at) VALUES(?,?,?,1,?)', [id, clean(b.title, 200), clean(b.body, 2000), now()]);
-        return send(res, 200, { ok: true, id });
+        const title = clean(b.title, 200), body = clean(b.body, 2000);
+        await db.q('INSERT INTO announcements(id,title,body,active,created_at) VALUES(?,?,?,1,?)', [id, title, body, now()]);
+        const push = await sendPushToAll({ id, title, body }).catch(() => ({ configured: !!firebaseServiceAccount(), sent: 0, failed: 0 }));
+        return send(res, 200, { ok: true, id, push });
       }
       if (p === '/api/admin/announce-delete') {
+        /* Hides it in-app for everyone and stops any later push send.
+           A phone notification already delivered cannot be recalled. */
         await db.q('UPDATE announcements SET active=0 WHERE id=?', [clean(b.id, 64)]);
-        return send(res, 200, { ok: true });
+        return send(res, 200, { ok: true, deleted: true });
+      }
+      if (p === '/api/admin/push-test') {
+        const rows = await db.q('SELECT token FROM device_tokens WHERE user_id=?', [me.id]);
+        const push = await sendPush({ id: '', title: 'NoteFlow', body: 'إشعار تجريبي من الإدارة' },
+          rows.map(r => r.token).filter(Boolean));
+        return send(res, 200, { ok: true, push });
       }
       if (p === '/api/admin/support-close') {
         await db.q("UPDATE support SET status='closed' WHERE id=?", [clean(b.id, 64)]);
