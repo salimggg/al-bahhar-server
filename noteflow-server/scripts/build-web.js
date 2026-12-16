@@ -42,8 +42,8 @@ mustReplace('<meta name="viewport" content="width=device-width,initial-scale=1,m
   '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
   'viewport/PWA head');
 
-mustReplace('<div class="sver">NoteFlow v3.56</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
-mustReplace('NoteFlow 3.56</p>', 'NoteFlow Web</p>', 'settings version');
+mustReplace('<div class="sver">NoteFlow v3.57</div>', '<div class="sver">NoteFlow Web</div>', 'splash version');
+mustReplace('NoteFlow 3.57</p>', 'NoteFlow Web</p>', 'settings version');
 
 /* Same-origin API: the web edition is served by the NoteFlow server
    itself, so notes/accounts/sync are literally the same backend. */
