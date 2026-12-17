@@ -180,7 +180,8 @@ async function handleDeletedOnLogin(u) {
    Without it, announcements still show in-app + 15-min polling. */
 function firebaseServiceAccount() {
   try {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '';
+    let raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '';
+    if (!raw) { try { raw = fs.readFileSync('/etc/secrets/firebase-service-account.json', 'utf8'); } catch { return null; } }
     if (!raw) return null;
     const sa = JSON.parse(raw);
     return sa && sa.client_email && sa.private_key && sa.project_id ? sa : null;
