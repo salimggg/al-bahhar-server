@@ -846,7 +846,9 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
       return send(res, 200, { users: Number(users[0].c), notes: Number(notes[0].c),
         activeSubscribers: Number(subs[0].c), monthlyRevenueUsd: Number(rev[0].s), db: db.kind, priceUsd: PRICE, freeLimit: FREE_LIMIT,
         totalRevenueUsd: Number((await db.q("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE status='paid'"))[0].s),
-        openSupport: Number((await db.q("SELECT COUNT(*) AS c FROM support WHERE status='open'"))[0].c) });
+        openSupport: Number((await db.q("SELECT COUNT(*) AS c FROM support WHERE status='open'"))[0].c),
+        pushDevices: Number((await db.q('SELECT COUNT(*) AS c FROM device_tokens'))[0].c),
+        pushConfigured: !!firebaseServiceAccount() });
     }
     if (p === '/api/admin/users') {
       const q = clean(url.searchParams.get('q') || '', 100).toLowerCase();
