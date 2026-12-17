@@ -239,7 +239,7 @@ async function sendPush(ann, tokens) {
             token,
             notification: { title: ann.title, body: ann.body },
             data: { announcementId: String(ann.id || ''), title: ann.title, body: ann.body },
-            android: { priority: 'HIGH', notification: { channel_id: 'announcements' } },
+            android: { priority: 'HIGH' },
           } }) });
         if (r.ok) sent++;
         else {
