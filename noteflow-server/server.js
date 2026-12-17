@@ -237,7 +237,6 @@ async function sendPush(ann, tokens) {
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
           body: JSON.stringify({ message: {
             token,
-            notification: { title: ann.title, body: ann.body },
             data: { announcementId: String(ann.id || ''), title: ann.title, body: ann.body },
             android: { priority: 'HIGH' },
           } }) });
