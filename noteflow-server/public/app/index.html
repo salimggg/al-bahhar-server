@@ -1543,7 +1543,7 @@ let token=store.get('nf_token','');
 let owner=store.get('nf_owner','');
 let purgedIds=store.get('nf_purged',[]);if(!Array.isArray(purgedIds))purgedIds=[];
 if(!owner&&user&&user.email)owner=user.email;
-const DEFAULT_SERVER=location.origin;
+const DEFAULT_SERVER=location.protocol.startsWith('http')?location.origin:'https://noteflow-server-8w6y.onrender.com';
 let cfg=store.get('nf_cfg',{server:DEFAULT_SERVER,clientId:'',lang:'ar',dark:false});
 cfg.server=DEFAULT_SERVER;if(typeof cfg.eyeCare!=='boolean')cfg.eyeCare=false;
 if(!cfg.diaryReminder||typeof cfg.diaryReminder!=='object')cfg.diaryReminder={enabled:false,time:'20:00',exact:true};
