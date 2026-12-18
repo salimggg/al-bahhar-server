@@ -797,7 +797,31 @@ const PRIVACY_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="ut
 <p>When you sign in with Google we collect your name, email and profile picture, and store your notes in a secure database to sync across your devices. We never collect your password, never sell your data, and never share it for advertising. Your notes are visible only to you; signing out removes them from the phone and they return when you sign in with the same email. Premium is $1.50/month via Google Play and can be cancelled anytime; we never store card details. You can delete your account and all data permanently inside the app (Settings). For privacy questions, contact us from Help &amp; Support in the app.</p></div>
 </body></html>`;
 
+const TERMS_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>شروط الاستخدام — NoteFlow</title>
+<body style="font-family:sans-serif;max-width:720px;margin:auto;padding:24px;line-height:1.9">
+<h1>شروط استخدام NoteFlow</h1>
+<p>آخر تحديث: 18 ديسمبر 2026</p>
+<p>باستخدامك تطبيق NoteFlow فأنت توافق على هذه الشروط.</p>
+<h3>الخدمة</h3><p>NoteFlow تطبيق لكتابة الملاحظات والمذكرات وتنظيمها ومزامنتها بين أجهزتك عند تسجيل الدخول. النسخة المجانية تتيح حتى 50 ملاحظة، ويتيح الاشتراك المميز مزايا إضافية.</p>
+<h3>حسابك ومحتواك</h3><p>أنت مسؤول عن حسابك وعن المحتوى الذي تكتبه أو ترفعه. ملاحظاتك ملكك، ولا نستخدمها إلا لتشغيل الخدمة ومزامنتها ودعمك. لا تستخدم التطبيق في أي نشاط مخالف للقانون أو يضر بالآخرين أو بالخدمة.</p>
+<h3>الاشتراك المميز</h3><p>الاشتراك المميز بـ1.50 دولار أمريكي شهرياً عبر Google Play، ويتجدد تلقائياً ما لم تُلغه. يمكنك إلغاؤه في أي وقت من إعدادات اشتراكات Google Play، ويبقى فعالاً حتى نهاية الفترة المدفوعة. لا نحفظ بيانات بطاقتك.</p>
+<h3>توفر الخدمة</h3><p>نسعى لاستمرار الخدمة وحماية بياناتك، لكن قد تحدث انقطاعات للصيانة أو لأسباب خارجة عن إرادتنا. ننصحك بالاحتفاظ بنسخة من الملاحظات المهمة جداً.</p>
+<h3>حذف الحساب</h3><p>يمكنك حذف حسابك وكل بياناتك نهائياً من داخل التطبيق: الإعدادات ← حذف الحساب وكل البيانات.</p>
+<h3>التواصل</h3><p>لأي سؤال راسلنا من قسم «المساعدة والدعم» داخل التطبيق.</p>
+<hr><div dir="ltr" style="text-align:left"><h2>NoteFlow Terms of Service</h2>
+<p>Last updated: 18 December 2026</p>
+<p>By using NoteFlow, you agree to these terms.</p>
+<h3>The service</h3><p>NoteFlow is an app for writing, organising, and syncing notes and diaries across your devices when you sign in. The free version allows up to 50 notes; the Premium subscription unlocks additional features.</p>
+<h3>Your account and content</h3><p>You are responsible for your account and for the content you write or upload. Your notes belong to you; we use them only to operate and sync the service and to support you. Do not use the app for any unlawful activity or to harm others or the service.</p>
+<h3>Premium subscription</h3><p>Premium costs US$1.50 per month through Google Play and renews automatically unless cancelled. You can cancel anytime in your Google Play subscription settings; it stays active until the end of the paid period. We never store your card details.</p>
+<h3>Availability</h3><p>We work to keep the service running and your data protected, but interruptions may occur for maintenance or reasons beyond our control. Keep your own copy of especially important notes.</p>
+<h3>Deleting your account</h3><p>You can permanently delete your account and all your data inside the app: Settings → Delete account and all data.</p>
+<h3>Contact</h3><p>For any question, message us from the Help &amp; Support section inside the app.</p></div>
+</body></html>`;
+
   if (p === '/privacy' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PRIVACY_HTML); }
+  if (p === '/terms' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(TERMS_HTML); }
   if (p === '/api/app-config' && req.method === 'GET') {
     const rows = await db.q("SELECT value FROM settings WHERE key='app_animation'");
     const animation = ANIMATIONS.includes(rows[0] && rows[0].value) ? rows[0].value : 'wheel';
