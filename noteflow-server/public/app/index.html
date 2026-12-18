@@ -5001,6 +5001,7 @@ window.__NF_WEB=true;
  }
  /* Install + honest web limits card in Settings (Arabic/English). */
  function webCard(){
+  if(window.NoteFlowApp){const old=document.getElementById('nfWebCard');if(old)old.remove();return}
   const view=document.getElementById('view-settings');if(!view)return;
   let card=document.getElementById('nfWebCard');
   if(!card){card=document.createElement('div');card.className='card';card.id='nfWebCard';
