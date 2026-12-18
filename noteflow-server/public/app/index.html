@@ -4850,8 +4850,9 @@ var _al=applyLang;applyLang=function(){_al();greet();};greet();
 
 <script>
 /* ===== NoteFlow Web/PWA adaptations (iPhone Safari) ===== */
-window.__NF_WEB=true;
+window.__NF_WEB=!window.NoteFlowApp;
 (function(){
+ if(window.NoteFlowApp)return;
  const ar=()=>cfg.lang!=='en';
  /* Google sign-in: same server flow + one-time code, returning to this
     same origin (/app/) only — the server never honours a caller URL. */
