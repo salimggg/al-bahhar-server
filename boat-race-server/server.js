@@ -226,7 +226,9 @@ async function sessionUser(req){
 }
 async function requireAdmin(req,res){
   const u=await sessionUser(req);
-  if(!u||u.suspended||u.role!=='admin'){send(res,403,{error:u&&u.suspended?'account suspended':'admin only'});return null;}
+  // Separate admin panel/APIs: only the configured admin Google/email account.
+  if(!u||u.suspended||!ADMIN_EMAIL||u.email!==ADMIN_EMAIL){
+    send(res,403,{error:u&&u.suspended?'account suspended':'admin only'});return null;}
   return u;
 }
 async function suspendedCheck(req,pid,email){
@@ -582,6 +584,18 @@ function sendHtml(res, html) {
     'Cache-Control': 'public, max-age=3600' });
   res.end(html);
 }
+/* Separate web admin panel at /admin/ (Google admin account only) */
+let adminHtmlCache = null;
+function sendAdmin(res) {
+  try {
+    if (!adminHtmlCache) adminHtmlCache = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY',
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" });
+    res.end(adminHtmlCache);
+  } catch (e) { send(res, 404, { error: 'admin panel not found' }); }
+}
 /* iPhone/web playable game at /app/ (same account, online, admin rules) */
 let appHtmlCache = null;
 function sendApp(res) {
@@ -665,6 +679,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/' && req.method === 'GET') return sendHtml(res, homePage());
     if (url.pathname === '/privacy' && req.method === 'GET') return sendHtml(res, privacyPage());
     if ((url.pathname === '/app' || url.pathname === '/app/' || url.pathname === '/app/index.html') && req.method === 'GET') return sendApp(res);
+    if (url.pathname === '/admin' && req.method === 'GET') {
+      res.writeHead(302,{Location:'/admin/'});return res.end();
+    }
+    if ((url.pathname === '/admin/' || url.pathname === '/admin/index.html') && req.method === 'GET') return sendAdmin(res);
     if (url.pathname === '/health')
       return send(res, 200, { ok: true, db: pool ? 'postgres' : 'local-json',
         players: pool ? undefined : Object.keys(local.players).length });
@@ -691,7 +709,9 @@ const server = http.createServer(async (req, res) => {
       const clientId=(process.env.GOOGLE_CLIENT_ID||'').split(',')[0].trim();
       if(!clientId||!process.env.GOOGLE_CLIENT_SECRET) return send(res,503,{error:'google oauth not configured'});
       const state=crypto.randomBytes(24).toString('hex');
-      oauthStates.set(state,{exp:Date.now()+10*60*1000,web:url.searchParams.get('return')==='web'});
+      oauthStates.set(state,{exp:Date.now()+10*60*1000,
+        web:url.searchParams.get('return')==='web',
+        admin:url.searchParams.get('return')==='admin'});
       const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
       const q=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',
         scope:'openid email profile',state,prompt:'select_account'});
@@ -711,7 +731,8 @@ const server = http.createServer(async (req, res) => {
         const td=await tr.json();if(!tr.ok||!td.id_token)throw new Error('google token exchange failed');
         const payload=await verifyGoogleIdToken(td.id_token);
         const a=await googleAccount(payload,'');
-        const dest=st.web?('/app/?session='+encodeURIComponent(a.session))
+        const dest=st.admin?('/admin/?session='+encodeURIComponent(a.session))
+          :st.web?('/app/?session='+encodeURIComponent(a.session))
           :('boatrace://auth?session='+encodeURIComponent(a.session));
         res.writeHead(302,{Location:dest});return res.end();
       }catch(e){ return send(res,401,{error:String(e.message||e)}); }
@@ -721,6 +742,15 @@ const server = http.createServer(async (req, res) => {
       if(!u)return send(res,401,{error:'not signed in'});
       if(u.suspended)return send(res,403,{error:'account suspended'});
       return send(res,200,{ok:true,...u,provider:'google'});
+    }
+    if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
+      const m=String(req.headers.authorization||'').match(/^Bearer\s+(.+)$/);
+      if(m){
+        const hash=crypto.createHash('sha256').update(m[1]).digest('hex');
+        if(pool)await pool.query('DELETE FROM sessions WHERE token_hash=$1',[hash]);
+        else{delete local.sessions[hash];saveLocal();}
+      }
+      return send(res,200,{ok:true});
     }
     if (url.pathname === '/api/username/check' && req.method === 'POST') {
       const b=await readBody(req),username=clean(b.username,24).trim();
@@ -837,8 +867,16 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/admin/')) {
       const admin=await requireAdmin(req,res);if(!admin)return;
-      if(url.pathname==='/api/admin/overview'&&req.method==='GET')
-        return send(res,200,{ok:true,...await adminOverview()});
+      if(url.pathname==='/api/admin/overview'&&req.method==='GET'){
+        const ov=await adminOverview();mmCleanup();
+        return send(res,200,{ok:true,...ov,
+          online:{online:mmOnlineCount(),queue:mmQueue.size,races:mmRaces.size,
+            queuePlayers:[...mmQueue.values()].map(q=>({pid:q.pid,name:q.name,stage:q.stage,boat:q.boat})),
+            liveRaces:[...mmRaces.values()].map(r=>({code:r.code,stage:r.stage,
+              players:[...r.players.values()].map(mmPlayerView)}))},
+          status:{...ov.status,server:'live',googleConfigured:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),
+            adminConfigured:!!ADMIN_EMAIL}});
+      }
       const b=await readBody(req);
       const coinM=url.pathname.match(/^\/api\/admin\/players\/([^/]+)\/coins$/);
       if(coinM&&req.method==='POST'){
@@ -895,8 +933,12 @@ const server = http.createServer(async (req, res) => {
       if(url.pathname==='/api/admin/usernames/delete'&&req.method==='POST'){
         // admin deletes a username -> freed for another person
         const key=usernameKey(b.username||'');
-        if(pool)await pool.query('DELETE FROM usernames WHERE username_key=$1',[key]);
-        else{if(local.usernames)delete local.usernames[key];saveLocal();}
+        if(pool){await pool.query('DELETE FROM usernames WHERE username_key=$1',[key]);
+          await pool.query("UPDATE accounts SET username='' WHERE lower(username)=$1",[key]);}
+        else{if(local.usernames)delete local.usernames[key];
+          for(const a of Object.values(local.accounts))
+            if(usernameKey(a.username||'')===key)a.username='';
+          saveLocal();}
         return send(res,200,{ok:true,deleted:true});
       }
       if(url.pathname==='/api/admin/chat-reports/dismiss'&&req.method==='POST'){
