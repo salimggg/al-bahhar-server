@@ -396,7 +396,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
     <span class="pill" id="hudPos">1/4</span>
     <span class="pill" id="hudTime">0:00.0</span>
     <span class="pill">🪙 <span id="hudCoins">0</span></span>
-    <span class="pill" id="hudAdmin">👑 قوة المدير</span>
+    <span class="pill" id="hudAdmin">👑</span>
     <span class="pill" id="hudSpeed" style="margin-inline-start:auto">0</span><button id="hudChat" style="display:none" onclick="toggleChatPanel()">💬</button>
   </div>
   <div id="prog"><i id="progFill"></i></div>
@@ -466,7 +466,7 @@ const I18N = {
   sound:'الصوت الرئيسي',soundD:'الموسيقى والمحرك والماء وأصوات السباق',volume:'مستوى الصوت',volumeD:'الموسيقى والمحرك والماء والمؤثرات',testSound:'🔊 جرّب الصوت',playerName:'اسم المستخدم',playerNameD:'محجوز لك وحدك ويظهر في الصدارة',save:'حفظ',reset:'تصفير التقدم',
   speed:'السرعة',control:'التحكم',stability:'الثبات',selected:'✓ قاربك الحالي',select:'اختيار هذا القارب',buy:'فتح بـ',
   stage:'مرحلة',locked:'🔒',btnGhost:'👻 سباق ضد الأشباح',coins:'عملة',gas:'سرعة',brake:'فرامل',turbo:'⚡ تيربو',
-  ver:'سباق البحار • إصدار 2.8',adminPower:'قوة المدير',adminPowerOn:'👑 قوة المدير: مفعّلة',adminPowerOff:'👑 قوة المدير: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء قوة المدير واللعب عادياً',adminPowerToggleOn:'تفعيل قوة المدير',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
+  ver:'سباق البحار • إصدار 2.8',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
   onlineNote:'🌐 أونلاين حقيقي: «ابحث عن سباق» يطابقك مع لاعب حقيقي متصل الآن فقط — لا كمبيوتر ولا أشباح. إن لم يوجد لاعب، نبقى نبحث حتى يتصل واحد.',
   shopNote:'الشراء الحقيقي يُفعَّل بعد نشر اللعبة في Google Play وإنشاء منتجات العملات هناك. الآن تكسب العملات من السباقات والمراحل.',
   notLive:'الشراء لم يُفعَّل بعد',notLiveD:'حزم العملات تُشترى عبر Google Play بعد نشر اللعبة. لا دفع الآن — اجمع العملات من السباقات!',
@@ -487,7 +487,7 @@ const I18N = {
   sound:'Main sound',soundD:'Music, engine, water and race sounds',volume:'Volume',volumeD:'Music, engine, water and effects',testSound:'🔊 Test sound',playerName:'Username',playerNameD:'Reserved for you, shown on the leaderboard',save:'Save',reset:'Reset progress',
   speed:'Speed',control:'Control',stability:'Stability',selected:'✓ Your boat',select:'Select this boat',buy:'Unlock for',
   stage:'Stage',locked:'🔒',btnGhost:'👻 Race the Ghosts',coins:'coins',gas:'GAS',brake:'BRAKE',turbo:'⚡ TURBO',
-  ver:'Sailor Boat Race • Version 2.8',adminPower:'Admin Power',adminPowerOn:'👑 Admin Power: ON',adminPowerOff:'👑 Admin Power: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Admin Power off and play normally',adminPowerToggleOn:'Turn Admin Power on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
+  ver:'Sailor Boat Race • Version 2.8',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
   onlineNote:'🌐 True online: Find Race matches you only with a real player connected right now — no computer, no ghosts. If nobody is online, we keep searching until someone connects.',
   shopNote:'Real purchases activate after the game is published on Google Play and coin products are created there. For now, earn coins by racing.',
   notLive:'Purchases not live yet',notLiveD:'Coin packs will be bought through Google Play after publishing. No payment now — earn coins by racing!',
