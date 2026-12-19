@@ -1,0 +1,1 @@
+{"dependencies":{"pg":"^8.11.0"},"description":"Sailor Boat Race API — players, progress, leaderboard, ghosts, rooms","engines":{"node":">=18"},"main":"server.js","name":"boat-race-server","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
