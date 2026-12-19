@@ -298,6 +298,150 @@ async function adminOverview(){
     rooms:Object.values(local.rooms),purchases:local.purchases||[],announcement:local.announcement||'',status:{db:'local-json'}};
 }
 
+
+/* ---------- live online matchmaking (real players only, no computer/ghost) ----------
+   Presence queue + race state in memory (single Render instance); rooms/players
+   are also persisted to Postgres for the admin panel. A player is matched ONLY
+   with another real online player who is actively searching right now. If nobody
+   is online, the player stays in the queue (heartbeat via status polling). */
+const mmQueue = new Map();   // pid -> {pid,name,stage,level,boat,at,lastSeen}
+const mmRaces = new Map();   // code -> {code,stage,startAt,createdAt,players:Map pid->state}
+const mmByPid = new Map();   // pid -> code
+const MM_QUEUE_TTL = 20000;  // searching presence expires without heartbeat
+const MM_RACE_TTL = 15*60*1000;
+function mmCleanup(){
+  const now=Date.now();
+  for(const [pid,q] of mmQueue) if(now-q.lastSeen>MM_QUEUE_TTL) mmQueue.delete(pid);
+  for(const [code,r] of mmRaces){
+    const alive=[...r.players.values()].some(pl=>now-pl.lastSeen<120000);
+    if(now-r.createdAt>MM_RACE_TTL||!alive){
+      for(const pid of r.players.keys()) if(mmByPid.get(pid)===code) mmByPid.delete(pid);
+      mmRaces.delete(code);
+    }
+  }
+}
+function mmOnlineCount(){
+  mmCleanup();
+  const set=new Set(mmQueue.keys());
+  for(const r of mmRaces.values()) for(const pl of r.players.values())
+    if(Date.now()-pl.lastSeen<30000) set.add(pl.pid);
+  return set.size;
+}
+function mmPlayerView(pl){return {pid:pl.pid,name:pl.name,boat:pl.boat,dist:Math.round(pl.dist*10)/10,
+  x:Math.round(pl.x*100)/100,speed:Math.round(pl.speed*10)/10,finished:!!pl.finished,
+  finishTime:pl.finishTime||null,online:Date.now()-pl.lastSeen<15000};}
+function mmRaceView(race,pid){
+  const players=[...race.players.values()].map(mmPlayerView);
+  const opponent=players.find(x=>x.pid!==pid)||null;
+  const me=players.find(x=>x.pid===pid)||null;
+  let position=null;
+  if(me&&opponent){
+    if(me.finished&&opponent.finished) position=me.finishTime<=opponent.finishTime?1:2;
+    else if(me.finished) position=1;
+    else if(opponent.finished) position=2;
+    else position=me.dist>=opponent.dist?1:2;
+  }
+  return {code:race.code,stage:race.stage,startAt:race.startAt,serverNow:Date.now(),
+    players,opponent,position,total:players.length};
+}
+async function mmPersistRoom(race,status){
+  try{
+    if(pool){
+      await pool.query('INSERT INTO rooms(code,host_pid,stage,status) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO UPDATE SET status=$4,stage=$3',
+        [race.code,[...race.players.keys()][0]||'',race.stage,status]);
+      for(const pl of race.players.values())
+        await pool.query('INSERT INTO room_players(code,pid,name,dist) VALUES($1,$2,$3,$4) ON CONFLICT(code,pid) DO UPDATE SET name=$3,dist=$4',
+          [race.code,pl.pid,pl.name,pl.dist]);
+    }else{
+      local.rooms[race.code]={code:race.code,host:[...race.players.keys()][0]||'',stage:race.stage,status,
+        players:[...race.players.values()].map(pl=>({pid:pl.pid,name:pl.name,dist:pl.dist}))};
+      saveLocal();
+    }
+  }catch(e){/* live state stays authoritative */}
+}
+function mmCreateRace(a,b,stage,code){
+  code=code||('R'+crypto.randomBytes(3).toString('hex').toUpperCase());
+  const now=Date.now();
+  const mk=q=>({pid:q.pid,name:q.name||'لاعب',boat:Math.max(0,Math.min(5,+q.boat||0)),
+    dist:0,x:0,speed:0,finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
+  const race={code,stage,startAt:now+6000,createdAt:now,
+    players:new Map([[a.pid,mk(a)],[b.pid,mk(b)]])};
+  mmRaces.set(code,race);
+  mmByPid.set(a.pid,code);mmByPid.set(b.pid,code);
+  mmQueue.delete(a.pid);mmQueue.delete(b.pid);
+  mmPersistRoom(race,'racing');
+  return race;
+}
+function mmFind(b){
+  mmCleanup();
+  const pid=clean(b.pid,64);
+  if(!pid) throw Object.assign(new Error('pid required'),{code:400});
+  // already in a live race? return it (reconnect)
+  const existing=mmByPid.get(pid);
+  if(existing&&mmRaces.has(existing)){
+    const race=mmRaces.get(existing),me=race.players.get(pid);
+    if(me&&race.players.size>=2&&race.startAt>0){me.lastSeen=Date.now();
+      return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};}
+  }
+  const me={pid,name:clean(b.name,20)||'لاعب',stage:Math.max(1,Math.min(24,+b.stage||1)),
+    level:+b.level||1,boat:Math.max(0,Math.min(5,+b.boat||0)),at:Date.now(),lastSeen:Date.now()};
+  // match ONLY a real player who is searching right now; prefer closest stage/level
+  const peers=[...mmQueue.values()].filter(q=>q.pid!==pid&&Date.now()-q.lastSeen<=MM_QUEUE_TTL)
+    .sort((x,y)=>(Math.abs(x.stage-me.stage)+Math.abs(x.level-me.level)*0.5)
+                -(Math.abs(y.stage-me.stage)+Math.abs(y.level-me.level)*0.5)||x.at-y.at);
+  if(peers.length){
+    const peer=peers[0];
+    const stage=Math.max(1,Math.min(24,Math.round((peer.stage+me.stage)/2)));
+    const race=mmCreateRace(peer,me,stage);
+    return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};
+  }
+  const prev=mmQueue.get(pid);
+  if(prev){prev.lastSeen=Date.now();prev.name=me.name;prev.boat=me.boat;}
+  else mmQueue.set(pid,me);
+  return {ok:true,status:'searching',matched:false,online:mmOnlineCount(),
+    queue:mmQueue.size,serverNow:Date.now()};
+}
+function mmStatus(pid){
+  mmCleanup();
+  const code=mmByPid.get(pid);
+  if(code&&mmRaces.has(code)){
+    const race=mmRaces.get(code),me=race.players.get(pid);
+    if(me&&race.players.size>=2&&race.startAt>0){me.lastSeen=Date.now();
+      return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};}
+  }
+  const q=mmQueue.get(pid);
+  if(q){q.lastSeen=Date.now();
+    return {ok:true,status:'searching',matched:false,online:mmOnlineCount(),
+      queue:mmQueue.size,serverNow:Date.now()};}
+  return {ok:true,status:'idle',matched:false,online:mmOnlineCount(),serverNow:Date.now()};
+}
+function mmProgress(b){
+  mmCleanup();
+  const pid=clean(b.pid,64),code=clean(b.code,12).toUpperCase();
+  const race=mmRaces.get(code);
+  if(!race) throw Object.assign(new Error('race not found'),{code:404});
+  const me=race.players.get(pid);
+  if(!me) throw Object.assign(new Error('not in race'),{code:403});
+  const now=Date.now(),len=stageLen(race.stage);
+  me.lastSeen=now;
+  // anti-cheat: distance is monotonic and cannot jump faster than a legit boat
+  const dt=Math.max(0.05,(now-me.lastDistAt)/1000);
+  let dist=Math.max(0,Math.min(len,+b.dist||0));
+  const maxGain=280*dt+30; // admin turbo ceiling + slack for poll interval
+  if(!race.startAt||now<race.startAt) dist=0;
+  else if(dist>me.dist+maxGain) dist=me.dist+maxGain;
+  if(dist<me.dist) dist=me.dist;
+  me.dist=dist;me.lastDistAt=now;
+  me.x=Math.max(-1.2,Math.min(1.2,+b.x||0));
+  me.speed=Math.max(0,Math.min(280,+b.speed||0));
+  if(b.finished&&dist>=len-2&&!me.finished){
+    me.finished=true;
+    me.finishTime=Math.max(1,(now-race.startAt)/1000);
+    mmPersistRoom(race,'finished');
+  }
+  return {ok:true,status:'racing',online:mmOnlineCount(),...mmRaceView(race,pid)};
+}
+
 /* ---------- public pages (Google OAuth homepage + privacy) ---------- */
 function sendHtml(res, html) {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
@@ -433,27 +577,38 @@ const server = http.createServer(async (req, res) => {
       return send(res,200,{ok:true,text:local.announcement||''});
     }
     if (url.pathname === '/api/matchmaking/find' && req.method === 'POST') {
-      const b=await readBody(req),pid=clean(b.pid,64),stage=Math.max(1,Math.min(24,+b.stage||1)),level=+b.level||1;
+      const b=await readBody(req);
+      if(rateLimited('match:'+clean(b.pid,64),60,60000))return send(res,429,{error:'rate limited'});
+      try{ return send(res,200,mmFind(b)); }
+      catch(e){ return send(res,e.code||400,{error:String(e.message||e)}); }
+    }
+    if (url.pathname === '/api/matchmaking/status' && req.method === 'GET') {
+      const pid=clean(url.searchParams.get('pid'),64);
       if(!pid)return send(res,400,{error:'pid required'});
-      if(rateLimited('match:'+pid,20,60000))return send(res,429,{error:'rate limited'});
-      const now=Date.now();
-      local.matchQueue=(local.matchQueue||[]).filter(x=>now-x.at<30000&&x.pid!==pid);
-      const peer=local.matchQueue.find(x=>Math.abs(x.stage-stage)<=2&&Math.abs(x.level-level)<=3);
-      let code;
-      if(peer){code=peer.code;local.matchQueue=local.matchQueue.filter(x=>x!==peer);}
-      else{code='M'+crypto.randomBytes(3).toString('hex').toUpperCase();
-        local.matchQueue.push({pid,stage,level,code,at:now});}
-      if(pool){
-        await pool.query('INSERT INTO rooms(code,host_pid,stage,status) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO NOTHING',
-          [code,pid,stage,peer?'matched':'searching']);
-        await pool.query('INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
-          [code,pid,clean(b.name,20)]);
-      }else{
-        if(!local.rooms[code])local.rooms[code]={code,host:pid,stage,players:[]};
-        if(!local.rooms[code].players.find(x=>x.pid===pid))local.rooms[code].players.push({pid,name:clean(b.name,20)});
-        saveLocal();
-      }
-      return send(res,200,{ok:true,matched:!!peer,code,stage});
+      return send(res,200,mmStatus(pid));
+    }
+    if (url.pathname === '/api/matchmaking/cancel' && req.method === 'POST') {
+      const b=await readBody(req),pid=clean(b.pid,64);
+      mmQueue.delete(pid);
+      return send(res,200,{ok:true,status:'cancelled',online:mmOnlineCount()});
+    }
+    if (url.pathname === '/api/matchmaking/progress' && req.method === 'POST') {
+      const b=await readBody(req);
+      try{ return send(res,200,mmProgress(b)); }
+      catch(e){ return send(res,e.code||400,{error:String(e.message||e)}); }
+    }
+    if (url.pathname === '/api/matchmaking/leave' && req.method === 'POST') {
+      const b=await readBody(req),pid=clean(b.pid,64);
+      mmQueue.delete(pid);
+      const code=mmByPid.get(pid);
+      if(code&&mmRaces.has(code)){const me=mmRaces.get(code).players.get(pid);
+        if(me)me.lastSeen=0;}
+      mmByPid.delete(pid);
+      return send(res,200,{ok:true,status:'left',online:mmOnlineCount()});
+    }
+    if (url.pathname === '/api/online' && req.method === 'GET') {
+      return send(res,200,{ok:true,online:mmOnlineCount(),queue:mmQueue.size,
+        races:mmRaces.size,serverNow:Date.now()});
     }
     if (url.pathname.startsWith('/api/admin/')) {
       const admin=await requireAdmin(req,res);if(!admin)return;
@@ -502,46 +657,76 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/leaderboard')
       return send(res, 200, { rows: await leaderboard() });
     if (url.pathname === '/api/rooms' && req.method === 'POST') {
+      // Invite room: host waits (presence heartbeat) until a real friend joins
+      // with the code, then both enter the race together. No computer opponent.
       const b = await readBody(req); const code = clean(b.code, 12).trim().toUpperCase();
+      const pid=clean(b.host||b.pid,64);
       if (!/^[A-Z0-9]{4,12}$/.test(code)) return send(res, 400, { error: 'code required' });
-      if (pool) {
-        await pool.query(`INSERT INTO rooms(code,host_pid,stage) VALUES($1,$2,$3)
-          ON CONFLICT(code) DO NOTHING`, [code, clean(b.host, 64), +b.stage || 1]);
-        await pool.query(`INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3)
-          ON CONFLICT DO NOTHING`, [code, clean(b.host, 64), clean(b.name, 20)]);
-      } else {
-        if (!local.rooms[code]) local.rooms[code] = { code, host: b.host, stage:+b.stage||1, status:'waiting', players: [] };
-        if (!local.rooms[code].players.find(p => p.pid === b.host))
-          local.rooms[code].players.push({ pid: b.host, name: b.name || '' });
-        saveLocal();
+      if (!pid) return send(res, 400, { error: 'pid required' });
+      mmCleanup();
+      const stage=Math.max(1,Math.min(24,+b.stage||1));
+      let race=mmRaces.get(code);
+      if(race&&race.players.has(pid)){
+        race.players.get(pid).lastSeen=Date.now();
+        const view=mmRaceView(race,pid);
+        return send(res,200,{ok:true,status:race.players.size>=2?'matched':'waiting',
+          matched:race.players.size>=2,online:mmOnlineCount(),...view});
       }
-      return send(res, 200, { ok: true, code });
+      if(!race){
+        const now=Date.now();
+        race={code,stage,startAt:0,createdAt:now,waiting:true,
+          players:new Map([[pid,{pid,name:clean(b.name,20)||'لاعب',
+            boat:Math.max(0,Math.min(5,+b.boat||0)),dist:0,x:0,speed:0,
+            finished:false,finishTime:null,lastSeen:now,lastDistAt:now}]])};
+        mmRaces.set(code,race);mmByPid.set(pid,code);mmQueue.delete(pid);
+        mmPersistRoom(race,'waiting');
+      }
+      return send(res, 200, { ok:true,status:'waiting',matched:false,code,stage:race.stage,
+        online:mmOnlineCount(),serverNow:Date.now(),
+        players:[...race.players.values()].map(mmPlayerView) });
     }
     const roomM = url.pathname.match(/^\/api\/rooms\/([A-Za-z0-9]{4,12})(\/join)?$/);
     if (roomM && ((roomM[2] && req.method === 'POST') || (!roomM[2] && req.method === 'GET'))) {
       const code = roomM[1].toUpperCase();
-      if (pool) {
-        const r = await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms WHERE code=$1', [code]);
-        if (!r.rows.length) return send(res, 404, { error: 'room not found' });
-        if (roomM[2]) {
-          const b = await readBody(req);
-          if (!clean(b.pid,64)) return send(res, 400, { error: 'pid required' });
-          await pool.query(`INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3)
-            ON CONFLICT DO NOTHING`, [code, clean(b.pid, 64), clean(b.name, 20)]);
-        }
-        const pl = await pool.query('SELECT pid,name,dist FROM room_players WHERE code=$1', [code]);
-        return send(res, 200, { ok: true, code, room: r.rows[0], players: pl.rows });
-      }
-      const room = local.rooms[code];
-      if (!room) return send(res, 404, { error: 'room not found' });
+      mmCleanup();
+      let race=mmRaces.get(code);
       if (roomM[2]) {
-        const b = await readBody(req);
-        if (!clean(b.pid,64)) return send(res, 400, { error: 'pid required' });
-        if (!room.players.find(p => p.pid === b.pid))
-          room.players.push({ pid: b.pid, name: b.name || '' });
-        saveLocal();
+        const b = await readBody(req),pid=clean(b.pid,64);
+        if (!pid) return send(res, 400, { error: 'pid required' });
+        if (!race) return send(res, 404, { error: 'room not found' });
+        if (!race.players.has(pid)) {
+          if (race.players.size>=2) return send(res, 409, { error: 'room full' });
+          const now=Date.now();
+          race.players.set(pid,{pid,name:clean(b.name,20)||'لاعب',
+            boat:Math.max(0,Math.min(5,+b.boat||0)),dist:0,x:0,speed:0,
+            finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
+          mmByPid.set(pid,code);mmQueue.delete(pid);
+          race.waiting=false;race.startAt=now+6000; // synchronized start for both
+          for(const pl of race.players.values()){pl.dist=0;pl.finished=false;pl.finishTime=null;pl.lastSeen=now;pl.lastDistAt=now;}
+          mmPersistRoom(race,'racing');
+        } else race.players.get(pid).lastSeen=Date.now();
+        return send(res,200,{ok:true,status:'matched',matched:true,
+          online:mmOnlineCount(),...mmRaceView(race,pid)});
       }
-      return send(res, 200, { ok: true, code, room, players: room.players });
+      // GET: host heartbeat / poll while waiting for the friend
+      const pid=clean(url.searchParams.get('pid'),64);
+      if (!race) {
+        if (pool) {
+          const r = await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms WHERE code=$1', [code]);
+          if (!r.rows.length) return send(res, 404, { error: 'room not found' });
+          const pl = await pool.query('SELECT pid,name,dist FROM room_players WHERE code=$1', [code]);
+          return send(res, 200, { ok:true,status:'waiting',matched:false,code,
+            room:r.rows[0],players:pl.rows,online:mmOnlineCount(),serverNow:Date.now() });
+        }
+        const room = local.rooms[code];
+        if (!room) return send(res, 404, { error: 'room not found' });
+        return send(res, 200, { ok:true,status:'waiting',matched:false,code,room,
+          players:room.players,online:mmOnlineCount(),serverNow:Date.now() });
+      }
+      if(pid&&race.players.has(pid)) race.players.get(pid).lastSeen=Date.now();
+      const matched=race.players.size>=2&&race.startAt>0;
+      return send(res,200,{ok:true,status:matched?'matched':'waiting',matched,
+        online:mmOnlineCount(),...mmRaceView(race,pid)});
     }
     return send(res, 404, { error: 'not found' });
   } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
