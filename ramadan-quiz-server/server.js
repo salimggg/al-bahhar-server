@@ -134,6 +134,20 @@ function autoTableView(){const cfg=autoConfig();
   teams:[0,1].map(id=>({id,name:cfg.teamNames[id],color:id?'#b7791f':'#0b7a55',
     members:selected.filter(x=>x.team===id)})),
   waitlist:sorted.slice(8)}}
+function notify(title,body,type,to){const n={id:'n'+(++S.seq),title:clean(title,120),body:clean(body,500),
+ type:type||'admin',to:to||null,at:Date.now()};
+ S.notifications=S.notifications||[];S.notifications.unshift(n);S.notifications=S.notifications.slice(0,300);return n}
+function visibleNotifications(me){return (S.notifications||[]).filter(n=>!n.to||n.to===me.email||(n.to==='registered'&&!isGuest(me)))}
+function notifyContestStarting(room){if(!isLiveRoom(room)||room.notifiedStart)return;room.notifiedStart=true;
+ notify('🔴 بدأت المسابقة المباشرة',(room.title||'مسابقة رمضان')+' بدأت الآن — ادخل وأجب مع المتسابقين. المسجلون ينافسون والضيوف يشاهدون فقط.','contest-start','registered')}
+function checkSelectedNotifications(){const t=autoTableView();if(t.status!=='ready')return;
+ const members=[];t.teams.forEach(team=>team.members.forEach(m=>members.push({email:m.email,team:team.id,teamName:team.name})));
+ const sig=members.map(m=>m.email+':'+m.team).sort().join('|')+'@'+(t.config.at||'');
+ if(S.autoTableNotifiedSig===sig)return;S.autoTableNotifiedSig=sig;
+ for(const m of members)notify('⚔️ تم اختيارك في مسابقة الفرق',
+  'مبروك! اخترت ضمن 8 متسابقين في '+(t.config.title||'مسابقة الفرق 4 ضد 4')+' مع '+m.teamName+
+  (t.config.at?(' — الموعد: '+new Date(t.config.at).toLocaleString('ar-OM',{timeZone:S.settings.timezone||'Asia/Muscat'})):' — تابع الجدول لمعرفة الموعد')+'.','selected-team',m.email);
+ save()}
 function viewerCount(room){const now=Date.now();return Object.values(room.spectators||{}).filter(v=>now-(v.lastSeen||0)<30000).length}
 function watchRoom(room,me){room.spectators=room.spectators||{};if(room.players[me.email])return false;room.spectators[me.email]={publicId:me.publicId||'',name:me.name,photo:me.photo||'',lastSeen:Date.now()};save();return true}
 function teamCounts(room){const c=[0,0];for(const p of Object.values(room.players))if(p.team===0||p.team===1)c[p.team]++;return c}
@@ -174,6 +188,16 @@ function finishRoom(room){if(room.prized)return;room.prized=true;room.phase='don
  if(winners.some(w=>w.score>0))S.winners.unshift({at:Date.now(),title:room.title||'مسابقة رمضان',winners,mode:room.mode||'solo',teamWinner:room.teamWinner||null,teamScores:room.teamScores||[]});
  S.winners=S.winners.slice(0,30);
  if(S.liveCode===room.code)S.liveCode=null;
+ if(isLiveRoom(room)&&winners.length&&winners[0].score>0){
+  notify('🏆 أُعلن فائز المسابقة المباشرة','الفائز: '+winners[0].name+' بـ '+winners[0].score+' نقطة'+
+   (room.teamWinner?(' — والفريق الفائز: '+room.teamWinner.name):'')+'.','winner','registered');
+  ranked.slice(0,3).forEach(([email,p],i)=>{if(p.score>0&&!email.endsWith('@guest.local'))
+   notify(i===0?'🏆 مبروك! أنت الفائز':'🏅 مبروك! من الأوائل',
+    'حصلت على المركز '+(i+1)+' في '+(room.title||'المسابقة المباشرة')+' بـ '+p.score+' نقطة'+
+    (room.prizeFor&&room.prizeFor[email]?(' — جائزتك: '+room.prizeFor[email].title+'، الاستلام بالتنسيق مع الإدارة'):'')+'.','winner',email)});
+  if(room.teamWinner)for(const email of Object.keys(room.players))
+   if(room.players[email].team===room.teamWinner.id&&!email.endsWith('@guest.local'))
+    notify('⚔️ فريقك فاز!','فاز '+room.teamWinner.name+' في '+(room.title||'مسابقة الفرق')+' بـ '+room.teamWinner.score+' نقطة.','winner',email)}
  save()}
 function currentQuestion(room,idx){if(room.manual&&room.current)return room.current;
  return S.questions.find(x=>x.id===room.qIds[idx])}
@@ -222,7 +246,7 @@ function liveRoom(){if(S.liveCode&&S.rooms[S.liveCode]&&roomPhase(S.rooms[S.live
   if(room.qIds.length<cfg.count)room.qIds=room.qIds.concat(pickQuestions(cfg.cat,room.code+'x',cfg.count).filter(id=>!room.qIds.includes(id))).slice(0,cfg.count);
   tbl.teams.forEach(t=>t.members.forEach(m=>{const a=S.accounts[m.email];if(a&&!a.suspended&&!isGuest(a))
    room.players[a.email]={publicId:a.publicId||'',name:a.name,photo:a.photo||'',score:0,team:t.id}}));
-  S.autoConfig=Object.assign({},cfg,{startedRoomCode:room.code});S.liveCode=room.code;save();return room}
+  S.autoConfig=Object.assign({},cfg,{startedRoomCode:room.code});S.liveCode=room.code;notifyContestStarting(room);save();return room}
  const due=(S.contests||[]).filter(c=>c.at<=now&&!c.roomCode).sort((a,b)=>a.at-b.at)[0];
  if(due){const host=S.accounts[ADMIN]||{email:ADMIN,name:'الإدارة',photo:''};
   const room=makeRoom(host,due.cat,'adminlive',{title:due.title,seconds:due.seconds,count:due.count,manual:true,contestId:due.id,mode:due.mode,splitMode:due.splitMode,teamNames:due.teamNames});
@@ -230,7 +254,7 @@ function liveRoom(){if(S.liveCode&&S.rooms[S.liveCode]&&roomPhase(S.rooms[S.live
   if(room.qIds.length<due.count)room.qIds=room.qIds.concat(pickQuestions(due.cat,room.code+'x',due.count).filter(id=>!room.qIds.includes(id))).slice(0,due.count);
   for(const sel of (due.contestants||[])){const a=S.accounts[sel.email];if(a&&!a.suspended&&!isGuest(a))
    room.players[a.email]={publicId:a.publicId||'',name:a.name,photo:a.photo||'',score:0,team:sel.team}}
-  due.roomCode=room.code;S.liveCode=room.code;save();return room}
+  due.roomCode=room.code;S.liveCode=room.code;notifyContestStarting(room);save();return room}
  return null}
 function publicData(){const live=liveRoom();return{settings:S.settings,prizes:S.prizes.slice().sort((a,b)=>a.rank-b.rank),
  schedule:S.schedule,contests:(S.contests||[]).filter(c=>c.at>Date.now()-3600e3).sort((a,b)=>a.at-b.at),
@@ -262,8 +286,8 @@ const server=http.createServer(async(req,res)=>{
    if(fs.existsSync(b64))return res.end(Buffer.from(fs.readFileSync(b64,'utf8'),'base64'));
    res.writeHead(404);return res.end()}
  if(p==='/manifest.webmanifest')return send(res,200,{name:'مسابقة رمضان – Ramadan Quiz',short_name:'مسابقة رمضان',start_url:'/app/',display:'standalone',dir:'rtl',lang:'ar',background_color:'#fff8ec',theme_color:'#071f4d',icons:[{src:'/logo.jpg',sizes:'1254x1254',type:'image/jpeg',purpose:'any'}]});
- if(p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end("self.addEventListener('install',e=>{e.waitUntil(caches.open('rq23').then(c=>c.addAll(['/app/','/logo.jpg','/manifest.webmanifest'])));self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})")}
- if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'2.3',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
+ if(p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end("self.addEventListener('install',e=>{e.waitUntil(caches.open('rq24').then(c=>c.addAll(['/app/','/logo.jpg','/manifest.webmanifest'])));self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})")}
+ if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'2.4',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
  if(p==='/privacy'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end('<meta charset=utf-8><h1>مسابقة رمضان — الخصوصية</h1><p>نحفظ الاسم والصورة والبريد والنقاط وسجل المسابقات فقط لتشغيل المسابقة. لا بيع للبيانات.</p>')}
  if(p==='/api/public')return send(res,200,publicData());
  if(p==='/api/auth/google'){
@@ -303,11 +327,11 @@ const server=http.createServer(async(req,res)=>{
  if(!me)return send(res,401,{error:'سجّل دخولك أولاً'});
  if(me.suspended)return send(res,403,{error:'الحساب موقوف'});
  me.lastSeen=Date.now();
- if(p==='/api/me'){const pubd=publicData();
+ if(p==='/api/me'){checkSelectedNotifications();const pubd=publicData();const myNotifs=visibleNotifications(me);
    return send(res,200,{me:pub(me),online:pubd.online,
     onlineContestants:onlineList().sort((x,y)=>(y.points||0)-(x.points||0)).slice(0,12).map(a=>({publicId:a.publicId||'',name:a.name,photo:a.photo||'',points:a.points||0})),
     schedule:pubd.schedule,contests:pubd.contests,prizes:pubd.prizes,winners:pubd.winners,settings:S.settings,live:pubd.live,
-    autoTable:autoTableView(),teamRegistered:(S.contestRegistrations||[]).some(r=>r.email===me.email),notifications:S.notifications.slice(0,20),unread:S.notifications.filter(n=>n.at>(me.notifSeen||0)).length,serverNow:Date.now()})}
+    autoTable:autoTableView(),teamRegistered:(S.contestRegistrations||[]).some(r=>r.email===me.email),notifications:myNotifs.slice(0,30).map(n=>Object.assign({},n,{read:n.at<=(me.notifSeen||0)})),unread:myNotifs.filter(n=>n.at>(me.notifSeen||0)).length,serverNow:Date.now()})}
  if(p==='/api/notifications/read'){me.notifSeen=Date.now();save();return send(res,200,{ok:true})}
  if(p==='/api/me/photo'){const ph=String(b.photo||'');
    if(ph&&(!/^data:image\/(jpeg|png|webp);base64,/.test(ph)||ph.length>400000))return send(res,400,{error:'صورة غير صالحة أو كبيرة'});
@@ -318,7 +342,7 @@ const server=http.createServer(async(req,res)=>{
    if(me.email.endsWith('@guest.local'))return send(res,403,{error:'سجّل حساباً أولاً للمشاركة في الفرق'});
    if(!(S.contestRegistrations||[]).some(r=>r.email===me.email))
      S.contestRegistrations.push({email:me.email,publicId:me.publicId||'',name:me.name,at:Date.now()});
-   save();return send(res,200,{ok:true,registered:true,autoTable:autoTableView()})}
+   save();checkSelectedNotifications();return send(res,200,{ok:true,registered:true,autoTable:autoTableView()})}
  if(p==='/api/team/unregister'){
    S.contestRegistrations=(S.contestRegistrations||[]).filter(r=>r.email!==me.email);
    if(S.autoTable)S.autoTable.selected=(S.autoTable.selected||[]).filter(x=>x.email!==me.email);
@@ -334,7 +358,7 @@ const server=http.createServer(async(req,res)=>{
    const day=periodKeys().day;
    let room=Object.values(S.rooms).find(r=>r.kind===kind&&(kind==='live'?roomPhase(r).phase!=='done':r.day===day));
    if(!room){room=makeRoom(me,b.cat,kind,{seconds:b.seconds,count:b.count});room.day=day;
-     if(kind==='live'){room.qIds=pickQuestions(b.cat,room.code,room.qCount);room.startAt=Date.now()+20000;room.phase='playing';S.liveCode=room.code}}
+     if(kind==='live'){room.qIds=pickQuestions(b.cat,room.code,room.qCount);room.startAt=Date.now()+20000;room.phase='playing';S.liveCode=room.code;notifyContestStarting(room)}}
    if(!joinRoom(room,me,b.team))return send(res,409,{error:'اكتملت الفرق 4 ضد 4'});save();return send(res,200,{code:room.code})}
  if(p==='/api/room/watch'){const room=b.code?S.rooms[clean(b.code,6).toUpperCase()]:liveRoom();
    if(!room)return send(res,404,{error:'لا مسابقة مباشرة الآن للمشاهدة'});
@@ -525,7 +549,7 @@ const server=http.createServer(async(req,res)=>{
      room.qIndex=0;room.answers={};room.prized=false;
      room.current=S.questions.find(q=>q.id===room.qIds[0])||room.current;
      if(!room.current)return send(res,400,{error:'أضف سؤالاً أولاً'});
-     room.phase='question';room.phaseEndsAt=Date.now()+room.qSeconds*1000;room.revealEndsAt=0;audit(me,'live.start',room.title);save();
+     room.phase='question';room.phaseEndsAt=Date.now()+room.qSeconds*1000;room.revealEndsAt=0;notifyContestStarting(room);audit(me,'live.start',room.title);save();
      return send(res,200,{ok:true,live:roomState(room,me)})}
    if(p==='/api/admin/live/question'){
      const q=cleanQuestion(b,null);if(!q)return send(res,400,{error:'اكتب السؤال و4 خيارات'});
@@ -538,7 +562,7 @@ const server=http.createServer(async(req,res)=>{
        room.qIndex=(room.phase==='lobby'?0:(room.qIndex||0)+1);
        room.current=q;room.qIds[room.qIndex]=q.id;room.phase='question';
        room.phaseEndsAt=Date.now()+room.qSeconds*1000;room.revealEndsAt=0;room.prized=false}
-     audit(me,'live.question.publish',q.q);save();return send(res,200,{ok:true,id:q.id,live:roomState(room,me)})}
+     if(b.publishNow!==false)notifyContestStarting(room);audit(me,'live.question.publish',q.q);save();return send(res,200,{ok:true,id:q.id,live:roomState(room,me)})}
    if(p==='/api/admin/live/team/assign'){if(!live||live.mode!=='team4v4')return send(res,404,{error:'لا مسابقة فرق مباشرة'});
      if(roomPhase(live).phase!=='lobby')return send(res,409,{error:'لا يمكن تغيير الفرق بعد البدء'});
      const ident=clean(b.identifier||b.email||b.publicId,100).toLowerCase();
@@ -574,9 +598,10 @@ const server=http.createServer(async(req,res)=>{
      const i=S.prizes.findIndex(z=>z.id===prize.id);if(i>=0)S.prizes[i]=prize;else S.prizes.push(prize);
      save();return send(res,200,{ok:true,prize})}
    if(p==='/api/admin/prize/delete'){S.prizes=S.prizes.filter(z=>z.id!==b.id);save();return send(res,200,{ok:true})}
-   if(p==='/api/admin/notification'){const n={id:'n'+(++S.seq),title:clean(b.title,100),body:clean(b.body,500),at:Date.now()};
-     if(!n.title)return send(res,400,{error:'اكتب عنوان الإشعار'});
-     S.notifications.unshift(n);S.notifications=S.notifications.slice(0,50);save();return send(res,200,{ok:true})}
+   if(p==='/api/admin/notification'){if(!clean(b.title,100))return send(res,400,{error:'اكتب عنوان الإشعار'});
+     const audience=b.audience==='registered'?'registered':null;
+     const n=notify(b.title,b.body,'admin',audience);audit(me,'notification.send',n.title);
+     save();return send(res,200,{ok:true,notification:n})}
    if(p==='/api/admin/contest'){const c={id:b.id||'c'+(++S.seq),title:clean(b.title,80)||'مسابقة رمضان',at:+b.at||0,
        cat:CATS.includes(b.cat)?b.cat:'all',seconds:Math.max(5,Math.min(120,+b.seconds||15)),count:Math.max(1,Math.min(30,+b.count||10)),roomCode:null,mode:b.mode==='team4v4'?'team4v4':'solo',splitMode:b.splitMode==='manual'?'manual':'auto',teamNames:Array.isArray(b.teamNames)?b.teamNames.slice(0,2):[],contestants:[],questionIds:Array.isArray(b.questionIds)?[...new Set(b.questionIds.map(x=>clean(x,40)))].filter(id=>S.questions.some(q=>q.id===id&&q.status!=='disabled')).slice(0,30):[]};
      if(!c.at)return send(res,400,{error:'اختر وقت المسابقة'});
@@ -594,6 +619,12 @@ const server=http.createServer(async(req,res)=>{
        c.splitMode='manual'}
      const i=S.contests.findIndex(x=>x.id===c.id);if(i>=0){c.roomCode=S.contests[i].roomCode||null;S.contests[i]=c}else S.contests.push(c);audit(me,i>=0?'contest.edit':'contest.schedule',c.title+' '+(c.mode==='team4v4'?'4v4 '+c.contestants.map(x=>x.name).join('، '):''));
      S.schedule=Math.min(...S.contests.filter(x=>x.at>Date.now()).map(x=>x.at).concat([Infinity]));if(!isFinite(S.schedule))S.schedule=null;
+     S.notifiedContests=S.notifiedContests||{};const nkey=c.id+'@'+c.at;
+     if(!S.notifiedContests[nkey]){S.notifiedContests[nkey]=Date.now();
+       notify('🗓️ مسابقة قادمة',c.title+' — الموعد: '+new Date(c.at).toLocaleString('ar-OM',{timeZone:S.settings.timezone||'Asia/Muscat'})+
+        '. سجّل وكن جاهزاً، الدخول للمسجلين فقط.','contest-scheduled','registered');
+       for(const sel of c.contestants)notify('⚔️ تم اختيارك في مسابقة الفرق',
+        'اخترت ضمن 8 متسابقين في '+c.title+' مع '+((c.teamNames||[])[sel.team]||(sel.team?'فريق النجوم':'فريق الهلال'))+'.','selected-team',sel.email)}
      save();return send(res,200,{ok:true,contest:c})}
    if(p==='/api/admin/contest/delete'){S.contests=S.contests.filter(x=>x.id!==b.id);save();return send(res,200,{ok:true})}
    if(p==='/api/admin/schedule'){S.schedule=+b.at||null;save();return send(res,200,{ok:true})}

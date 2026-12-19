@@ -632,6 +632,8 @@ nav button span{line-height:1.3}
   <div class="switchrow"><span>🔔 أصوات المسابقة</span>
    <label class="switch"><input type="checkbox" id="setSound" checked><i></i></label>
   </div>
+  <button class="btn ghost" id="btnNotifPerm" style="margin-top:13px">🔔 تفعيل إشعارات الهاتف (اختياري)</button>
+  <div class="mut small" id="notifPermNote" style="margin-top:8px;line-height:1.7">إشعارات داخل التطبيق والجرس تعمل دائماً. إذن الهاتف اختياري لتنبيهك عند بدء مسابقة أو اختيارك أو فوزك.</div>
   <button class="btn ghost" id="btnShareProfile" style="margin-top:13px">📣 مشاركة مسابقة رمضان</button>
   <button class="btn red" id="btnLogout" style="margin-top:11px">تسجيل الخروج</button>
  </div>
@@ -962,6 +964,7 @@ nav button span{line-height:1.3}
   <div class="body">
    <label class="f">عنوان الإشعار<input id="anTitle" placeholder="مثال: مسابقة الليلة الساعة 9"></label>
    <label class="f">نص الإشعار<textarea id="anBody" placeholder="اكتب رسالتك للمتسابقين…"></textarea></label>
+   <label class="f">يصل إلى<select id="anAudience"><option value="all">كل المتسابقين والمشاهدين</option><option value="registered">المسجلون فقط</option></select></label>
    <button class="btn navy" id="btnNotifSend" style="margin-top:14px">إرسال الإشعار الآن</button>
    <h3>الإشعارات المرسلة</h3>
    <div id="admNotifs"></div>
@@ -1011,7 +1014,7 @@ nav button span{line-height:1.3}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.3</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.4</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -1435,21 +1438,62 @@ async function loadLeadersPreview(){
 }
 
 /* ================= notifications & share ================= */
+const NOTIF_ICONS={'contest-start':'🔴','contest-scheduled':'🗓️','selected-team':'⚔️','winner':'🏆','admin':'🔔'};
+let notifBaselineDone=false;
+function maybeSystemNotify(list){
+ const seenId=localStorage.getItem('rq_notif_seen_id')||'';
+ const fresh=list.filter(n=>!n.read);
+ if(!notifBaselineDone){notifBaselineDone=true;
+  if(list[0])localStorage.setItem('rq_notif_seen_id',list[0].id);return}
+ const isNew=fresh.filter(n=>n.id!==seenId&&(!seenId||true));
+ // only alert for notifications newer than the last one we alerted about
+ const lastAt=+localStorage.getItem('rq_notif_alert_at')||0;
+ const toAlert=fresh.filter(n=>num(n.at)>lastAt);
+ if(toAlert.length){localStorage.setItem('rq_notif_alert_at',String(Math.max(...toAlert.map(n=>num(n.at)))));
+  const n=toAlert[0];
+  toast(esc(n.title),5200);
+  if(localStorage.getItem('rq_notif_perm')==='1'&&'Notification' in window&&Notification.permission==='granted'){
+   try{new Notification(n.title,{body:n.body||'',icon:'/logo.jpg',tag:n.id})}catch(e){}}}
+ if(list[0])localStorage.setItem('rq_notif_seen_id',list[0].id);
+}
 function renderNotifications(){
  const list=arr(data&&data.notifications);
  const unread=data&&data.unread!=null?num(data.unread)
   :list.filter(n=>!n.read).length;
- const b=$('bellBadge');b.textContent=unread;b.classList.toggle('hidden',!unread);
+ const b=$('bellBadge');b.textContent=unread>99?'99+':unread;b.classList.toggle('hidden',!unread);
+ maybeSystemNotify(list);
  $('notifList').innerHTML=list.length?list.slice(0,40).map(n=>{
    const at=parseAt(n.at||n.date||n.time);
-   return '<div class="li"><span style="font-size:1.4em">🔔</span>'+
+   return '<div class="li'+(n.read?'':' me')+'"><span style="font-size:1.4em">'+(NOTIF_ICONS[n.type]||'🔔')+'</span>'+
    '<div class="who"><b>'+esc(n.title||'إشعار')+'</b>'+
    '<div class="sub" style="line-height:1.7">'+esc(n.body||n.text||'')+
    (at?'<br>'+fmtWhen(at):'')+'</div></div>'+
    (n.read?'':'<span class="chip gold">جديد</span>')+'</div>'}).join('')
-  :'<div class="empty"><span class="big">🔔</span>لا إشعارات بعد — سنعلمك هنا بمواعيد المسابقات والجوائز.</div>';
+  :'<div class="empty"><span class="big">🔔</span>لا إشعارات بعد — سنعلمك هنا ببدء المسابقات واختيار الفرق والفائزين.</div>';
 }
-$('btnBell').onclick=()=>{sndClick();renderNotifications();$('notifModal').classList.remove('hidden')};
+function updateNotifPermUI(){
+ const btn=$('btnNotifPerm'),note=$('notifPermNote');if(!btn)return;
+ if(!('Notification' in window)){btn.textContent='🔔 إشعارات الجرس داخل التطبيق مفعّلة';
+  note.textContent='هذا الجهاز يعرض الإشعارات داخل التطبيق عند الجرس. افتح التطبيق لتصلك تنبيهات بدء المسابقة واختيارك وفوزك.';return}
+ if(Notification.permission==='granted'&&localStorage.getItem('rq_notif_perm')==='1'){
+  btn.textContent='✅ إشعارات الهاتف مفعّلة';note.textContent='سننبّهك على الهاتف عند بدء مسابقة أو اختيارك في فريق أو فوزك، وإشعارات الجرس تعمل أيضاً.'}
+ else if(Notification.permission==='denied'){btn.textContent='🔔 إشعارات الهاتف متوقفة من الجهاز';
+  note.textContent='إشعارات الجرس داخل التطبيق تعمل دائماً. لتفعيل تنبيه الهاتف اسمح بالإشعارات من إعدادات الجهاز.'}
+ else{btn.textContent='🔔 تفعيل إشعارات الهاتف (اختياري)'}
+}
+$('btnNotifPerm').onclick=async()=>{
+ if(!('Notification' in window)){toast('🔔 إشعارات الجرس داخل التطبيق تعمل — افتح التطبيق لتراها');updateNotifPermUI();return}
+ try{const perm=await Notification.requestPermission();
+  if(perm==='granted'){localStorage.setItem('rq_notif_perm','1');toast('✅ فُعّلت إشعارات الهاتف');
+   try{new Notification('🌙 مسابقة رمضان',{body:'سننبّهك عند بدء مسابقة أو اختيارك أو فوزك.',icon:'/logo.jpg'})}catch(e){}}
+  else{localStorage.removeItem('rq_notif_perm');toast('لا بأس — إشعارات الجرس داخل التطبيق تعمل دائماً')}
+ }catch(e){toast('إشعارات الجرس داخل التطبيق تعمل دائماً')}
+ updateNotifPermUI()};
+updateNotifPermUI();
+$('btnBell').onclick=async()=>{sndClick();renderNotifications();$('notifModal').classList.remove('hidden');
+ try{await api('/api/notifications/read',{});if(data){data.unread=0;
+  data.notifications=arr(data.notifications).map(n=>Object.assign({},n,{read:true}))}
+  $('bellBadge').classList.add('hidden')}catch(e){}};
 $('btnNotifClose').onclick=()=>$('notifModal').classList.add('hidden');
 $('notifModal').addEventListener('click',e=>{if(e.target===$('notifModal'))$('notifModal').classList.add('hidden')});
 async function shareApp(){
@@ -2289,7 +2333,7 @@ $('btnNotifSend').onclick=async e=>{
  const title=$('anTitle').value.trim(),body=$('anBody').value.trim();
  if(!title||!body){toast('اكتب عنوان الإشعار ونصه');return}
  const done=admBusy(e.currentTarget,'جارٍ الإرسال…');
- try{await api('/api/admin/notification',{title:title,body:body});
+ try{await api('/api/admin/notification',{title:title,body:body,audience:$('anAudience').value});
   toast('🔔 أُرسل الإشعار لكل المتسابقين');sndCorrect();
   $('anTitle').value='';$('anBody').value='';loadAdmin();refreshMe()}
  catch(err){toast(err.message)}finally{done()}};
