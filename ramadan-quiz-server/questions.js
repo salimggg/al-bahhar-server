@@ -113,7 +113,7 @@ const raw = [
 ['riddles','ما الشيء الذي يملأ الغرفة دون أن يشغل مكاناً؟',['الضوء','الأثاث','الكتب','الماء'],'What fills a room without taking space?',['Light','Furniture','Books','Water'],'الضوء يملأ الغرفة.','Light.'],
 ];
 
-module.exports = raw.map((r, i) => {
+const base = raw.map((r, i) => {
   const answer = i % 4;
   const place = (arr) => { const o = arr.slice(1); o.splice(answer, 0, arr[0]); return o; };
   return {
@@ -129,3 +129,5 @@ module.exports = raw.map((r, i) => {
     status: 'review',
   };
 });
+
+module.exports = base.concat(require('./questions-more.js'));

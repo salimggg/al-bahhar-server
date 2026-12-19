@@ -361,6 +361,130 @@ nav button span{line-height:1.3}
 .li .who b{overflow-wrap:anywhere}.li .sub{line-height:1.55;overflow-wrap:anywhere}
 #registerModal .sheet{border-radius:28px;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));margin:0 10px 10px}
 @media(max-width:380px){.topbar .tt b{font-size:1.02em}.topbar .tt span{font-size:.68em}nav button{font-size:.76em}}
+
+/* ===== 2.5 groups + fit phone (responsive scaling) ===== */
+:root{--u:1}
+html{font-size:calc(16px * var(--u));-webkit-text-size-adjust:100%}
+body{font-size:clamp(13.5px,3.9vw,16.5px)}
+.wrap{width:100%;max-width:min(560px,100vw);padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+.card,details.adm{max-width:100%}
+img,svg,video{max-width:100%}
+.li{gap:9px}.li .who{min-width:0}
+select,input,textarea{max-width:100%}
+.groupcard{border:2px solid var(--gold2);background:linear-gradient(180deg,#fffdf7,#fff6df)}
+.steps{background:#071f4d;color:#ffe9a8;border-radius:18px;padding:13px 15px;line-height:2;font-weight:800}
+.steps b{color:#fff}
+.groupbox{border:1.8px solid var(--line);border-radius:20px;padding:14px;margin-top:12px;background:#fff}
+.grouphead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.groupdot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--gold2)}
+.memberchip{display:inline-flex;align-items:center;gap:6px;background:#eef2fb;border:1px solid #d7e0f2;border-radius:999px;padding:5px 11px;margin:4px 2px;font-weight:800;font-size:.9em}
+.memberchip button{border:0;background:#fde3e1;color:var(--red);border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:900;line-height:1}
+.grpsearch-results .li button{flex:none}
+@media(max-width:430px){
+ .wrap{padding-top:4px}.card{padding:15px 13px;border-radius:22px;margin-top:11px}
+ .card h2{font-size:1.14em}.btn{min-height:50px;padding:13px 11px;font-size:1em}
+ .hero{padding:14px 12px}.hero img.logo{width:76px;height:76px;border-radius:20px}
+ .hero h1{font-size:1.42em}.hero p{font-size:.92em;line-height:1.55}
+ .authlogo{width:min(150px,46vw)!important}
+ .topbar{min-height:56px;padding:6px 9px;border-radius:17px}.topbar img.logo{width:38px;height:38px}
+ .iconbtn{width:38px;height:38px}
+ .statgrid{gap:6px}.stat{padding:8px 2px}.stat b{font-size:1em}.stat span{font-size:.62em}
+ .cats{gap:9px}.cat{padding:13px 7px 11px}.cat .ic{width:46px;height:46px;font-size:1.45em}
+ .opt{min-height:52px;padding:12px;font-size:1em}.opt .letter{width:36px;height:36px}
+ .qcard{padding:20px 13px 17px}.qtext{font-size:1.22em}
+ .avatar{width:46px;height:46px}.avatar.lg{width:68px;height:68px}
+ .count .u{min-width:54px;padding:7px 2px}.count .u b{font-size:1.25em}
+ .teamgrid{grid-template-columns:1fr 1fr;gap:8px}.teambox{padding:10px;min-height:0}
+ .row{gap:8px}.grid2{gap:9px}
+ nav button{min-height:52px;font-size:.74em}nav button svg{width:21px;height:21px}
+ details.adm>summary{padding:14px;font-size:1.05em}details.adm .body{padding:0 13px 14px}
+ input,select,textarea{padding:11px 12px}
+}
+@media(max-width:360px){
+ body{font-size:13.5px}
+ .wrap{padding-inline:8px}
+ .card{padding:13px 11px}
+ .hero-in{gap:10px}.hero img.logo{width:64px;height:64px}.hero h1{font-size:1.28em}
+ .topbar .tt b{font-size:.95em}.topbar .tt span{display:none}
+ .statgrid{grid-template-columns:repeat(4,1fr)!important}
+ #scr-profile .statgrid{grid-template-columns:repeat(2,1fr)!important}
+ .teamgrid{grid-template-columns:1fr}
+ .row{flex-wrap:wrap}.row>*{min-width:0}
+ nav button{font-size:.66em;padding-inline:0}
+ .li{padding:9px 2px}.rank{width:32px;height:32px}
+}
+@media(max-height:700px){
+ .hero img.logo{width:62px;height:62px}.authlogo{width:min(118px,38vw)!important}
+ .card{margin-top:10px}
+}
+/* ===== 2.5 thorough tidy: every screen spacing/alignment ===== */
+*{min-width:0}
+body{line-height:1.55;overflow-x:hidden}
+.wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+section{scroll-margin-top:84px}
+.card,details.adm{margin-top:12px}
+.card>*:first-child,details.adm .body>*:first-child{margin-top:0}
+.card h2{line-height:1.35;margin-bottom:7px}
+.card h3{line-height:1.4}
+.mut{line-height:1.7}
+.topbar{gap:9px}
+.topbar .tt{flex:1}
+.topbar .sp{display:none}
+nav{max-width:560px;margin-inline:auto;left:50%;right:auto;transform:translateX(-50%);width:100%;
+ border-radius:22px 22px 0 0}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button svg{margin:0}
+.row{align-items:stretch}
+.row .btn{display:flex;align-items:center;justify-content:center;text-align:center}
+label.f{line-height:1.45}
+input,select,textarea{line-height:1.45}
+.li{align-items:center}
+.li .who b{display:block;line-height:1.4}
+.li .sub{margin-top:1px}
+.mini{flex:none;min-height:36px}
+.chip{line-height:1.35;text-align:center}
+.stat{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px}
+.tabs{gap:6px}.tabs button{min-height:44px}
+.cats{align-items:stretch}.cat{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.grid2>*{height:100%}
+.opt{align-items:center;text-align:start}
+.opt span:last-child{flex:1}
+.grouphead{align-items:center}
+.memberchip{line-height:1.4}
+.steps{line-height:1.95}
+details.adm>summary{align-items:center;line-height:1.4}
+.switchrow{gap:10px}
+.podium{align-items:flex-end}
+.prize{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.userstrip{align-items:center}
+.userstrip>div:nth-child(2){flex:1;min-width:0}
+#homeName,#profName{overflow-wrap:anywhere}
+.count{flex-wrap:nowrap}
+.count .u{flex:1;min-width:0}
+.teambox .member{line-height:1.45;overflow-wrap:anywhere}
+.teamscore .ts{overflow-wrap:anywhere}
+.modal .sheet{margin-inline:auto}
+.toast{width:max-content;max-width:calc(100vw - 24px);top:auto;bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+@media(max-width:430px){
+ nav{border-radius:19px 19px 0 0}
+ .card h2{margin-bottom:6px}
+ .li{gap:8px}
+ .mini{padding:7px 9px}
+ select[data-at-pick],select[data-ac-pick]{max-width:132px}
+}
+@media(max-width:340px){
+ body{font-size:13px}
+ .wrap{padding-inline:7px}
+ .card{padding:12px 10px;border-radius:19px}
+ .hero-in{flex-direction:column!important;text-align:center!important}
+ .hero p{text-align:center}
+ .grid2{grid-template-columns:1fr}
+ .cats{grid-template-columns:1fr 1fr}
+ .statgrid{grid-template-columns:repeat(2,1fr)!important}
+ nav button{font-size:.62em}
+ .topbar img.logo{width:34px;height:34px}
+ .iconbtn{width:36px;height:36px}
+}
 </style>
 </head>
 <body>
@@ -526,6 +650,14 @@ nav button span{line-height:1.3}
   </div>
  </div>
 
+ 
+ <div class="card" id="groupsCard">
+  <h2>👥 المجموعات</h2>
+  <div class="mut" style="line-height:1.75">مجموعات المتسابقين التي أضافتها الإدارة. إذا كنت داخل مجموعة ستظهر عند اسمك وفي حسابك، وقد تلعب مجموعتك ضد مجموعة أخرى 4 ضد 4.</div>
+  <div id="myGroupsView" style="margin-top:8px"></div>
+  <div id="groupsView" style="margin-top:8px"></div>
+ </div>
+
  <div class="card" id="autoCard">
   <h2>📋 التسجيل في مسابقة الفرق 4 ضد 4</h2>
   <div class="mut" style="line-height:1.75">سجّل اسمك، والنظام يفرز المسجلين تلقائياً بالنقاط ثم وقت التسجيل، ويختار 8 متسابقين ويقسّمهم فريقين متوازنين 4 ضد 4، ويظهر الجدول تلقائياً. الباقون مشاهدون فقط.</div>
@@ -604,6 +736,7 @@ nav button span{line-height:1.3}
   <h2 id="profName" style="font-size:1.45em">—</h2>
   <div class="mut" id="profEmail" dir="ltr"></div><div style="margin-top:7px"><span class="chip gold" id="profId" dir="ltr">RQ-…</span></div>
   <div class="row" style="margin-top:12px"><label class="btn ghost" style="cursor:pointer">📷 صورة اختيارية<input type="file" id="photoFile" accept="image/*" class="hidden"></label><button class="btn ghost" id="btnRemovePhoto">حذف الصورة</button></div>
+  <div id="profGroups" style="margin-top:10px;display:flex;gap:7px;flex-wrap:wrap;justify-content:center"></div>
   <div id="profBadges" style="margin-top:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:center"></div>
   <div class="statgrid">
    <div class="stat"><b id="pPoints">0</b><span>نقاطي ⭐</span></div>
@@ -629,6 +762,10 @@ nav button span{line-height:1.3}
     <option value="en">English</option>
    </select>
   </label>
+  <label class="f">الدولة 🌍
+   <select id="setCountry"><option value="">اختر دولتك (اختياري)</option></select>
+  </label>
+  <div class="note" id="tzNote" style="margin-top:8px"></div>
   <div class="switchrow"><span>🔔 أصوات المسابقة</span>
    <label class="switch"><input type="checkbox" id="setSound" checked><i></i></label>
   </div>
@@ -730,6 +867,33 @@ nav button span{line-height:1.3}
   <div id="admAudit"></div>
  </div>
 
+ 
+ <!-- groups: main admin only, prominent simple steps -->
+ <div class="card groupcard full-admin-only" id="groupsAdminCard">
+  <h2 style="font-size:1.35em">👥 المجموعات — اسم المجموعة والمتسابقون فيها</h2>
+  <div class="steps">
+   <b>١</b> اكتب اسم المجموعة واضغط «إنشاء المجموعة»<br>
+   <b>٢</b> ابحث عن المتسابق بالاسم أو البريد أو رقم RQ واضغط «إضافة»<br>
+   <b>٣</b> اختر مجموعتين واضغط «استخدام المجموعتين في الجدول 4 ضد 4»
+  </div>
+  <input type="hidden" id="grpEditId">
+  <div class="row">
+   <label class="f" style="flex:2.2">اسم المجموعة<input id="grpName" placeholder="مثال: مجموعة الهلال"></label>
+   <label class="f">لون المجموعة<input id="grpColor" type="color" value="#0b7a55"></label>
+  </div>
+  <button class="btn navy" id="btnGroupSave" style="margin-top:14px;font-size:1.12em;padding:16px">➕ إنشاء المجموعة</button>
+  <button class="btn ghost sm hidden" id="btnGroupCancel" style="margin-top:10px">إلغاء التعديل — مجموعة جديدة</button>
+  <h3>مجموعاتي والمتسابقون في كل مجموعة</h3>
+  <div id="admGroups"></div>
+  <h3>⚔️ استخدام مجموعتين في جدول 4 ضد 4</h3>
+  <div class="mut small" style="line-height:1.75">يُختار أعلى 4 متسابقين بالنقاط من كل مجموعة تلقائياً، ويصبح اسم المجموعة اسم الفريق في الجدول والمسابقة. كل مجموعة تحتاج 4 مسجلين على الأقل.</div>
+  <div class="row">
+   <label class="f">مجموعة الفريق الأول<select id="grpUseA"></select></label>
+   <label class="f">مجموعة الفريق الثاني<select id="grpUseB"></select></label>
+  </div>
+  <button class="btn green" id="btnGroupUseAuto" style="margin-top:14px;font-size:1.1em;padding:16px">⚔️ استخدام المجموعتين في الجدول 4 ضد 4</button>
+ </div>
+
  <!-- auto table edit: main admin only -->
  <div class="card full-admin-only" id="autoAdminCard">
   <h2>📋 تعديل الجدول التلقائي والفرق والموعد والأسئلة</h2>
@@ -753,9 +917,16 @@ nav button span{line-height:1.3}
   <input id="atUserSearch" placeholder="ابحث بالاسم أو RQ-…">
   <div id="atPicker" style="margin-top:8px"></div>
   <div class="note" id="atPickCount">الفريق الأول: 0/4 • الفريق الثاني: 0/4</div>
-  <h3>❓ أسئلة محددة لهذه المسابقة (اختياري)</h3>
+  <h3 id="atQTitle">📚 بنك الأسئلة — نحن نضيف الأسئلة وأنتم تختارون منها</h3>
   <div class="mut small" style="line-height:1.7">علّم على أسئلة بعينها لتكون هي أسئلة المسابقة بالترتيب. إن لم تعلّم شيئاً اختار النظام من القسم المحدد. تعديل نص أي سؤال من «بنك الأسئلة» بالأسفل.</div>
-  <input id="atQSearch" placeholder="ابحث في الأسئلة…" style="margin-top:8px">
+  <div class="row" style="margin-top:8px">
+   <input id="atQSearch" placeholder="ابحث في الأسئلة عربي/English…" style="flex:2">
+   <select id="atQCat" style="flex:1"><option value="all">كل الأقسام</option><option value="ramadan">🏮 رمضان</option><option value="quran">📖 القرآن</option><option value="seerah">🕌 السيرة</option><option value="islamic">☪️ إسلامية</option><option value="history">🏛️ تاريخ</option><option value="riddles">🧩 ألغاز</option><option value="general">⭐ عامة</option></select>
+  </div>
+  <div class="row" style="margin-top:8px">
+   <button class="btn ghost sm" id="btnQSelectVisible">☑️ اختيار الظاهرة</button>
+   <button class="btn ghost sm" id="btnQClear">🧹 مسح الاختيار</button>
+  </div>
   <div id="atQuestions" style="margin-top:8px;max-height:320px;overflow:auto"></div>
   <div class="note" id="atQCount">لا أسئلة محددة — الاختيار من القسم</div>
   <button class="btn" id="btnAutoSave" style="margin-top:14px;font-size:1.12em;padding:16px">💾 حفظ تعديل الجدول والفرق والموعد والأسئلة</button>
@@ -925,6 +1096,13 @@ nav button span{line-height:1.3}
     <label class="f">اسم الفريق الثاني<input id="acTeam1" value="فريق النجوم"></label>
    </div>
    <div id="acPickerWrap" class="hidden">
+    
+    <h3>أو اختر مجموعتين جاهزتين</h3>
+    <div class="mut small" style="line-height:1.7">اختر مجموعة لكل فريق وسيُختار أعلى 4 بالنقاط من كل مجموعة، أو اتركها فارغة واختر المتسابقين يدوياً بالأسفل.</div>
+    <div class="row">
+     <label class="f">مجموعة الفريق الأول<select id="acGroupA"><option value="">بدون مجموعة — اختيار يدوي</option></select></label>
+     <label class="f">مجموعة الفريق الثاني<select id="acGroupB"><option value="">بدون مجموعة — اختيار يدوي</option></select></label>
+    </div>
     <h3>اختر 8 متسابقين وقسّمهم 4 ضد 4</h3>
     <div class="mut small" style="line-height:1.7">اختر لكل متسابق فريقه. من لم يُختر يدخل مشاهداً فقط ولا يجيب.</div>
     <input id="acUserSearch" placeholder="ابحث بالاسم أو RQ-…">
@@ -1014,7 +1192,7 @@ nav button span{line-height:1.3}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.4</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.5</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -1086,7 +1264,10 @@ let nextAt=null;         /* next contest timestamp */
 const CATS={all:['🌙','الكل','كل الأقسام'],ramadan:['🏮','رمضان','الصيام وأحكامه'],
  quran:['📖','القرآن الكريم','سور وآيات'],seerah:['🕌','السيرة النبوية','سيرة النبي ﷺ'],islamic:['☪️','معلومات إسلامية','عبادة وأحكام'],history:['🏛️','التاريخ','أحداث وشخصيات'],riddles:['🧩','ألغاز وذكاء','فكّر بسرعة'],
  general:['⭐','معلومات عامة','ثقافة عامة']};
-const catName=c=>(CATS[c]?CATS[c][1]:(c||'رمضان'));
+const CATS_EN={all:'All',ramadan:'Ramadan',quran:'Quran',seerah:'Seerah',islamic:'Islamic',history:'History',riddles:'Riddles',general:'General'};
+const catName=c=>(lang==='en'?(CATS_EN[c]||c||'Ramadan'):(CATS[c]?CATS[c][1]:(c||'رمضان')));
+const deviceTz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return'UTC'}})();
+const T=(ar,en)=>lang==='en'?en:ar;
 const catIcon=c=>(CATS[c]?CATS[c][0]:'🏮');
 
 /* logo: API first, relative fallback (Android asset) */
@@ -1135,14 +1316,13 @@ function parseAt(v){if(v==null||v==='')return null;
  const n=Number(v);if(isFinite(n)&&String(v).trim()!=='')return n<1e12?n*1000:n;
  const t=Date.parse(v);return isNaN(t)?null:t}
 function fmtWhen(ts){if(!ts)return '—';
- const tz=settings.timezone||settings.timeZone||undefined;
- try{return new Intl.DateTimeFormat('ar',{weekday:'long',day:'numeric',month:'long',
-  hour:'numeric',minute:'2-digit',timeZone:tz}).format(new Date(ts))}
- catch(e){return new Date(ts).toLocaleString('ar')}}
+ try{return new Intl.DateTimeFormat(lang==='en'?'en':'ar',{weekday:'long',day:'numeric',month:'long',
+  hour:'numeric',minute:'2-digit',timeZone:deviceTz,timeZoneName:'short'}).format(new Date(ts))}
+ catch(e){return new Date(ts).toLocaleString(lang==='en'?'en':'ar')}}
 function fmtDay(ts){if(!ts)return '';
- try{return new Intl.DateTimeFormat('ar',{day:'numeric',month:'long',year:'numeric',
-  timeZone:settings.timezone||undefined}).format(new Date(ts))}
- catch(e){return new Date(ts).toLocaleDateString('ar')}}
+ try{return new Intl.DateTimeFormat(lang==='en'?'en':'ar',{day:'numeric',month:'long',year:'numeric',
+  timeZone:deviceTz}).format(new Date(ts))}
+ catch(e){return new Date(ts).toLocaleDateString(lang==='en'?'en':'ar')}}
 
 /* ---------- avatars / people ---------- */
 const AVC=[['#0b2f6b','#123f86'],['#8a5a10','#c98f2b'],['#0b5563','#0e7c86'],
@@ -1175,9 +1355,38 @@ function applySettings(s){if(!s||typeof s!=='object')return;settings=Object.assi
  const title=s.title||s.appName||s.name;
  if(title)document.title=title+' | Ramadan Quiz';
 }
+const I18N={'الرئيسية':'Home','المسابقات':'Contests','الترتيب':'Leaderboard','الجوائز':'Prizes','حسابي':'My account',
+'⚙️ الإعدادات':'⚙️ Settings','لغة الواجهة':'Interface language','الدولة 🌍':'Country 🌍','تسجيل الخروج':'Log out',
+'📜 سجل مشاركاتي':'📜 My contest history','نقاطي ⭐':'My points ⭐','مرات الفوز 🏆':'Wins 🏆','مشاركاتي':'Contests joined','ترتيبي العام':'Overall rank',
+'🔔 أصوات المسابقة':'🔔 Contest sounds','📣 مشاركة مسابقة رمضان':'📣 Share Ramadan Quiz',
+'مسابقة رمضان':'Ramadan Quiz','تحدي اليوم':'Daily Challenge','المسابقة المباشرة':'Live Contest','غرفة خاصة':'Private Room',
+'🏆 المتصدرون':'🏆 Top contestants','🎁 الجوائز':'🎁 Prizes','👥 المجموعات':'👥 Groups','المجموعات':'Groups',
+'اختر دولتك (اختياري)':'Choose your country (optional)','الكل':'All','رمضان':'Ramadan','القرآن الكريم':'Quran','السيرة النبوية':'Seerah',
+'معلومات إسلامية':'Islamic','التاريخ':'History','ألغاز وذكاء':'Riddles','معلومات عامة':'General'};
+let i18nBusy=false;
 function applyLang(){document.documentElement.lang=lang;
  document.documentElement.dir=lang==='en'?'ltr':'rtl';
- $('setLang').value=lang}
+ const sel=$('setLang');if(sel)sel.value=lang;
+ const cs=$('setCountry');if(cs&&me&&me.country)cs.value=me.country;
+ const tz=$('tzNote');if(tz)tz.textContent=lang==='en'?('🌍 Your timezone is detected automatically: '+deviceTz+' — contest times show in your local time anywhere in the world.')
+  :('🌍 منطقتك الزمنية تُكتشف تلقائياً: '+deviceTz+' — مواعيد المسابقات تظهر بتوقيت بلدك أينما كنت.');
+ if(lang!=='en'||i18nBusy)return;i18nBusy=true;
+ try{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){const t=n.nodeValue.trim();if(I18N[t])n.nodeValue=n.nodeValue.replace(t,I18N[t])}
+  document.querySelectorAll('[placeholder]').forEach(el=>{if(I18N[el.placeholder])el.placeholder=I18N[el.placeholder]});
+ }catch(e){}i18nBusy=false}
+
+
+/* fit phone: scale root by viewport width (smaller on Salem's phone) */
+function fitPhone(){
+ const w=Math.min(window.innerWidth||360,window.visualViewport?window.visualViewport.width:window.innerWidth||360);
+ const u=w<=320?0.86:w<=360?0.90:w<=390?0.94:w<=430?0.97:1;
+ document.documentElement.style.setProperty('--u',u);
+ document.documentElement.dataset.fit=w<=360?'small':w<=430?'phone':'large'}
+fitPhone();setTimeout(applyLang,300);
+window.addEventListener('resize',fitPhone);
+window.addEventListener('orientationchange',()=>setTimeout(fitPhone,120));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',fitPhone);
 
 /* ---------- navigation ---------- */
 const SCREENS=['auth','home','contests','board','prizes','profile','admin','room'];
@@ -1196,14 +1405,14 @@ document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{sndClick();sh
 
 /* ================= data loading ================= */
 async function loadPublic(){try{pub=await api('/api/public');noteServer(pub);
- applySettings(pub.settings);renderGoogleState();renderSchedule();renderPrizes();renderAutoTable();
+ applySettings(pub.settings);renderGoogleState();renderSchedule();renderPrizes();renderAutoTable();renderGroups();
  if(pub.online!=null)$('stOnline').textContent=pub.online;
 }catch(e){/* offline / asset mode: auth screen still works */}}
 async function refreshMe(rerender){if(!token)return;
  try{const j=await api('/api/me');noteServer(j);data=j;
   if(j.me){me=j.me;localStorage.setItem('rq_me',JSON.stringify(me))}
   applySettings(j.settings);
-  renderUser();renderSchedule();renderPrizes();renderNotifications();renderLiveHints();renderAutoTable();
+  renderUser();renderSchedule();renderPrizes();renderNotifications();renderLiveHints();renderAutoTable();renderGroups();
   if(currentScr==='home')loadLeadersPreview();
  }catch(e){if(/401|unauthor|غير مصرح|انتهت/i.test(e.message))logout(false)}}
 function scheduleItems(){
@@ -1254,6 +1463,7 @@ function renderUser(){if(!me)return;
  $('pPoints').textContent=num(me.points);$('pWins').textContent=num(me.wins);
  $('pParts').textContent=num(me.participations);
  $('pRank').textContent=me.rank?('#'+me.rank):'—';
+ const myG=arr(me.groups);$('profGroups').innerHTML=myG.length?myG.map(g=>'<span class="chip gold">👥 '+esc(g.name||g)+'</span>').join(''):'<span class="chip">👥 لست في مجموعة بعد</span>';
  const badges=arr(me.badges);
  $('profBadges').innerHTML=(me.isAdmin?'<span class="chip gold">🛠️ مدير المسابقة</span>':me.isQuestionManager?'<span class="chip gold">❓ مدير أسئلة</span>':'')+
   badges.map(b=>'<span class="chip gold">'+esc(typeof b==='string'?b:(b.icon?b.icon+' ':'')+(b.title||b.name||''))+'</span>').join('');
@@ -1295,12 +1505,25 @@ function autoTableHTML(t,compact){
   '<br>'+esc(cfg.title||'مسابقة الفرق')+' • '+catIcon(cfg.cat)+' '+catName(cfg.cat)+' • '+num(cfg.count||10)+' سؤال • '+num(cfg.seconds||20)+' ثانية للسؤال</div>';
  const teams=arr(t.teams).map(team=>'<h3 style="color:'+esc(team.color||'#071f4d')+'">⚔️ '+esc(team.name)+' ('+arr(team.members).length+'/4)</h3>'+
   (arr(team.members).length?arr(team.members).map((m,i)=>'<div class="li"><span class="rank">'+(i+1)+'</span>'+avatarHTML(m,'sm')+
-   '<div class="who"><b>'+esc(m.name)+'</b><div class="sub">🪪 '+esc(m.publicId||'')+' • ⭐ '+num(m.points)+' نقطة</div></div></div>').join('')
+   '<div class="who"><b>'+esc(m.name)+'</b><div class="sub">🪪 '+esc(m.publicId||'')+' • ⭐ '+num(m.points)+' نقطة'+(arr(m.groups).length?' • 👥 '+esc(arr(m.groups).join('، ')):'')+'</div></div></div>').join('')
    :'<div class="empty small">لا متسابقين في هذا الفريق بعد.</div>')).join('');
  const wait=arr(t.waitlist);
  const waitHtml=wait.length?'<h3>👁️ قائمة الانتظار — مشاهدون فقط ('+wait.length+')</h3>'+
   (compact?wait.slice(0,5):wait).map(m=>'<div class="li">'+avatarHTML(m,'sm')+'<div class="who"><b>'+esc(m.name)+'</b><div class="sub">🪪 '+esc(m.publicId||'')+' • ⭐ '+num(m.points)+' نقطة • مشاهد فقط</div></div></div>').join(''):'';
  return head+teams+waitHtml}
+
+function groupsData(){return arr((data&&data.groups)||(pub&&pub.groups))}
+function myGroupsData(){return arr((data&&data.myGroups)||(me&&me.groups))}
+function renderGroups(){
+ const groups=groupsData(),mine=myGroupsData();
+ if($('myGroupsView'))$('myGroupsView').innerHTML=mine.length
+  ?'<div class="note" style="margin-top:0">✅ مجموعتك: <b>'+mine.map(g=>esc(g.name||g)).join('، ')+'</b></div>'
+  :'<div class="note" style="margin-top:0">لست في مجموعة بعد — الإدارة تضيف المتسابقين إلى المجموعات.</div>';
+ if($('groupsView'))$('groupsView').innerHTML=groups.length?groups.map(g=>
+  '<div class="groupbox"><div class="grouphead"><span class="groupdot" style="background:'+esc(g.color||'#0b7a55')+'"></span>'+
+  '<b style="font-size:1.12em;color:var(--navy)">'+esc(g.name)+'</b><span class="chip gold">'+num(g.memberCount!=null?g.memberCount:arr(g.members).length)+' متسابق</span></div>'+
+  '<div style="margin-top:8px">'+(arr(g.members).length?arr(g.members).map(m=>'<span class="memberchip">'+esc(m.name)+' <span class="mut">'+esc(m.publicId||'')+'</span></span>').join(''):'<span class="mut small">لا متسابقين في هذه المجموعة بعد.</span>')+'</div></div>').join('')
+  :'<div class="empty small">لا مجموعات بعد — ستظهر هنا فور إنشائها من الإدارة.</div>'}
 function renderAutoTable(){
  const t=autoTableData();
  if($('autoTableView'))$('autoTableView').innerHTML=autoTableHTML(t,false);
@@ -1413,7 +1636,7 @@ function boardRows(board,from){
  return board.slice(from).map((p,i)=>
   '<div class="li'+(isMeRow(p)?' me':'')+'"><div class="rank">'+(i+from+1)+'</div>'+
   avatarHTML(p,'sm')+'<div class="who"><b>'+esc(p.name||'متسابق')+(isMeRow(p)?' ⭐ أنت':'')+(p.team===0?' 🟢':p.team===1?' 🟡':'')+'</b>'+
-   '<div class="sub" dir="ltr" style="text-align:start">🪪 '+esc(p.publicId||'')+'</div><div class="sub">'+num(p.wins)+' 🏆 فوز</div></div>'+
+   '<div class="sub" dir="ltr" style="text-align:start">🪪 '+esc(p.publicId||'')+'</div><div class="sub">'+num(p.wins)+' 🏆 فوز'+(arr(p.groups).length?' • 👥 '+esc(arr(p.groups).join('، ')):'')+'</div></div>'+
   '<span class="val">'+num(p.points)+' ⭐</span></div>').join('');
 }
 async function loadBoard(){
@@ -1438,7 +1661,7 @@ async function loadLeadersPreview(){
 }
 
 /* ================= notifications & share ================= */
-const NOTIF_ICONS={'contest-start':'🔴','contest-scheduled':'🗓️','selected-team':'⚔️','winner':'🏆','admin':'🔔'};
+const NOTIF_ICONS={'contest-start':'🔴','contest-scheduled':'🗓️','selected-team':'⚔️','winner':'🏆','admin':'🔔','group':'👥'};
 let notifBaselineDone=false;
 function maybeSystemNotify(list){
  const seenId=localStorage.getItem('rq_notif_seen_id')||'';
@@ -1607,8 +1830,18 @@ $('btnAdminProfile').onclick=()=>{sndClick();show('admin')};
 $('setSound').checked=soundOn;
 $('setSound').onchange=e=>{soundOn=e.target.checked;
  localStorage.setItem('rq_sound',soundOn?'1':'0');if(soundOn)sndCorrect()};
+(function initCountry(){const sel=$('setCountry');if(!sel)return;
+ let codes=[];try{codes=Intl.supportedValuesOf('region')}catch(e){}
+ if(!codes.length)codes='OM SA AE QA KW BH EG JO PS LB SY IQ YE MA DZ TN LY SD MR TR PK IN BD LK NP ID MY SG TH PH VN CN JP KR GB IE US CA MX BR AR AU NZ DE FR ES IT NL BE CH AT SE NO DK FI PL PT GR RU UA ZA NG KE GH ET TZ UG CI CM SN ML BF NE TD SO DJ ER MZ AO ZM ZW BW NA MU MG'.split(' ');
+ let dn=null;try{dn=new Intl.DisplayNames([lang==='en'?'en':'ar'],{type:'region'})}catch(e){}
+ codes.filter(c=>/^[A-Z]{2}$/.test(c)).forEach(c=>{const o=document.createElement('option');o.value=c;
+  o.textContent=(dn?dn.of(c):c)+' ('+c+')';sel.appendChild(o)});
+ if(me&&me.country)sel.value=me.country;
+ sel.onchange=async()=>{try{const j=await api('/api/profile/country',{country:sel.value});
+  if(j.me)me=j.me;localStorage.setItem('rq_me',JSON.stringify(me));
+  toast(lang==='en'?'🌍 Country saved':'🌍 حُفظت دولتك')}catch(e){toast(e.message)}}})();
 $('setLang').onchange=e=>{lang=e.target.value;localStorage.setItem('rq_lang',lang);applyLang();
- toast(lang==='en'?'Interface direction switched — contest content stays Arabic':'تم التبديل للعربية')};
+ applyLang();toast(lang==='en'?'English enabled — questions and times in your language & timezone':'تم التبديل للعربية')};
 
 /* ================= quiz room ================= */
 let roomCode=null,roomState=null,pollT=null,roomEndsAt=0,phaseTotalMs=0,phaseKey='';
@@ -1796,7 +2029,7 @@ function renderRoom(r){
 
  const key=phase+'|'+qIndex+'|'+myAnswer+'|'+(q.q||'');
  if(key!==lastRenderKey){lastRenderKey=key;
-  $('qText').textContent=q.q||'';
+  $('qText').textContent=(lang==='en'&&q.qEn)?q.qEn:(q.q||'');
   const letters=['أ','ب','ج','د','هـ','و'];
   $('qOpts').innerHTML=arr(q.options).map((o,i)=>{
    let cls='opt';if(myAnswer===i)cls+=' sel';
@@ -1805,8 +2038,9 @@ function renderRoom(r){
     else if(myAnswer===i)cls+=' wrong';
     else cls+=' dim'}
    const dis=phase!=='question'||myAnswer!=null||r.isSpectator;
+   const opt=(lang==='en'&&arr(q.optionsEn)[i])?q.optionsEn[i]:o;
    return '<button class="'+cls+'" data-choice="'+i+'" '+(dis?'disabled':'')+'>'+
-    '<span class="letter">'+(letters[i]||i+1)+'</span><span>'+esc(o)+'</span></button>'}).join('');
+    '<span class="letter">'+(lang==='en'?String.fromCharCode(65+i):(letters[i]||i+1))+'</span><span>'+esc(opt)+'</span></button>'}).join('');
   document.querySelectorAll('#qOpts .opt').forEach(b=>b.onclick=()=>answer(+b.dataset.choice,qIndex));
   const ex=$('qExplain');
   if(phase==='reveal'){
@@ -1814,7 +2048,7 @@ function renderRoom(r){
    ex.className='explain'+(ok?'':' bad');
    ex.innerHTML=(ok&&myGain?'<span class="gain">+'+myGain+' ⭐</span><br>':'')+
     '<b>'+(ok?'أحسنت! إجابة صحيحة ✅':myAnswer==null?'انتهى الوقت قبل إجابتك ⏰':'إجابة خاطئة ❌')+'</b>'+
-    (q.explain?'<br>'+esc(q.explain):'')+
+    ((lang==='en'&&q.explainEn)?'<br>'+esc(q.explainEn):(q.explain?'<br>'+esc(q.explain):''))+
     '<br><span class="small">السؤال التالي بعد لحظات…</span>';
    if(ok)confetti(24);
   }else{ex.className='explain hidden';ex.innerHTML=''}
@@ -1967,7 +2201,7 @@ function renderAdmin(){
  const STAT_LABELS={users:'👥 المتسابقون',contestants:'👥 المتسابقون',questions:'❓ الأسئلة',
   contests:'🏮 المسابقات',rooms:'🔑 الغرف',online:'🟢 متصل الآن',
   onlineContestants:'🎮 في المباشر',prizes:'🎁 الجوائز',notifications:'🔔 الإشعارات',
-  participations:'🎯 المشاركات',answers:'✍️ الإجابات',winners:'👑 الفائزون',guests:'👤 الضيوف'};
+  participations:'🎯 المشاركات',groups:'👥 المجموعات',answers:'✍️ الإجابات',winners:'👑 الفائزون',guests:'👤 الضيوف'};
  let cells=Object.keys(st).filter(k=>typeof st[k]==='number'||typeof st[k]==='string')
   .map(k=>'<div class="stat"><b>'+esc(st[k])+'</b><span>'+esc(STAT_LABELS[k]||k)+'</span></div>');
  if(!cells.length){
@@ -1980,7 +2214,7 @@ function renderAdmin(){
    '<div class="li">'+avatarHTML(w,'sm')+'<div class="who"><b>'+esc(w.name||'فائز')+'</b>'+
    '<div class="sub">'+esc(w.contest||w.title||'')+(w.at?' • '+fmtDay(parseAt(w.at)):'')+'</div></div>'+
    '<span class="val">'+(w.points!=null?num(w.points)+' ⭐':'🏆')+'</span></div>').join(''):'');
- renderAdmUsers();renderAdmQuestions();renderAdmContests();renderAcPicker();renderAdmAuto();
+ renderAdmGroups();renderAdmUsers();renderAdmQuestions();renderAdmContests();renderAcPicker();renderAdmAuto();
  renderAdmPrizes();renderAdmNotifs();renderAdmSettings();
 }
 function renderAdmManagers(){
@@ -1997,7 +2231,7 @@ function renderAdmManagers(){
    toast('تمت إزالة مدير الأسئلة');loadAdmin()}
   catch(e){toast(e.message);b.disabled=false}});
  const log=arr(adm&&adm.auditLog);
- const ACT={'manager.add':'➕ إضافة مدير أسئلة','manager.remove':'➖ إزالة مدير أسئلة','question.add':'❓ إضافة سؤال','question.edit':'✏️ تعديل سؤال','question.delete':'🗑️ حذف سؤال','question.import':'📥 استيراد أسئلة','live.question.publish':'🔴 نشر سؤال مباشر','live.start':'▶ بدء مسابقة','live.next':'⏭️ السؤال التالي','live.reveal':'👁️ إظهار الإجابة','live.end':'⏹ إنهاء مسابقة','auto-table.edit':'📋 تعديل الجدول التلقائي','auto-table.adjust':'📋 تعديل فريق','auto-table.regenerate':'🔄 إعادة فرز تلقائي','auto-table.clear':'🗑️ مسح الجدول','contest.schedule':'🗓️ جدولة مسابقة','contest.edit':'✏️ تعديل مسابقة مجدولة','team.assign':'⚔️ نقل فريق','live.team.assign':'⚔️ نقل فريق مباشر','live.team.lobby':'⚔️ غرفة انتظار فرق'};
+ const ACT={'manager.add':'➕ إضافة مدير أسئلة','manager.remove':'➖ إزالة مدير أسئلة','question.add':'❓ إضافة سؤال','question.edit':'✏️ تعديل سؤال','question.delete':'🗑️ حذف سؤال','question.import':'📥 استيراد أسئلة','live.question.publish':'🔴 نشر سؤال مباشر','live.start':'▶ بدء مسابقة','live.next':'⏭️ السؤال التالي','live.reveal':'👁️ إظهار الإجابة','live.end':'⏹ إنهاء مسابقة','group.create':'👥 إنشاء مجموعة','group.edit':'✏️ تعديل مجموعة','group.delete':'🗑️ حذف مجموعة','group.member.add':'➕ إضافة متسابق لمجموعة','group.member.remove':'➖ إزالة متسابق من مجموعة','group.use-auto':'⚔️ استخدام مجموعتين في الجدول','auto-table.edit':'📋 تعديل الجدول التلقائي','auto-table.adjust':'📋 تعديل فريق','auto-table.regenerate':'🔄 إعادة فرز تلقائي','auto-table.clear':'🗑️ مسح الجدول','contest.schedule':'🗓️ جدولة مسابقة','contest.edit':'✏️ تعديل مسابقة مجدولة','team.assign':'⚔️ نقل فريق','live.team.assign':'⚔️ نقل فريق مباشر','live.team.lobby':'⚔️ غرفة انتظار فرق'};
  $('admAudit').innerHTML=log.length?log.slice(0,30).map(x=>'<div class="li"><div class="who"><b>'+esc(ACT[x.action]||x.action||'')+'</b>'+
   '<div class="sub">'+esc(x.actorName||'')+(x.actorPublicId?' • '+esc(x.actorPublicId):'')+' • '+fmtWhen(parseAt(x.at))+
   (x.details?'<br>'+esc(x.details):'')+'</div></div></div>').join('')
@@ -2108,6 +2342,99 @@ $('btnImport').onclick=async e=>{
   sndCorrect();$('impText').value='';$('impFile').value='';loadAdmin()}
  catch(err){toast(err.message)}finally{done()}};
 
+
+/* groups admin: named groups + contestants in each group */
+function groupOptions(sel,keep){
+ const groups=arr(adm&&adm.groups);const cur=keep?sel.value:'';
+ sel.innerHTML='<option value="">اختر مجموعة…</option>'+groups.map(g=>
+  '<option value="'+esc(g.id)+'">'+esc(g.name)+' ('+num(g.memberCount!=null?g.memberCount:arr(g.members).length)+' متسابق)</option>').join('');
+ if(cur&&groups.some(g=>g.id===cur))sel.value=cur}
+function renderAdmGroups(){
+ const el=$('admGroups');if(!el)return;
+ const groups=arr(adm&&adm.groups);
+ el.innerHTML=groups.length?groups.map(g=>
+  '<div class="groupbox" data-group-box="'+esc(g.id)+'">'+
+  '<div class="grouphead"><span class="groupdot" style="background:'+esc(g.color||'#0b7a55')+'"></span>'+
+  '<b style="font-size:1.18em;color:var(--navy)">👥 '+esc(g.name)+'</b>'+
+  '<span class="chip gold">'+num(g.memberCount!=null?g.memberCount:arr(g.members).length)+' متسابق</span>'+
+  '<span style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">'+
+  '<button class="mini edit" data-grp-edit="'+esc(g.id)+'">✏️ تعديل الاسم</button>'+
+  '<button class="mini del" data-grp-del="'+esc(g.id)+'">🗑️ حذف المجموعة</button></span></div>'+
+  '<div style="margin-top:9px">'+(arr(g.members).length?arr(g.members).map(m=>
+   '<span class="memberchip">'+esc(m.name)+' <span class="mut">'+esc(m.publicId||'')+' • ⭐ '+num(m.points)+'</span>'+
+   '<button title="إزالة من المجموعة" data-grp-member-remove="'+esc(g.id)+'" data-ident="'+esc(m.email||m.publicId||'')+'">✕</button></span>').join('')
+   :'<span class="mut small">لا متسابقين بعد — أضف أول متسابق بالبحث بالأسفل.</span>')+'</div>'+
+  '<label class="f">إضافة متسابق إلى «'+esc(g.name)+'» — ابحث بالاسم أو البريد أو RQ'+
+  '<input data-grp-search="'+esc(g.id)+'" placeholder="مثال: سالم أو RQ-100001 أو name@email.com"></label>'+
+  '<div class="grpsearch-results" data-grp-results="'+esc(g.id)+'"></div>'+
+  '</div>').join('')
+  :'<div class="empty">لا مجموعات بعد — اكتب اسم أول مجموعة بالأعلى واضغط «إنشاء المجموعة».</div>';
+ // use-in-table + schedule selects
+ groupOptions($('grpUseA'),true);groupOptions($('grpUseB'),true);
+ const acA=$('acGroupA'),acB=$('acGroupB');
+ if(acA&&acB){const va=acA.value,vb=acB.value;
+  const opts='<option value="">بدون مجموعة — اختيار يدوي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+' ('+num(g.memberCount!=null?g.memberCount:arr(g.members).length)+')</option>').join('');
+  acA.innerHTML=opts;acB.innerHTML=opts;acA.value=va;acB.value=vb}
+ document.querySelectorAll('[data-grp-edit]').forEach(b=>b.onclick=()=>{
+  const g=groups.find(x=>x.id===b.dataset.grpEdit);if(!g)return;
+  $('grpEditId').value=g.id;$('grpName').value=g.name;$('grpColor').value=g.color||'#0b7a55';
+  $('btnGroupSave').textContent='💾 حفظ اسم المجموعة';$('btnGroupCancel').classList.remove('hidden');
+  $('grpName').scrollIntoView({behavior:'smooth',block:'center'});$('grpName').focus()});
+ document.querySelectorAll('[data-grp-del]').forEach(b=>b.onclick=async()=>{
+  const g=groups.find(x=>x.id===b.dataset.grpDel);
+  if(!confirm('حذف مجموعة «'+(g?g.name:'')+'»؟ لن يُحذف المتسابقون، فقط المجموعة.'))return;b.disabled=true;
+  try{await api('/api/admin/group/delete',{id:b.dataset.grpDel});toast('🗑️ حُذفت المجموعة');loadAdmin();refreshMe()}
+  catch(e){toast(e.message);b.disabled=false}});
+ document.querySelectorAll('[data-grp-member-remove]').forEach(b=>b.onclick=async()=>{
+  if(!confirm('إزالة هذا المتسابق من المجموعة؟'))return;b.disabled=true;
+  try{await api('/api/admin/group/member/remove',{groupId:b.dataset.grpMemberRemove,identifier:b.dataset.ident});
+   toast('تمت إزالة المتسابق من المجموعة');loadAdmin();refreshMe()}
+  catch(e){toast(e.message);b.disabled=false}});
+ document.querySelectorAll('[data-grp-search]').forEach(inp=>{
+  inp.addEventListener('input',()=>{
+   const gid=inp.dataset.grpSearch,q=inp.value.trim().toLowerCase();
+   const box=document.querySelector('[data-grp-results="'+gid+'"]');if(!box)return;
+   if(q.length<2){box.innerHTML='';return}
+   const g=groups.find(x=>x.id===gid);const inGroup=new Set(arr(g&&g.members).map(m=>m.email));
+   const users=arr(adm&&adm.users).filter(u=>!u.isGuest&&!u.suspended&&
+    (String(u.name||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.publicId||'').toLowerCase().includes(q)));
+   box.innerHTML=users.length?users.slice(0,12).map(u=>
+    '<div class="li">'+avatarHTML(u,'sm')+'<div class="who"><b>'+esc(u.name)+'</b>'+
+    '<div class="sub">'+esc(u.publicId||'')+' • '+esc(u.email||'')+' • ⭐ '+num(u.points)+'</div></div>'+
+    (inGroup.has(u.email)?'<span class="chip gold">في المجموعة ✅</span>'
+     :'<button class="mini edit" data-grp-member-add="'+esc(gid)+'" data-ident="'+esc(u.email||u.publicId||'')+'">➕ إضافة</button>')+'</div>').join('')
+    :'<div class="empty small">لا متسابق مسجل مطابق — تأكد أنه سجّل حساباً أولاً.</div>';
+   box.querySelectorAll('[data-grp-member-add]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    try{await api('/api/admin/group/member/add',{groupId:b.dataset.grpMemberAdd,identifier:b.dataset.ident});
+     toast('✅ أُضيف المتسابق إلى المجموعة');sndCorrect();loadAdmin();refreshMe()}
+    catch(e){toast(e.message);b.disabled=false}});
+  })});
+}
+function resetGroupForm(){$('grpEditId').value='';$('grpName').value='';$('grpColor').value='#0b7a55';
+ $('btnGroupSave').textContent='➕ إنشاء المجموعة';$('btnGroupCancel').classList.add('hidden')}
+$('btnGroupCancel').onclick=resetGroupForm;
+$('btnGroupSave').onclick=async e=>{
+ const name=$('grpName').value.trim();
+ if(!name){toast('اكتب اسم المجموعة أولاً');return}
+ const done=admBusy(e.currentTarget,'جارٍ الحفظ…');
+ try{await api('/api/admin/group',{id:$('grpEditId').value||undefined,name:name,color:$('grpColor').value});
+  toast($('grpEditId').value?'✅ حُفظ اسم المجموعة':'✅ أُنشئت مجموعة «'+name+'» — الآن أضف المتسابقين إليها',5000);
+  sndCorrect();resetGroupForm();loadAdmin();refreshMe()}
+ catch(err){toast(err.message)}finally{done()}};
+$('btnGroupUseAuto').onclick=async e=>{
+ const a=$('grpUseA').value,b=$('grpUseB').value;
+ if(!a||!b){toast('اختر مجموعتين: واحدة للفريق الأول وواحدة للفريق الثاني');return}
+ if(a===b){toast('اختر مجموعتين مختلفتين');return}
+ const done=admBusy(e.currentTarget,'جارٍ تجهيز الجدول…');
+ try{const j=await api('/api/admin/group/use-auto',{groupIds:[a,b]});
+  atDirty=false;if(adm)adm.autoTable=j.autoTable;if(data)data.autoTable=j.autoTable;
+  renderAutoTable();
+  toast('⚔️ جاهز الجدول 4 ضد 4 من المجموعتين — راجعه بالأسفل ثم ابدأ أو حدّد الموعد',6000);
+  sndCorrect();loadAdmin();refreshMe();
+  $('autoAdminCard').scrollIntoView({behavior:'smooth',block:'start'})}
+ catch(err){toast(err.message)}finally{done()}};
+
 /* auto table admin edit */
 let atPicks={},atQPicks=[],atDirty=false;
 function toLocalInput(ts){if(!ts)return'';const d=new Date(ts),p=n=>String(n).padStart(2,'0');
@@ -2146,11 +2473,14 @@ function updateAtCounts(){const vals=Object.values(atPicks);
  $('atQCount').textContent=atQPicks.length?('أسئلة محددة: '+atQPicks.length+' سؤال بالترتيب المختار'):'لا أسئلة محددة — الاختيار من القسم'}
 function renderAtQuestions(){
  const q=($('atQSearch').value||'').trim().toLowerCase();
- const qs=arr(adm&&adm.questions).filter(x=>x.status!=='disabled'&&(!q||String(x.q||'').toLowerCase().includes(q)||catName(x.cat).includes(q)));
+ const qc=$('atQCat')?$('atQCat').value:'all';
+ const allQ=arr(adm&&adm.questions).filter(x=>x.status!=='disabled');
+ const qt=$('atQTitle');if(qt)qt.textContent='📚 بنك الأسئلة ('+allQ.length+' سؤال) — نحن نضيف الأسئلة وأنتم تختارون منها';
+ const qs=allQ.filter(x=>(qc==='all'||x.cat===qc)&&(!q||String(x.q||'').toLowerCase().includes(q)||String(x.qEn||'').toLowerCase().includes(q)||catName(x.cat).toLowerCase().includes(q)));
  $('atQuestions').innerHTML=qs.length?qs.slice(0,120).map(x=>{
   const i=atQPicks.indexOf(x.id);
   return '<label class="li" style="cursor:pointer"><input type="checkbox" data-at-q="'+esc(x.id)+'"'+(i>=0?' checked':'')+' style="width:22px;height:22px;flex:none">'+
-  '<div class="who"><b>'+(i>=0?('#'+(i+1)+' '):'')+esc(x.q)+'</b><div class="sub">'+catIcon(x.cat)+' '+catName(x.cat)+'</div></div></label>'}).join('')
+  '<div class="who"><b>'+(i>=0?('#'+(i+1)+' '):'')+esc(x.q)+'</b><div class="sub">'+catIcon(x.cat)+' '+catName(x.cat)+(x.qEn?' • '+esc(x.qEn):'')+'</div></div></label>'}).join('')
   :'<div class="empty small">لا أسئلة مطابقة.</div>';
  document.querySelectorAll('[data-at-q]').forEach(cb=>cb.onchange=()=>{atDirty=true;
   if(cb.checked){if(!atQPicks.includes(cb.dataset.atQ))atQPicks.push(cb.dataset.atQ)}
@@ -2160,6 +2490,9 @@ function renderAtQuestions(){
  document.addEventListener('input',e=>{if(e.target.id===id){atDirty=true;if(id==='atTeam0'||id==='atTeam1')renderAtPicker()}}));
 $('atUserSearch').addEventListener('input',renderAtPicker);
 $('atQSearch').addEventListener('input',renderAtQuestions);
+if($('atQCat'))$('atQCat').addEventListener('change',renderAtQuestions);
+if($('btnQClear'))$('btnQClear').onclick=()=>{atQPicks=[];atDirty=true;renderAtQuestions();toast('🧹 مُسح اختيار الأسئلة')};
+if($('btnQSelectVisible'))$('btnQSelectVisible').onclick=()=>{document.querySelectorAll('[data-at-q]').forEach(cb=>{if(!atQPicks.includes(cb.dataset.atQ))atQPicks.push(cb.dataset.atQ)});atDirty=true;renderAtQuestions();toast('☑️ اختيرت الأسئلة الظاهرة: '+atQPicks.length)};
 async function saveAutoEdit(){
  const vals=Object.values(atPicks);
  if(vals.length>8||vals.filter(v=>v===0).length>4||vals.filter(v=>v===1).length>4)
@@ -2223,6 +2556,7 @@ function renderAdmContests(){
   $('acMode').value=c.mode||'solo';$('acTeam0').value=arr(c.teamNames)[0]||'فريق الهلال';
   $('acTeam1').value=arr(c.teamNames)[1]||'فريق النجوم';
   acPicks={};arr(c.contestants).forEach(x=>{if(x.email)acPicks[x.email]=x.team});
+  if($('acGroupA'))$('acGroupA').value=arr(c.groupIds)[0]||'';if($('acGroupB'))$('acGroupB').value=arr(c.groupIds)[1]||'';
   $('acPickerWrap').classList.toggle('hidden',$('acMode').value!=='team4v4');renderAcPicker();
   $('btnContestSave').textContent='💾 حفظ تعديل المسابقة والجدول والفرق';
   $('btnContestCancel').classList.remove('hidden');
@@ -2262,8 +2596,10 @@ $('btnContestSave').onclick=async e=>{
   seconds:num($('acSeconds').value)||20,count:num($('acCount').value)||10,
   mode:$('acMode').value,splitMode:'manual',
   teamNames:[$('acTeam0').value.trim()||'فريق الهلال',$('acTeam1').value.trim()||'فريق النجوم'],
-  contestants:Object.entries(acPicks).map(([email,team])=>({email:email,team:team}))};
- if(body.mode==='team4v4'&&(body.contestants.length!==8||
+  contestants:Object.entries(acPicks).map(([email,team])=>({email:email,team:team})),
+  groupIds:($('acGroupA').value&&$('acGroupB').value)?[$('acGroupA').value,$('acGroupB').value]:[]};
+ if(body.mode==='team4v4'&&body.groupIds.length===2&&body.groupIds[0]===body.groupIds[1]){toast('اختر مجموعتين مختلفتين');return}
+ if(body.mode==='team4v4'&&body.groupIds.length!==2&&(body.contestants.length!==8||
    body.contestants.filter(x=>x.team===0).length!==4||body.contestants.filter(x=>x.team===1).length!==4)){
   toast('اختر 8 متسابقين بالضبط: 4 في كل فريق');return}
  const done=admBusy(e.currentTarget,'جارٍ الإضافة…');
