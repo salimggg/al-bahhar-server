@@ -296,6 +296,12 @@ nav button.adminbtn.on{color:#4a3205}
 .ver{text-align:center;color:var(--mut);font-size:.78em;margin-top:20px;font-weight:700}
 @media(max-width:380px){nav button{font-size:.72em}.count .u{min-width:56px}}
 @media(min-width:900px){.wrap{max-width:760px}.cats{grid-template-columns:repeat(3,1fr)}.cat.c-general{grid-column:auto}}
+.teamgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.teambox{border-radius:18px;padding:13px;color:#fff;min-height:120px}
+.teambox h3{color:#fff;margin:0 0 8px}.teambox .score{font-size:2em;font-weight:900;line-height:1}
+.teambox .member{background:#ffffff26;border-radius:12px;padding:7px 9px;margin-top:7px;font-weight:800}
+.teamscore{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:12px 0;text-align:center}
+.teamscore .ts{border-radius:16px;color:#fff;padding:11px 6px;font-weight:900}.teamscore .ts b{display:block;font-size:1.7em}
 </style>
 </head>
 <body>
@@ -454,6 +460,19 @@ nav button.adminbtn.on{color:#4a3205}
   </div>
  </div>
 
+ <div class="card navy">
+  <div style="font-size:2.2em">⚔️</div><h2>مسابقة فرق 4 ضد 4</h2>
+  <div class="mut" style="line-height:1.75">8 متسابقين في غرفة انتظار واحدة، ينقسمون فريقين من 4. نقاط كل متسابق تُضاف لفريقه، والفريق الأعلى يفوز.</div>
+  <div class="row">
+   <label class="f">اسم الفريق الأول<input id="teamName0" value="فريق الهلال"></label>
+   <label class="f">اسم الفريق الثاني<input id="teamName1" value="فريق النجوم"></label>
+  </div>
+  <label class="f">تقسيم الفرق
+   <select id="teamSplit"><option value="auto">تلقائي متوازن</option><option value="manual">يدوي — اختيار/نقل قبل البدء</option></select>
+  </label>
+  <button class="btn" id="btnTeamCreate" style="margin-top:14px;font-size:1.12em;padding:16px">⚔️ أنشئ غرفة فرق 4 ضد 4</button>
+ </div>
+
  <div class="card">
   <h2>انضم برمز غرفة</h2>
   <div class="mut small">اطلب الرمز من صاحب الغرفة واكتبه هنا.</div>
@@ -558,6 +577,7 @@ nav button.adminbtn.on{color:#4a3205}
     <div class="u"><b data-rcd="s">0</b><span>ثانية للبدء</span></div>
    </div>
   </div>
+  <div id="roomTeams"></div>
   <h3>👥 المتسابقون في الغرفة (<span id="roomCountN">0</span>)</h3>
   <div id="roomPlayers"></div>
   <button class="btn green hidden" id="btnStart" style="margin-top:15px;font-size:1.16em;padding:17px">▶ ابدأ المسابقة الآن</button>
@@ -585,6 +605,7 @@ nav button.adminbtn.on{color:#4a3205}
    <span class="chip hidden" id="qMyRank"></span>
    <span class="chip hidden" id="qAnswered"></span>
   </div>
+  <div id="qTeams"></div>
   <div class="qcard"><div class="qtext" id="qText"></div></div>
   <div id="qOpts"></div>
   <div class="explain hidden" id="qExplain"></div>
@@ -599,6 +620,7 @@ nav button.adminbtn.on{color:#4a3205}
    <h2 id="doneTitle" style="font-size:1.5em">انتهت المسابقة</h2>
    <div class="mut" id="doneSub" style="line-height:1.75"></div>
   </div>
+  <div id="doneTeams"></div>
   <div class="podium" id="donePodium"></div>
   <div id="donePrize"></div>
   <h3>📊 النتيجة النهائية</h3>
@@ -611,9 +633,24 @@ nav button.adminbtn.on{color:#4a3205}
 <!-- ======= admin ======= -->
 <section id="scr-admin" class="hidden">
  <div class="card adminhero">
-  <h2 style="font-size:1.5em">🛠️ لوحة تحكم المدير</h2>
-  <div class="mut" style="line-height:1.75">هذه اللوحة تظهر لك وحدك يا سالم — من هنا تنشر الأسئلة مباشرة وتدير المسابقة والجوائز والمتسابقين.</div>
+  <h2 style="font-size:1.5em" id="admHeroTitle">🛠️ لوحة تحكم المدير</h2>
+  <div class="mut" id="admHeroSub" style="line-height:1.75">هذه اللوحة تظهر لك وحدك يا سالم — من هنا تنشر الأسئلة مباشرة وتدير المسابقة والجوائز والمتسابقين.</div>
+  <div class="note" style="margin-top:12px;background:#fff8ec;color:#071f4d">رابط لوحة التحكم: <b dir="ltr">https://ramadan-quiz-om.onrender.com/admin/</b></div>
   <button class="btn ghost sm" id="btnAdminRefresh" style="margin-top:12px">🔄 تحديث بيانات اللوحة</button>
+ </div>
+
+ <!-- question managers: main admin only -->
+ <div class="card" id="managersCard">
+  <h2>👥 إضافة أشخاص لإدارة الأسئلة</h2>
+  <div class="mut" style="line-height:1.8">أضف شخصاً بالبريد الإلكتروني أو برقمه <b>RQ-…</b> ليتمكن من إضافة الأسئلة وتعديلها ونشرها مباشرة فقط. لا يستطيع إدارة الجوائز أو حذف المتسابقين أو تغيير الإعدادات.</div>
+  <label class="f">البريد الإلكتروني أو رقم المتسابق
+   <input id="mgrIdent" placeholder="example@mail.com أو RQ-100001" dir="ltr" style="text-align:left">
+  </label>
+  <button class="btn navy" id="btnMgrAdd" style="margin-top:14px">➕ إضافة مدير أسئلة</button>
+  <h3>مديرو الأسئلة الحاليون</h3>
+  <div id="admManagers"></div>
+  <h3>📜 سجل التدقيق</h3>
+  <div id="admAudit"></div>
  </div>
 
  <!-- FIRST: live questions now -->
@@ -660,6 +697,17 @@ nav button.adminbtn.on{color:#4a3205}
   <label class="f">عنوان المسابقة عند البدء
    <input id="lvTitle" placeholder="مثال: مسابقة رمضان الليلة">
   </label>
+  <label class="f">نوع المسابقة
+   <select id="lvMode"><option value="solo">فردية</option><option value="team4v4">⚔️ فرق 4 ضد 4 — 8 متسابقين</option></select>
+  </label>
+  <div class="row">
+   <label class="f">اسم الفريق الأول<input id="lvTeam0" value="فريق الهلال"></label>
+   <label class="f">اسم الفريق الثاني<input id="lvTeam1" value="فريق النجوم"></label>
+  </div>
+  <label class="f">تقسيم الفرق
+   <select id="lvSplit"><option value="auto">تلقائي متوازن</option><option value="manual">يدوي من الإدارة</option></select>
+  </label>
+  <div id="admTeamControls"></div>
   <div class="row">
    <label class="f">عدد الأسئلة
     <input id="lvCount" type="number" min="1" max="100" value="10" inputmode="numeric">
@@ -681,7 +729,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 
  <!-- users -->
- <details class="adm">
+ <details class="adm full-admin-only">
   <summary>👥 المتسابقون المسجلون</summary>
   <div class="body">
    <input id="admUserSearch" placeholder="ابحث بالاسم أو البريد أو الرقم RQ-…">
@@ -738,7 +786,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 
  <!-- scheduled contests -->
- <details class="adm">
+ <details class="adm full-admin-only">
   <summary>🗓️ جدولة مسابقات قادمة</summary>
   <div class="body">
    <label class="f">عنوان المسابقة<input id="acTitle" placeholder="مثال: مسابقة ليلة الجمعة"></label>
@@ -763,7 +811,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 
  <!-- prizes -->
- <details class="adm">
+ <details class="adm full-admin-only">
   <summary>🎁 الجوائز — إضافة وتعديل وحذف</summary>
   <div class="body">
    <div class="mut" style="line-height:1.75">الجوائز التي تضيفها هنا هي وحدها التي تظهر للمتسابقين في صفحة الجوائز.</div>
@@ -783,7 +831,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 
  <!-- notifications -->
- <details class="adm">
+ <details class="adm full-admin-only">
   <summary>🔔 إرسال إشعار لكل المتسابقين</summary>
   <div class="body">
    <label class="f">عنوان الإشعار<input id="anTitle" placeholder="مثال: مسابقة الليلة الساعة 9"></label>
@@ -795,7 +843,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 
  <!-- export -->
- <details class="adm">
+ <details class="adm full-admin-only">
   <summary>📤 تصدير البيانات</summary>
   <div class="body">
    <div class="mut" style="line-height:1.75">نزّل نسخة من بيانات المسابقة (المتسابقين والنتائج والأسئلة) للاحتفاظ بها عندك.</div>
@@ -807,7 +855,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 
  <!-- settings -->
- <details class="adm">
+ <details class="adm full-admin-only">
   <summary>⚙️ إعدادات التطبيق — المنطقة الزمنية والألوان والبانر</summary>
   <div class="body">
    <label class="f">اسم التطبيق<input id="asTitle" placeholder="مسابقة رمضان"></label>
@@ -1041,11 +1089,14 @@ function contestantsCount(){const l0=liveInfo();if(l0&&l0.contestants!=null)retu
 /* ================= render: user / home ================= */
 function renderUser(){if(!me)return;
  $('nav').classList.remove('hidden');$('btnBell').classList.remove('hidden');
- $('navAdmin').classList.toggle('hidden',!me.isAdmin);
- $('btnAdminProfile').classList.toggle('hidden',!me.isAdmin);
+ const canQ=!!(me.isAdmin||me.isQuestionManager||me.canManageQuestions);
+ $('navAdmin').classList.toggle('hidden',!canQ);
+ $('navAdmin').querySelector('span').textContent=me.isAdmin?'الإدارة':'إدارة الأسئلة';
+ $('btnAdminProfile').classList.toggle('hidden',!canQ);
+ $('btnAdminProfile').textContent=me.isAdmin?'🛠️ لوحة تحكم المدير — الأسئلة المباشرة الآن':'❓ لوحة إدارة الأسئلة — النشر المباشر';
  setAvatar($('homeAvatar'),me);setAvatar($('profAvatar'),me);
  $('homeName').textContent=me.name||'متسابق';
- $('homeMeta').textContent=(me.isAdmin?'🛠️ مدير المسابقة • ':'')+
+ $('homeMeta').textContent=(me.isAdmin?'🛠️ مدير المسابقة • ':me.isQuestionManager?'❓ مدير أسئلة • ':'')+
   (me.isGuest?'ضيف • ':'')+(me.publicId?'🪪 '+me.publicId+' • ':'')+'⭐ '+num(me.points)+' نقطة'+
   (me.rank?' • الترتيب #'+me.rank:'');
  $('homeProg').style.width=((num(me.points)%1000)/10)+'%';
@@ -1062,7 +1113,7 @@ function renderUser(){if(!me)return;
  $('pParts').textContent=num(me.participations);
  $('pRank').textContent=me.rank?('#'+me.rank):'—';
  const badges=arr(me.badges);
- $('profBadges').innerHTML=(me.isAdmin?'<span class="chip gold">🛠️ مدير المسابقة</span>':'')+
+ $('profBadges').innerHTML=(me.isAdmin?'<span class="chip gold">🛠️ مدير المسابقة</span>':me.isQuestionManager?'<span class="chip gold">❓ مدير أسئلة</span>':'')+
   badges.map(b=>'<span class="chip gold">'+esc(typeof b==='string'?b:(b.icon?b.icon+' ':'')+(b.title||b.name||''))+'</span>').join('');
  const hist=arr(me.history);
  $('profHistory').innerHTML=hist.length?hist.slice(0,30).map(h=>{
@@ -1180,7 +1231,7 @@ function podiumHTML(players,scoreKey){
 function boardRows(board,from){
  return board.slice(from).map((p,i)=>
   '<div class="li'+(isMeRow(p)?' me':'')+'"><div class="rank">'+(i+from+1)+'</div>'+
-  avatarHTML(p,'sm')+'<div class="who"><b>'+esc(p.name||'متسابق')+(isMeRow(p)?' ⭐ أنت':'')+'</b>'+
+  avatarHTML(p,'sm')+'<div class="who"><b>'+esc(p.name||'متسابق')+(isMeRow(p)?' ⭐ أنت':'')+(p.team===0?' 🟢':p.team===1?' 🟡':'')+'</b>'+
    '<div class="sub" dir="ltr" style="text-align:start">🪪 '+esc(p.publicId||'')+'</div><div class="sub">'+num(p.wins)+' 🏆 فوز</div></div>'+
   '<span class="val">'+num(p.points)+' ⭐</span></div>').join('');
 }
@@ -1257,6 +1308,7 @@ $('btnLiveHero').onclick=e=>enterVia('/api/room/live',{cat:cat},e.currentTarget)
 $('btnDaily').onclick=e=>enterVia('/api/room/daily',{cat:cat},e.currentTarget);
 $('btnDailyHome').onclick=e=>enterVia('/api/room/daily',{cat:cat},e.currentTarget);
 $('btnCreate').onclick=e=>enterVia('/api/room/create',{cat:cat},e.currentTarget);
+$('btnTeamCreate').onclick=e=>enterVia('/api/room/create',{cat:cat,mode:'team4v4',splitMode:$('teamSplit').value,teamNames:[$('teamName0').value.trim()||'فريق الهلال',$('teamName1').value.trim()||'فريق النجوم'],title:'مسابقة فرق 4 ضد 4'},e.currentTarget);
 $('btnPrivateHome').onclick=e=>enterVia('/api/room/create',{cat:cat},e.currentTarget);
 $('btnJoin').onclick=e=>{const code=$('inCode').value.trim().toUpperCase();
  if(!code){toast('اكتب رمز الغرفة أولاً');return}
@@ -1282,7 +1334,7 @@ function renderGoogleState(){
 async function afterAuth(j){token=j.token||token;me=j.me||me;
  localStorage.setItem('rq_token',token);
  if(me)localStorage.setItem('rq_me',JSON.stringify(me));
- renderUser();show('home');sndCorrect();
+ renderUser();show(location.pathname.startsWith('/admin')&&(me.isAdmin||me.isQuestionManager)?'admin':'home');sndCorrect();
  toast('أهلاً بك'+(me&&me.name?' يا '+me.name:'')+' 🌙');
  await refreshMe();loadLeadersPreview()}
 async function doAuth(mode,btn){
@@ -1393,6 +1445,28 @@ function updateRing(){
  $('qRing').classList.toggle('danger',danger);
  if(danger&&remain<=3&&remain>0&&remain!==lastBeepSec){lastBeepSec=remain;sndTick()}
 }
+function teamScoreHTML(r){
+ if(r.mode!=='team4v4'||!arr(r.teams).length)return '';
+ const t=arr(r.teams);
+ return '<div class="teamscore"><div class="ts" style="background:'+esc(t[0].color||'#0b7a55')+'">'+esc(t[0].name)+'<b>'+num(t[0].score)+'</b>'+num(t[0].count)+' / 4</div>'+
+ '<b style="color:var(--navy)">ضد</b>'+
+ '<div class="ts" style="background:'+esc(t[1].color||'#b7791f')+'">'+esc(t[1].name)+'<b>'+num(t[1].score)+'</b>'+num(t[1].count)+' / 4</div></div>'}
+function teamLobbyHTML(r,list){
+ if(r.mode!=='team4v4')return '';
+ return '<h3>⚔️ الفرق — 4 ضد 4</h3>'+teamScoreHTML(r)+'<div class="teamgrid">'+arr(r.teams).map(t=>
+  '<div class="teambox" style="background:'+esc(t.color||'#071f4d')+'"><h3>'+esc(t.name)+' ('+num(t.count)+'/4)</h3>'+
+  arr(t.members).map(m=>'<div class="member">'+esc(m.name)+(m.publicId?' • '+esc(m.publicId):'')+
+   (r.isHost?' <button class="mini edit" data-team-move="'+esc(m.publicId||m.name)+'" data-to="'+(t.id===0?1:0)+'">نقل ⇄</button>':'')+'</div>').join('')+
+  (r.myTeam!==t.id&&num(t.count)<4?'<button class="btn ghost sm" data-team-choose="'+t.id+'" style="margin-top:10px">انضم لهذا الفريق</button>':'')+
+  '</div>').join('')+'</div>'+
+  '<div class="note">تبدأ المسابقة عند اكتمال 8 متسابقين: 4 في كل فريق. '+(r.splitMode==='manual'?'التقسيم يدوي: اختر فريقك أو ينقلك صاحب الغرفة.':'التقسيم تلقائي متوازن.')+'</div>'}
+function bindTeamButtons(){
+ document.querySelectorAll('[data-team-choose]').forEach(b=>b.onclick=async()=>{
+  try{await api('/api/room/team/choose',{code:roomCode,team:num(b.dataset.teamChoose)});pollRoom(true)}
+  catch(e){toast(e.message)}});
+ document.querySelectorAll('[data-team-move]').forEach(b=>b.onclick=async()=>{
+  try{await api('/api/room/team/assign',{code:roomCode,identifier:b.dataset.teamMove,team:num(b.dataset.to)});pollRoom(true)}
+  catch(e){toast(e.message)}})}
 function renderRoom(r){
  if(!r||!roomCode)return;
  roomState=r;
@@ -1415,7 +1489,7 @@ function renderRoom(r){
  $('roomDone').classList.toggle('hidden',phase!=='done');
 
  if(phase==='lobby'||phase==='starting'){
-  const kindTxt=r.kind==='live'?'المسابقة المباشرة':r.kind==='daily'?'تحدي اليوم':'غرفة خاصة';
+  const kindTxt=r.mode==='team4v4'?'⚔️ فرق 4 ضد 4':r.kind==='live'?'المسابقة المباشرة':r.kind==='daily'?'تحدي اليوم':'غرفة خاصة';
   $('roomBadge').textContent=kindTxt;
   $('roomTitle').textContent=phase==='starting'?'⏳ استعدوا… تبدأ المسابقة الآن!':'بانتظار بدء المسابقة';
   $('roomInfo').innerHTML=phase==='starting'
@@ -1430,8 +1504,11 @@ function renderRoom(r){
   $('btnCopyCode').classList.toggle('hidden',!showCode);
   $('roomCount').classList.toggle('hidden',phase!=='starting');
   $('roomCountN').textContent=list.length;
+  $('roomTeams').innerHTML=teamLobbyHTML(r,list);bindTeamButtons();
   $('roomPlayers').innerHTML=playerRows(list,false);
   $('btnStart').classList.toggle('hidden',!r.isHost||phase==='starting');
+  $('btnStart').disabled=r.mode==='team4v4'&&list.length!==8;
+  $('btnStart').textContent=r.mode==='team4v4'&&list.length!==8?'بانتظار اكتمال 8 متسابقين ('+list.length+'/8)':'▶ ابدأ المسابقة الآن';
   tickCountdowns();return;
  }
 
@@ -1443,6 +1520,9 @@ function renderRoom(r){
   $('doneSub').innerHTML=champ
    ?'👑 البطل: <b>'+esc(champ.name||'')+'</b> بـ'+num(champ.score)+' نقطة — بارك الله في الجميع، وموعدنا المسابقة القادمة 🌙'
    :'شكراً لمشاركتكم — موعدنا المسابقة القادمة 🌙';
+  $('doneTeams').innerHTML=r.mode==='team4v4'
+   ?(r.teamWinner?'<div class="prizeBanner">🏆 الفريق الفائز: '+esc(r.teamWinner.name)+' بـ'+num(r.teamWinner.score)+' نقطة</div>'
+     :'<div class="prizeBanner">🤝 تعادل الفريقان</div>')+teamScoreHTML(r):'';
   $('donePodium').innerHTML=podiumHTML(list,'score');
   const prize=r.prize;
   $('donePrize').innerHTML=prize
@@ -1461,6 +1541,7 @@ function renderRoom(r){
  /* question / reveal */
  const q=r.question||{};
  const myAnswer=r.myAnswer!=null?r.myAnswer:answeredLocal;
+ $('qTeams').innerHTML=teamScoreHTML(r);
  $('qNum').textContent='السؤال '+(qIndex+1)+(total?' من '+total:'');
  $('qSegs').innerHTML=total?Array.from({length:total},(_,i)=>
   '<i class="'+(i<qIndex?'done':i===qIndex?'now':'')+'"></i>').join(''):'';
@@ -1538,7 +1619,7 @@ const TOGGLE_LABELS={
 function admBusy(btn,label){const old=btn.textContent;btn.disabled=true;btn.textContent=label||'جارٍ التنفيذ…';
  return()=>{btn.disabled=false;btn.textContent=old}}
 async function loadAdmin(){
- if(!me||!me.isAdmin)return;
+ if(!me||!(me.isAdmin||me.isQuestionManager))return;
  try{adm=await api('/api/admin/overview');noteServer(adm);
   renderAdmin();renderAdminLive(adm.live);
  }catch(e){toast(e.message)}
@@ -1550,6 +1631,15 @@ async function loadAdmin(){
  },3000);
 }
 $('btnAdminRefresh').onclick=()=>{sndClick();loadAdmin();toast('تم تحديث اللوحة 🔄')};
+function renderAdminTeams(live){
+ const el=$('admTeamControls');if(!el)return;
+ if(!live||live.mode!=='team4v4'){el.innerHTML='';return}
+ el.innerHTML='<h3>⚔️ فرق المسابقة المباشرة</h3>'+teamScoreHTML(live)+
+  arr(live.contestants).map(m=>'<div class="li"><div class="who"><b>'+esc(m.name)+'</b><div class="sub">'+esc(m.publicId||'')+' • '+(m.team===0?esc(arr(live.teams)[0].name):esc(arr(live.teams)[1].name))+' • '+num(m.score)+' نقطة</div></div>'+
+  '<button class="mini edit" data-adm-team-move="'+esc(m.publicId||m.name)+'" data-to="'+(m.team===0?1:0)+'">نقل للفريق الآخر ⇄</button></div>').join('');
+ document.querySelectorAll('[data-adm-team-move]').forEach(b=>b.onclick=async()=>{
+  try{const j=await api('/api/admin/live/team/assign',{identifier:b.dataset.admTeamMove,team:num(b.dataset.to)});
+   renderAdminLive(j.live||j);toast('تم نقل المتسابق')}catch(e){toast(e.message)}})}
 function renderAdminLive(live){
  if(!live||typeof live!=='object'){live={}}
  const phase=phaseOf(live.phase?live:{phase:live.active?'question':'lobby'});
@@ -1569,8 +1659,9 @@ function renderAdminLive(live){
   (q&&q.q?'❓ السؤال الحالي: <b>'+esc(q.q)+'</b>'+
    (q.answer!=null&&arr(q.options)[num(q.answer)]!=null
     ?'<br>✅ الإجابة الصحيحة: <b>'+esc(arr(q.options)[num(q.answer)])+'</b>':'')
-  :'لا سؤال مباشر الآن — اكتب سؤالاً واضغط «نشر السؤال مباشرة الآن»، أو اضغط «بدء المسابقة» لبدء مسابقة من بنك الأسئلة.')+
+  :live.mode==='team4v4'?'غرفة انتظار الفرق: '+arr(live.contestants).length+' / 8 متسابقين — عند اكتمال 4 ضد 4 اضغط «بدء المسابقة».':'لا سؤال مباشر الآن — اكتب سؤالاً واضغط «نشر السؤال مباشرة الآن»، أو اضغط «بدء المسابقة» لبدء مسابقة من بنك الأسئلة.')+
   (live.at||live.startsAt?'<br>🗓️ الموعد: '+fmtWhen(parseAt(live.at||live.startsAt)):'');
+ renderAdminTeams(live);
 }
 function liveFormQuestion(){
  const options=[0,1,2,3].map(i=>$('lvO'+i).value.trim());
@@ -1596,7 +1687,8 @@ $('btnLiveStart').onclick=async e=>{
  const atVal=$('lvAt').value;
  const body={title:$('lvTitle').value.trim()||'مسابقة رمضان المباشرة',
   cat:$('lvCat').value,seconds:num($('lvSeconds').value)||20,
-  count:num($('lvCount').value)||10};
+  count:num($('lvCount').value)||10,mode:$('lvMode').value,splitMode:$('lvSplit').value,
+  teamNames:[$('lvTeam0').value.trim()||'فريق الهلال',$('lvTeam1').value.trim()||'فريق النجوم']};
  if(atVal)body.at=new Date(atVal).getTime();
  const done=admBusy(e.currentTarget,atVal?'جارٍ الجدولة…':'جارٍ بدء المسابقة…');
  try{const j=await api('/api/admin/live/start',body);noteServer(j);
@@ -1620,6 +1712,12 @@ $('btnLiveEnd').onclick=async e=>{
 
 function renderAdmin(){
  if(!adm)return;
+ const main=adm.isMainAdmin||(me&&me.isAdmin);
+ $('admHeroTitle').textContent=main?'🛠️ لوحة تحكم المدير':'❓ لوحة إدارة الأسئلة';
+ $('admHeroSub').textContent=main?'هذه اللوحة تظهر لك وحدك يا سالم — من هنا تنشر الأسئلة مباشرة وتدير المسابقة والجوائز والمتسابقين وتضيف مديري الأسئلة.':'صلاحيتك محدودة بالأسئلة والنشر المباشر فقط — لا جوائز ولا حذف متسابقين ولا إعدادات.';
+ $('managersCard').classList.toggle('hidden',!main);
+ document.querySelectorAll('.full-admin-only').forEach(el=>el.classList.toggle('hidden',!main));
+ renderAdmManagers();
  /* stats: generic, only real API values */
  const st=(adm.stats&&typeof adm.stats==='object')?adm.stats:{};
  const STAT_LABELS={users:'👥 المتسابقون',contestants:'👥 المتسابقون',questions:'❓ الأسئلة',
@@ -1641,6 +1739,34 @@ function renderAdmin(){
  renderAdmUsers();renderAdmQuestions();renderAdmContests();
  renderAdmPrizes();renderAdmNotifs();renderAdmSettings();
 }
+function renderAdmManagers(){
+ const list=arr(adm&&adm.questionManagers);
+ $('admManagers').innerHTML=list.length?list.map(m=>'<div class="li">'+avatarHTML(m,'sm')+
+  '<div class="who"><b>'+esc(m.name||'بانتظار التسجيل')+(m.pending?' <span class="chip">بانتظار التسجيل</span>':'')+'</b>'+
+  '<div class="sub" dir="ltr" style="text-align:start">'+(m.publicId?'🪪 '+esc(m.publicId)+' • ':'')+esc(m.email||'')+'</div>'+
+  '<div class="sub">❓ إدارة الأسئلة والنشر المباشر فقط</div></div>'+
+  '<button class="mini del" data-mgr-remove="'+esc(m.email)+'">إزالة</button></div>').join('')
+  :'<div class="empty small">لا مديري أسئلة بعد — أضف أول شخص بالبريد أو RQ-…</div>';
+ document.querySelectorAll('[data-mgr-remove]').forEach(b=>b.onclick=async()=>{
+  if(!confirm('إزالة صلاحية إدارة الأسئلة عن '+b.dataset.mgrRemove+'؟'))return;b.disabled=true;
+  try{await api('/api/admin/managers/remove',{identifier:b.dataset.mgrRemove});
+   toast('تمت إزالة مدير الأسئلة');loadAdmin()}
+  catch(e){toast(e.message);b.disabled=false}});
+ const log=arr(adm&&adm.auditLog);
+ const ACT={'manager.add':'➕ إضافة مدير أسئلة','manager.remove':'➖ إزالة مدير أسئلة','question.add':'❓ إضافة سؤال','question.edit':'✏️ تعديل سؤال','question.delete':'🗑️ حذف سؤال','question.import':'📥 استيراد أسئلة','live.question.publish':'🔴 نشر سؤال مباشر','live.start':'▶ بدء مسابقة','live.next':'⏭️ السؤال التالي','live.reveal':'👁️ إظهار الإجابة','live.end':'⏹ إنهاء مسابقة'};
+ $('admAudit').innerHTML=log.length?log.slice(0,30).map(x=>'<div class="li"><div class="who"><b>'+esc(ACT[x.action]||x.action||'')+'</b>'+
+  '<div class="sub">'+esc(x.actorName||'')+(x.actorPublicId?' • '+esc(x.actorPublicId):'')+' • '+fmtWhen(parseAt(x.at))+
+  (x.details?'<br>'+esc(x.details):'')+'</div></div></div>').join('')
+  :'<div class="empty small">لا إجراءات مسجلة بعد.</div>';
+}
+$('btnMgrAdd').onclick=async e=>{
+ const ident=$('mgrIdent').value.trim();
+ if(!ident){toast('اكتب البريد الإلكتروني أو رقم RQ-…');return}
+ const done=admBusy(e.currentTarget,'جارٍ الإضافة…');
+ try{const j=await api('/api/admin/managers/add',{identifier:ident});
+  toast('✅ أُضيف مدير الأسئلة'+(j.manager&&j.manager.pending?' — ستعمل صلاحيته عند تسجيله بنفس البريد':''),5000);
+  sndCorrect();$('mgrIdent').value='';loadAdmin()}
+ catch(err){toast(err.message)}finally{done()}};
 function renderAdmUsers(){
  const q=($('admUserSearch').value||'').trim().toLowerCase();
  const users=arr(adm&&adm.users).filter(u=>!q||
@@ -1648,7 +1774,7 @@ function renderAdmUsers(){
  $('admUsers').innerHTML=users.length?users.slice(0,100).map(u=>{
   const suspended=!!(u.suspended||u.isSuspended||u.banned);
   return '<div class="li">'+avatarHTML(u,'sm')+
-  '<div class="who"><b>'+esc(u.name||'متسابق')+(u.isAdmin?' 🛠️':'')+(u.isGuest?' (ضيف)':'')+
+  '<div class="who"><b>'+esc(u.name||'متسابق')+(u.isAdmin?' 🛠️':u.isQuestionManager?' ❓ مدير أسئلة':'')+(u.isGuest?' (ضيف)':'')+
   (suspended?' <span class="chip" style="background:#fde3e1;color:var(--red)">موقوف</span>':'')+'</b>'+
    '<div class="sub" dir="ltr" style="text-align:start">🪪 '+esc(u.publicId||'')+' • '+esc(u.email||'')+'</div>'+
   '<div class="sub">⭐ '+num(u.points)+' نقطة • 🏆 '+num(u.wins)+' فوز • '+num(u.participations)+' مشاركة</div></div>'+
@@ -1891,7 +2017,7 @@ $('btnSettingsSave').onclick=async e=>{
   localStorage.setItem('rq_token',token);
   history.replaceState({},'',location.pathname)}
  loadPublic();
- if(token){renderUser();show('home');
+ if(token){renderUser();show(location.pathname.startsWith('/admin')&&me&&(me.isAdmin||me.isQuestionManager)?'admin':'home');
   refreshMe().then(()=>{if(!me)show('auth');else loadLeadersPreview()})}
  else show('auth');
  setInterval(()=>{if(token&&!roomCode&&currentScr!=='admin')refreshMe()},25000);
