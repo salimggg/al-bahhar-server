@@ -163,3 +163,11 @@ CREATE TABLE IF NOT EXISTS tournament_prizes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (week_key, pid)
 );
+
+-- v3.0 auto prize delivery + champions names frozen 2h
+ALTER TABLE tournament_weeks ADD COLUMN IF NOT EXISTS champions JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE tournament_weeks ADD COLUMN IF NOT EXISTS champions_until TIMESTAMPTZ;
+ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
+ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS auto_delivered BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
+ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS credited_at TIMESTAMPTZ;

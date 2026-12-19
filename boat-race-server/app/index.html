@@ -248,7 +248,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
  #adminPlayers{display:grid;grid-template-columns:1fr 1fr;gap:calc(9px*var(--u))}#adminPlayers .adminCard{margin-bottom:0}
 }
 
-/* v2.9 opponent voice/text chat */
+/* v3.0 opponent voice/text chat */
 #chatBtns{position:absolute;bottom:calc(var(--sab) + 34px*var(--u));left:50%;transform:translateX(-50%);z-index:9;display:none;gap:calc(7px*var(--u));direction:ltr}
 #chatBtns.on{display:flex}
 #chatBtns button{background:#ffffffee;border:2px solid #7fd4f2;border-radius:999px;padding:calc(7px*var(--u)) calc(13px*var(--u));font-weight:900;color:#0673b8;font-size:calc(13px*var(--u));box-shadow:0 4px 12px #0673b833;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -271,7 +271,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 .chatTools button{flex:1;background:#eef9ff;color:#0673b8}.chatTools button.danger{background:#ffe9e4;color:#c24a1e}
 #micState{font-size:calc(12px*var(--u));color:#386d8a;font-weight:800;margin:calc(4px*var(--u)) 0}
 
-/* v2.9 Salem screenshot fix: no clipped controls on any phone */
+/* v3.0 Salem screenshot fix: no clipped controls on any phone */
 :root{--sar:max(calc(30px*var(--u)),env(safe-area-inset-right));--sal:max(calc(30px*var(--u)),env(safe-area-inset-left));--sab:max(calc(18px*var(--u)),env(safe-area-inset-bottom))}
 .hud{top:calc(var(--sat) + 2px);left:calc(var(--sal) + 4px*var(--u));right:calc(var(--sar) + 4px*var(--u));overflow:hidden}
 .hud .pill{max-width:26vw;overflow:hidden;text-overflow:ellipsis}
@@ -286,7 +286,12 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 #chatBtns{bottom:calc(var(--sab) + 84px*var(--u))}
 @media (max-width:760px){#hudAdmin{display:none!important}.hud .pill{font-size:calc(11.5px*var(--u));padding:calc(3px*var(--u)) calc(7px*var(--u))}}
 
-/* v2.9 tournament + garage preview + engines */
+/* v3.0 tournament + garage preview + engines */
+.champBanner{background:linear-gradient(135deg,#fff3c4,#ffd84d 45%,#bdeaff);border:3px solid #f59e0b;border-radius:calc(20px*var(--u));padding:calc(14px*var(--u));text-align:center;box-shadow:0 10px 24px #f59e0b44;margin-bottom:calc(12px*var(--u))}
+.champBanner h2{margin:0;color:#7c4a00;font-size:calc(25px*var(--u))}
+.champNames{font-size:calc(17px*var(--u));font-weight:900;color:#075d92;line-height:1.9}
+.engMotor{position:relative;flex-direction:column;line-height:1.05;direction:ltr;overflow:hidden;padding:2px}
+.engMotor small{font-size:7px;letter-spacing:0;color:#ffd84d;font-weight:900;white-space:nowrap}
 .tournHero{background:linear-gradient(135deg,#fff3c4,#ffe1a8 45%,#bdeaff);border:2px solid #ffb62e;border-radius:calc(20px*var(--u));padding:calc(14px*var(--u));text-align:center;box-shadow:0 8px 20px #ffb62e33}
 .tournHero h2{margin:0;color:#8a6100;font-size:calc(24px*var(--u))}
 .tournCount{font-size:calc(21px*var(--u));font-weight:900;color:#0673b8;margin:calc(6px*var(--u)) 0}
@@ -330,14 +335,14 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
   <div class="profileStrip"><div class="avatar">🧭</div><div style="flex:1"><b id="profName"></b> <span id="profLevel"></span><div class="xpbar"><i id="xpFill"></i></div><small id="profStats" style="color:#5b8aa5"></small></div><div style="font-size:30px">🏆</div></div>
   <h2 class="secT" style="margin-top:14px" data-i="missionsT">🎯 مهام اليوم</h2><div id="missionList"></div>
   <div class="note" style="margin-top:12px" id="homeNote"></div>
-  <div class="ver" id="verTap">سباق البحار • إصدار 2.9</div>
+  <div class="ver" id="verTap">سباق البحار • إصدار 3.0</div>
 </section>
 
 <section id="scr-garage" class="screen">
   <h2 class="secT" data-i="garageT">🚤 كراج القوارب</h2>
   <div id="garagePreview"></div>
   <div id="boatList"></div>
-  <h2 class="secT" data-i="engineT">⚙️ غيّر المحرك</h2>
+  <h2 class="secT" data-i="engineT">⚙️ محركات فور ستروك — غيّر المحرك</h2>
   <div id="engineList"></div>
   <h2 class="secT" data-i="upT">🔧 تطوير قاربك</h2>
   <div id="upList"></div>
@@ -398,7 +403,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
   <div id="accountBox"></div>
   <h2 class="secT" style="margin-top:18px" data-i="achT">🏅 الإنجازات</h2><div id="achList"></div>
   <button class="act" style="background:linear-gradient(180deg,#ff9a7a,#f26d3d);box-shadow:0 4px 0 #c24a1e;margin-top:22px" onclick="resetProgress()" data-i="reset">تصفير التقدم</button>
-  <div class="ver" id="verTap2">سباق البحار • إصدار 2.9</div>
+  <div class="ver" id="verTap2">سباق البحار • إصدار 3.0</div>
 </section>
 
 <section id="scr-admin" class="screen">
@@ -462,7 +467,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
-/* ===== سباق البحار 2.9 — bright boat racing. No ads. ===== */
+/* ===== سباق البحار 3.0 — bright boat racing. No ads. ===== */
 const API_BASE = 'https://boat-race-server.onrender.com'; // يُضبط عند ربط خادم اللعبة (Render) — انظر boat-race-server/README
 const GOOGLE_WEB_CLIENT_ID = ''; // public OAuth web client id only; secret stays on server
 const $ = id => document.getElementById(id);
@@ -497,7 +502,7 @@ const I18N = {
   sound:'الصوت الرئيسي',soundD:'الموسيقى والمحرك والماء وأصوات السباق',volume:'مستوى الصوت',volumeD:'الموسيقى والمحرك والماء والمؤثرات',testSound:'🔊 جرّب الصوت',playerName:'اسم المستخدم',playerNameD:'محجوز لك وحدك ويظهر في الصدارة',save:'حفظ',reset:'تصفير التقدم',
   speed:'السرعة',control:'التحكم',stability:'الثبات',selected:'✓ قاربك الحالي',select:'اختيار هذا القارب',buy:'فتح بـ',
   stage:'مرحلة',locked:'🔒',btnGhost:'👻 سباق ضد الأشباح',coins:'عملة',gas:'سرعة',brake:'فرامل',turbo:'⚡ تيربو',
-  ver:'سباق البحار • إصدار 2.9',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
+  ver:'سباق البحار • إصدار 3.0',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
   onlineNote:'🌐 أونلاين حقيقي: «ابحث عن سباق» يطابقك مع لاعب حقيقي متصل الآن فقط — لا كمبيوتر ولا أشباح. إن لم يوجد لاعب، نبقى نبحث حتى يتصل واحد.',
   shopNote:'الشراء الحقيقي يُفعَّل بعد نشر اللعبة في Google Play وإنشاء منتجات العملات هناك. الآن تكسب العملات من السباقات والمراحل.',
   notLive:'الشراء لم يُفعَّل بعد',notLiveD:'حزم العملات تُشترى عبر Google Play بعد نشر اللعبة. لا دفع الآن — اجمع العملات من السباقات!',
@@ -518,7 +523,7 @@ const I18N = {
   sound:'Main sound',soundD:'Music, engine, water and race sounds',volume:'Volume',volumeD:'Music, engine, water and effects',testSound:'🔊 Test sound',playerName:'Username',playerNameD:'Reserved for you, shown on the leaderboard',save:'Save',reset:'Reset progress',
   speed:'Speed',control:'Control',stability:'Stability',selected:'✓ Your boat',select:'Select this boat',buy:'Unlock for',
   stage:'Stage',locked:'🔒',btnGhost:'👻 Race the Ghosts',coins:'coins',gas:'GAS',brake:'BRAKE',turbo:'⚡ TURBO',
-  ver:'Sailor Boat Race • Version 2.9',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
+  ver:'Sailor Boat Race • Version 3.0',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
   onlineNote:'🌐 True online: Find Race matches you only with a real player connected right now — no computer, no ghosts. If nobody is online, we keep searching until someone connects.',
   shopNote:'Real purchases activate after the game is published on Google Play and coin products are created there. For now, earn coins by racing.',
   notLive:'Purchases not live yet',notLiveD:'Coin packs will be bought through Google Play after publishing. No payment now — earn coins by racing!',
@@ -537,8 +542,10 @@ Object.assign(I18N.ar,{username:'اسم المستخدم',usernameD:'محجوز 
 Object.assign(I18N.en,{username:'Username',usernameD:'Reserved for you only, nobody else can take it',claimName:'Reserve name',deleteName:'Delete name',nameReserved:'Username reserved for you ✓',nameTaken:'This username is taken by someone else',nameInvalid:'3-20 letters/numbers, no spaces',nameDeleted:'Username deleted and freed for others',suspendedMsg:'Your account is suspended by admin; you cannot sign in or play online',accounts:'Accounts & emails',suspend:'Suspend',unsuspend:'Unsuspend',suspendedWord:'Suspended ⛔',deleteAccount:'Delete my account',deleteAccountQ:'Delete your account forever? Your username will be freed',accountDeleted:'Account deleted, username freed'});
 Object.assign(I18N.ar,{findRace:'🔎 ابحث عن سباق أونلاين',searching:'نبحث عن لاعب أونلاين…',searchingD:'ننتظر لاعباً حقيقياً متصلاً الآن — لا كمبيوتر. عند وصوله يبدأ السباق معاً مباشرة',foundRace:'وجدنا لاعباً حقيقياً! يبدأ السباق معاً',cancelSearch:'✕ إلغاء البحث',searchCancelled:'أُلغي البحث',onlineNow:'متصل الآن',searchingFor:'ثانية من البحث',connErr:'تعذر الاتصال بالخادم، نعيد المحاولة…',waitingFriend:'ننتظر صديقك يدخل بالرمز…',roomNotFound:'الغرفة غير موجودة أو انتهت',vsWord:'ضد',searchPlayerLb:'ابحث عن لاعب في الصدارة'});
 Object.assign(I18N.en,{findRace:'🔎 Find Online Race',searching:'Searching for an online player…',searchingD:'Waiting for a real player connected right now — no computer. When they arrive the race starts together',foundRace:'Real player found! Racing together',cancelSearch:'✕ Cancel search',searchCancelled:'Search cancelled',onlineNow:'online now',searchingFor:'s searching',connErr:'Connection problem, retrying…',waitingFriend:'Waiting for your friend to join with the code…',roomNotFound:'Room not found or expired',vsWord:'vs',searchPlayerLb:'Search leaderboard players'});
-Object.assign(I18N.ar,{tourn:'البطولة الأسبوعية',tournShort:'بطولة',tournD:'نقاط وجوائز عملات',tournBtn:'🏆 البطولة الأسبوعية — ادخل واجمع النقاط',tournT:'🏆 البطولة الأسبوعية أونلاين',tournWeek:'من الاثنين إلى الأحد — توقيت عُمان',tournEnds:'تنتهي بعد',tournEnter:'ادخل البطولة',tournEntered:'أنت داخل البطولة ✓',tournRace:'🏁 سباق بطولة أونلاين',tournHow:'ادخل البطولة ثم تسابق أونلاين مع لاعبين حقيقيين: الفوز 100 نقطة + رقم المرحلة، وإنهاء السباق 40 نقطة + رقم المرحلة. النقاط يحسبها الخادم من السباق الحقيقي فقط — لا كمبيوتر.',tournMy:'نقاطي',tournRank:'مركزي',tournPrizes:'🎁 جوائز المراكز الأولى (عملات)',tournLb:'🏆 صدارة هذا الأسبوع',tournPrev:'🏅 أبطال الأسبوع الماضي',tournClaim:'استلم جائزتك',tournClaimed:'استلمت جائزة المركز',tournEmpty:'لا مشاركين بعد — كن أول من يدخل!',tournPts:'نقطة',tournWon:'فزت في سباق بطولة',tournEarned:'نقاط بطولة',days:'يوم',hours:'ساعة',mins:'دقيقة',secs:'ثانية',engineT:'⚙️ غيّر المحرك',hp:'حصان',topSpeed:'السرعة القصوى',turboSpeed:'سرعة التيربو',accelWord:'التسارع',knots:'عقدة',installed:'✓ مركّب الآن',install:'ركّب هذا المحرك',buyEngine:'اشترِ وركّب',engineNow:'محركك الآن',speedBeforeAfter:'السرعة قبل ← بعد',yourBoatSpeed:'سرعة قاربك الآن',freeWord:'مجاني'});
-Object.assign(I18N.en,{tourn:'Weekly Tournament',tournShort:'Cup',tournD:'Points & coin prizes',tournBtn:'🏆 Weekly Tournament — enter & earn points',tournT:'🏆 Weekly Online Tournament',tournWeek:'Monday to Sunday — Oman time',tournEnds:'Ends in',tournEnter:'Enter tournament',tournEntered:'You are in ✓',tournRace:'🏁 Tournament online race',tournHow:'Enter, then race real players online: win = 100 pts + stage number, finishing = 40 pts + stage number. Points are counted by the server from real races only — no computer.',tournMy:'My points',tournRank:'My rank',tournPrizes:'🎁 Top prizes (coins)',tournLb:'🏆 This week leaderboard',tournPrev:'🏅 Last week champions',tournClaim:'Claim your prize',tournClaimed:'You claimed the prize for rank',tournEmpty:'No entrants yet — be the first!',tournPts:'pts',tournWon:'Tournament race won',tournEarned:'tournament points',days:'d',hours:'h',mins:'m',secs:'s',engineT:'⚙️ Change Engine',hp:'HP',topSpeed:'Top speed',turboSpeed:'Turbo speed',accelWord:'Acceleration',knots:'kn',installed:'✓ Installed',install:'Install this engine',buyEngine:'Buy & install',engineNow:'Your engine now',speedBeforeAfter:'Speed before → after',yourBoatSpeed:'Your boat speed now',freeWord:'Free'});
+Object.assign(I18N.ar,{tourn:'البطولة الأسبوعية',tournShort:'بطولة',tournD:'نقاط وجوائز عملات',tournBtn:'🏆 البطولة الأسبوعية — ادخل واجمع النقاط',tournT:'🏆 البطولة الأسبوعية أونلاين',tournWeek:'من الاثنين إلى الأحد — توقيت عُمان',tournEnds:'تنتهي بعد',tournEnter:'ادخل البطولة',tournEntered:'أنت داخل البطولة ✓',tournRace:'🏁 سباق بطولة أونلاين',tournHow:'ادخل البطولة ثم تسابق أونلاين مع لاعبين حقيقيين: الفوز 100 نقطة + رقم المرحلة، وإنهاء السباق 40 نقطة + رقم المرحلة. النقاط يحسبها الخادم من السباق الحقيقي فقط — لا كمبيوتر.',tournMy:'نقاطي',tournRank:'مركزي',tournPrizes:'🎁 جوائز المراكز الأولى (عملات)',tournLb:'🏆 صدارة هذا الأسبوع',tournPrev:'🏅 أبطال الأسبوع الماضي',tournClaim:'تسليم تلقائي للجوائز',tournClaimed:'وصلتك الجائزة تلقائياً، مركزك',tournEmpty:'لا مشاركين بعد — كن أول من يدخل!',tournPts:'نقطة',tournWon:'فزت في سباق بطولة',tournEarned:'نقاط بطولة',days:'يوم',hours:'ساعة',mins:'دقيقة',secs:'ثانية',engineT:'⚙️ غيّر المحرك',hp:'حصان',topSpeed:'السرعة القصوى',turboSpeed:'سرعة التيربو',accelWord:'التسارع',knots:'عقدة',installed:'✓ مركّب الآن',install:'ركّب هذا المحرك',buyEngine:'اشترِ وركّب',engineNow:'محركك الآن',speedBeforeAfter:'السرعة قبل ← بعد',yourBoatSpeed:'سرعة قاربك الآن',freeWord:'مجاني'});
+Object.assign(I18N.en,{tourn:'Weekly Tournament',tournShort:'Cup',tournD:'Points & coin prizes',tournBtn:'🏆 Weekly Tournament — enter & earn points',tournT:'🏆 Weekly Online Tournament',tournWeek:'Monday to Sunday — Oman time',tournEnds:'Ends in',tournEnter:'Enter tournament',tournEntered:'You are in ✓',tournRace:'🏁 Tournament online race',tournHow:'Enter, then race real players online: win = 100 pts + stage number, finishing = 40 pts + stage number. Points are counted by the server from real races only — no computer.',tournMy:'My points',tournRank:'My rank',tournPrizes:'🎁 Top prizes (coins)',tournLb:'🏆 This week leaderboard',tournPrev:'🏅 Last week champions',tournClaim:'Auto-deliver prizes',tournClaimed:'Prize auto-delivered, rank',tournEmpty:'No entrants yet — be the first!',tournPts:'pts',tournWon:'Tournament race won',tournEarned:'tournament points',days:'d',hours:'h',mins:'m',secs:'s',engineT:'⚙️ Change Engine',hp:'HP',topSpeed:'Top speed',turboSpeed:'Turbo speed',accelWord:'Acceleration',knots:'kn',installed:'✓ Installed',install:'Install this engine',buyEngine:'Buy & install',engineNow:'Your engine now',speedBeforeAfter:'Speed before → after',yourBoatSpeed:'Your boat speed now',freeWord:'Free'});
+Object.assign(I18N.ar,{fourStroke:'فور ستروك',engineT:'⚙️ محركات فور ستروك — غيّر المحرك',engineDesc:'محرك خارجي فور ستروك: صوت أعمق وأنعم، وكلما زاد الحصان زادت السرعة بوضوح',tournHow:'بطولة أصعب: ادخل ثم تسابق أونلاين مع لاعبين حقيقيين في مراحل أصعب وعوامات وموج أكثر. الفوز 60 نقطة + رقم المرحلة، وإنهاء السباق 25 + رقم المرحلة. حدّك 12 سباقاً محسوباً يومياً و3 ضد نفس الخصم، والجوائز لمن أكمل 5 سباقات على الأقل. النقاط من الخادم فقط — لا كمبيوتر.',tournAuto:'🎁 الجوائز تُسلَّم تلقائياً في حسابك عند انتهاء الأسبوع — بدون زر استلام',tournPrizeAuto:'وصلتك جائزة البطولة تلقائياً',tournChampT:'🏆 أبطال الأسبوع الماضي',tournChampFixed:'أسماء الفائزين ثابتة هنا لمدة ساعتين',tournChampLeft:'تظهر صدارة الأسبوع الجديد بعد',tournNewWeekNote:'سباقات الأسبوع الجديد تُحسب من الآن، وصدارته تظهر بعد انتهاء الساعتين',tournTier:'مستواك',tournQualify:'التأهل للجوائز',tournQualified:'متأهل ✓',tournNotQualified:'أكمل 5 سباقات للتأهل',tier_bronze:'برونزي',tier_silver:'فضي',tier_gold:'ذهبي',tier_champion:'بطل',boatSpec:'ميزة القارب'});
+Object.assign(I18N.en,{fourStroke:'4-Stroke',engineT:'⚙️ 4-Stroke Engines — Change Engine',engineDesc:'4-stroke outboard: deeper, smoother sound; more HP = clearly more speed',tournHow:'Harder tournament: race real players online on harder stages with more buoys and waves. Win = 60 pts + stage, finishing = 25 + stage. Max 12 counted races/day and 3 vs the same opponent; prizes need 5+ counted races. Server-counted points only — no computer.',tournAuto:'🎁 Prizes are delivered automatically to your account at week end — no claim button',tournPrizeAuto:'Tournament prize delivered automatically',tournChampT:'🏆 Last Week Champions',tournChampFixed:'Winner names stay fixed here for 2 hours',tournChampLeft:'New-week leaderboard appears in',tournNewWeekNote:'New-week races already count; its leaderboard appears after the 2 hours',tournTier:'Your tier',tournQualify:'Prize qualification',tournQualified:'Qualified ✓',tournNotQualified:'Finish 5 races to qualify',tier_bronze:'Bronze',tier_silver:'Silver',tier_gold:'Gold',tier_champion:'Champion',boatSpec:'Boat specialty'});
 Object.assign(I18N.ar,{chatT:'الكلام مع الخصم',micOff:'المايك مطفأ',micReady:'المايك جاهز — اضغط مطولاً وتكلم',micRec:'يسجل… اترك الزر للإرسال',micPermT:'🎤 إذن المايك',micPermD:'المايك مطفأ الآن ولا يفتح إلا بإذنك. إذا وافقت، اضغط زر المايك مطولاً وتكلم، وخصمك يسمعك فقط إذا وافق هو أيضاً. تقدر ترفض وتكمل السباق عادياً، وتقدر تكتم أو توقف المايك أي وقت.',micAllow:'أوافق، افتح المايك',micDeny:'ليس الآن',micDenied:'المايك مطفأ — تقدر تتسابق عادياً',micNoOpp:'خصمك لم يوافق على الصوت بعد',micSent:'أُرسل صوتك 🎤',voiceMsg:'رسالة صوتية',playVoice:'▶ اسمع',muteOpp:'كتم الخصم',unmuteOpp:'إلغاء الكتم',blockOpp:'حظر',blockedMsg:'حظرت الخصم — لن تصلك رسائله',reportOpp:'بلاغ',reportedMsg:'أُرسل البلاغ للإدارة ✓',chatPh:'اكتب رسالة قصيرة…',quick:['سلام 👋','سباق جميل 🚤','أنا قادم! 💨','أحسنت 👏','مرة أخرى؟ 🔁'],chatReports:'بلاغات الدردشة',oppVoiceReady:'خصمك وافق على الصوت ✓',oppVoiceWait:'خصمك لم يوافق على الصوت بعد'});
 Object.assign(I18N.en,{chatT:'Talk with opponent',micOff:'Mic off',micReady:'Mic ready — hold & talk',micRec:'Recording… release to send',micPermT:'🎤 Microphone permission',micPermD:'Your mic is off and only opens with your permission. If you allow it, hold the mic button and talk; your opponent hears you only if they also allowed voice. You can decline and still race, and mute or stop the mic anytime.',micAllow:'Allow microphone',micDeny:'Not now',micDenied:'Mic off — you can still race',micNoOpp:'Opponent has not allowed voice yet',micSent:'Voice sent 🎤',voiceMsg:'Voice message',playVoice:'▶ Play',muteOpp:'Mute opponent',unmuteOpp:'Unmute',blockOpp:'Block',blockedMsg:'Opponent blocked — no more messages',reportOpp:'Report',reportedMsg:'Report sent to admin ✓',chatPh:'Type a short message…',quick:['Hello 👋','Nice race 🚤','I am coming! 💨','Well done 👏','Again? 🔁'],chatReports:'Chat reports',oppVoiceReady:'Opponent allowed voice ✓',oppVoiceWait:'Opponent has not allowed voice yet'});
 function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
@@ -551,11 +558,11 @@ function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
 let state;
 function defState(){return {coins:500,owned:[0],sel:0,unlockedStage:1,stars:{},best:{},
   up:{engine:0,turbo:0,stab:0},engineMax:0,lang:'ar',sens:100,tilt:false,sound:true,volume:80,adminUnlocked:false,adminPower:true,
-  name:'',xp:0,stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
+  name:'',xp:0,stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},tournPrizeSeen:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
 function load(){try{state=Object.assign(defState(),JSON.parse(localStorage.getItem('br_state_v1')||'{}'));}catch(e){state=defState();}
   if(state.adminUnlocked&&state.adminPower==null)state.adminPower=true;
   if(!state.distanceV25){state.best=state.best||{};for(const k in state.best)state.best[k]=Math.round(state.best[k]*1.5*10)/10;state.distanceV25=true;}
-  state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
+  state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.tournPrizeSeen=state.tournPrizeSeen||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
 function save(){localStorage.setItem('br_state_v1',JSON.stringify(state));$('coinN').textContent=state.coins.toLocaleString();}
 const T=()=>I18N[state.lang]||I18N.ar;
 /* Hidden manager power: only after hidden admin activation. */
@@ -627,16 +634,16 @@ function ensureAudio(){if(!state.sound||(+state.volume||0)<=0)return false;
       const amb=loopNoise('lowpass',520,0.5);ambGain=amb.gain;ambGain.gain.value=0.055;
       const lfo=AC.createOscillator(),lfoG=AC.createGain();lfo.frequency.value=0.11;lfoG.gain.value=0.028;
       lfo.connect(lfoG);lfoG.connect(ambGain.gain);lfo.start();
-      // outboard boat engine: low triangle pulse + sub sine, chugging
-      // amplitude (propeller/exhaust pulses), never a car sawtooth whine
-      engineFilter=AC.createBiquadFilter();engineFilter.type='lowpass';engineFilter.frequency.value=260;engineFilter.Q.value=1.1;
+      // FOUR-STROKE outboard: deep smooth sine/triangle harmonics, gentle
+      // exhaust pulse (much smoother than two-stroke), never a car whine
+      engineFilter=AC.createBiquadFilter();engineFilter.type='lowpass';engineFilter.frequency.value=210;engineFilter.Q.value=0.8;
       engineGain=AC.createGain();engineGain.gain.value=0;
-      const chug=AC.createGain();chug.gain.value=0.72;
-      chugLfo=AC.createOscillator();chugLfo.type='sine';chugLfo.frequency.value=11;
-      const chugDepth=AC.createGain();chugDepth.gain.value=0.28;
+      const chug=AC.createGain();chug.gain.value=0.86;
+      chugLfo=AC.createOscillator();chugLfo.type='sine';chugLfo.frequency.value=7;
+      const chugDepth=AC.createGain();chugDepth.gain.value=0.14;
       chugLfo.connect(chugDepth);chugDepth.connect(chug.gain);chugLfo.start();
-      engineOsc=AC.createOscillator();engineOsc.type='triangle';engineOsc.frequency.value=42;
-      engineOsc2=AC.createOscillator();engineOsc2.type='sine';engineOsc2.frequency.value=21;
+      engineOsc=AC.createOscillator();engineOsc.type='sine';engineOsc.frequency.value=34;
+      engineOsc2=AC.createOscillator();engineOsc2.type='triangle';engineOsc2.frequency.value=68;
       const eg2=AC.createGain();eg2.gain.value=0.8;
       engineOsc.connect(engineFilter);engineOsc2.connect(eg2);eg2.connect(engineFilter);
       engineFilter.connect(chug);chug.connect(engineGain);engineGain.connect(masterGain);
@@ -691,7 +698,7 @@ function sfx(name){if(!state.sound||(+state.volume||0)<=0)return;audioCount(name
     case 'win':[523,659,784,1046,1318].forEach((f,i)=>tone(f,0.34,'triangle',0.13,0,i*0.13));break;
     case 'buy':tone(784,0.12,'triangle',0.11);tone(1174,0.22,'triangle',0.11,0,0.09);break;
     case 'error':tone(196,0.22,'square',0.09,-40);break;
-    case 'rev':tone(46,0.55,'triangle',0.14,26);noiseHit(0.55,300,0.12,'lowpass',220);noiseHit(0.45,800,0.07,'bandpass',500);break;
+    case 'rev':tone(36,0.6,'sine',0.16,20);tone(72,0.6,'triangle',0.07,40);noiseHit(0.55,240,0.10,'lowpass',160);noiseHit(0.45,800,0.07,'bandpass',500);break;
     default:tone(700,0.12,'sine',0.09);
   }}
 function beep(f,d,type){ // legacy calls keep working through main sound
@@ -702,11 +709,11 @@ function testSound(){if(!state.sound){state.sound=true;save();renderSettings();}
 function updateRaceAudio(speedRatio,throttle,braking,turboOn,steering){
   if(!AC||!engineGain)return;const t=AC.currentTime,r=Math.max(0,Math.min(1.35,speedRatio||0));
   const on=state.sound&&(+state.volume||0)>0;
-  const freq=38+r*46+(throttle?7:0)+(turboOn?10:0); // boat outboard, low
-  engineOsc.frequency.setTargetAtTime(freq,t,0.08);
-  engineOsc2.frequency.setTargetAtTime(freq/2,t,0.08);
-  if(chugLfo)chugLfo.frequency.setTargetAtTime(9+r*17+(turboOn?5:0),t,0.08);
-  engineFilter.frequency.setTargetAtTime(210+r*330+(turboOn?160:0),t,0.09);
+  const freq=30+r*34+(throttle?5:0)+(turboOn?7:0); // four-stroke: deep & smooth
+  engineOsc.frequency.setTargetAtTime(freq,t,0.12);
+  engineOsc2.frequency.setTargetAtTime(freq*2,t,0.12);
+  if(chugLfo)chugLfo.frequency.setTargetAtTime(6+r*10+(turboOn?3:0),t,0.12);
+  engineFilter.frequency.setTargetAtTime(170+r*240+(turboOn?110:0),t,0.12);
   engineGain.gain.setTargetAtTime(on?0.05+r*0.11+(throttle?0.03:0):0,t,0.09);
   if(exhaustGain)exhaustGain.gain.setTargetAtTime(on?0.02+r*0.075:0,t,0.1);
   waterGain.gain.setTargetAtTime(on?0.02+r*0.16+Math.abs(steering||0)*0.04:0,t,0.09);
@@ -722,7 +729,7 @@ function stopRaceAudio(){if(!AC)return;const t=AC.currentTime;
 function audioInfo(){return {started:audioStarted,contextState:AC?AC.state:'none',
   sampleRate:AC?AC.sampleRate:0,masterGain:masterGain?masterGain.gain.value:0,
   engineFreq:engineOsc?engineOsc.frequency.value:0,engineGain:engineGain?engineGain.gain.value:0,
-  waterGain:waterGain?waterGain.gain.value:0,exhaustGain:exhaustGain?exhaustGain.gain.value:0,engineType:engineOsc?engineOsc.type:'none',chugHz:chugLfo?chugLfo.frequency.value:0,soundProfile:'outboard-boat+water-spray',turboGain:turboGain?turboGain.gain.value:0,
+  waterGain:waterGain?waterGain.gain.value:0,exhaustGain:exhaustGain?exhaustGain.gain.value:0,engineType:engineOsc?engineOsc.type:'none',chugHz:chugLfo?chugLfo.frequency.value:0,soundProfile:'four-stroke-outboard+water-spray',turboGain:turboGain?turboGain.gain.value:0,
   musicNotes:audioStats.musicNotes,engineStarts:audioStats.engineStarts,counts:Object.assign({},audioStats.counts),
   sound:state.sound,volume:state.volume};}
 document.addEventListener('pointerdown',e=>{ensureAudio();
@@ -776,7 +783,7 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function isAdmin(){return !!(state.adminUnlocked||(state.account&&state.account.role==='admin'));}
 function authHeaders(){const h={'Content-Type':'application/json'};
   if(state.account&&state.account.session)h.Authorization='Bearer '+state.account.session;return h;}
-const GOOGLE_G=`<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.9 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.9-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.9-.4-3.9z"/></svg>`;
+const GOOGLE_G=`<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 33.0 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-3.0-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-3.0-.4-3.9z"/></svg>`;
 function renderAccount(){const el=$('accountBox');if(!el)return;const t=T();
   if(state.account&&state.account.email){
     el.innerHTML=`<div class="note">👤 ${t.loggedAs}: <b>${esc(state.name||t.you)}</b> ${isAdmin()?'👑':''}<br><span dir="ltr">${esc(state.account.email)}</span><br><small>${state.account.provider==='google'?t.viaGoogle:t.viaEmail}</small></div>
@@ -896,7 +903,7 @@ function renderAdminPanel(){const el=$('adminPanelBox');if(!el)return;const t=T(
   <h2 class="secT" style="margin-top:16px">🏆 ${t.tourn}</h2>
   ${d.tournament?`<div class="adminCard"><b>${t.tournWeek} • ${esc(d.tournament.weekKey)}</b>
     <small>${(d.tournament.standings||[]).map(r=>'#'+r.rank+' '+esc(r.name)+' — '+r.points+' '+t.tournPts+' ('+r.wins+'/'+r.races+')').join('<br>')||t.tournEmpty}</small>
-    <small>${t.tournPrizes}: ${(d.tournament.prizeRows||[]).filter(x=>!x.claimed).length} ⏳</small>
+    <small>${t.tournAuto} • ${(d.tournament.prizeRows||[]).filter(x=>x.delivered).length} ✓</small>
     <div class="adminActions"><button class="gold" onclick="adminTournSettle()">${t.tournClaim} ⏰</button></div></div>`
    :`<div class="note">${t.noData}</div>`}
   <h2 class="secT" style="margin-top:16px">${t.announcement}</h2>
@@ -1009,13 +1016,13 @@ function boatSVG(b,i,tier){const u='g'+i+'_'+Math.random().toString(36).slice(2,
        <path d="M66 26 L86 26 L90 32 L63 32Z" fill="url(#${u}g)"/><path d="M42 54 L112 48" stroke="${b.acc}" stroke-width="2.4"/>`
       :`<path d="M42 57 L62 34 Q82 27 102 41 L88 57Z" fill="url(#${u}d)" stroke="${b.deep}" stroke-width="2"/>
         <path d="M62 40 L74 33 Q87 32 95 40 L85 47 L66 47Z" fill="url(#${u}g)"/>
-        <path d="M63 39 L76 33" stroke="#e8fbff" stroke-width="2.9" stroke-linecap="round"/>
+        <path d="M63 39 L76 33" stroke="#e8fbff" stroke-width="3.0" stroke-linecap="round"/>
         <ellipse cx="58" cy="52" rx="9" ry="4" fill="${b.deep}" opacity=".75"/><ellipse cx="82" cy="52" rx="9" ry="4" fill="${b.deep}" opacity=".75"/>`}
      ${race?`<path d="M18 48 L38 34 L46 38 L30 52Z" fill="${b.deep}"/><rect x="8" y="29" width="38" height="7" rx="3" fill="${b.deep}" transform="rotate(-12 27 32)"/><text x="76" y="64" font-size="15" font-weight="900" fill="#ffffff">07</text>`:''}
      ${gold?`<path d="M34 54 Q76 48 118 40" stroke="#fff3b0" stroke-width="3" fill="none"/><circle cx="104" cy="47" r="4" fill="${b.acc}"/>`:''}
      ${fish?`<path d="M30 54 L22 24 M38 54 L36 20" stroke="#5b4632" stroke-width="2.2"/><circle cx="22" cy="23" r="2.4" fill="${b.acc}"/><circle cx="36" cy="19" r="2.4" fill="${b.acc}"/><rect x="92" y="50" width="18" height="9" rx="2" fill="#ffffff" stroke="${b.deep}"/>`:''}
      <path d="M104 50 L124 43 M98 54 L120 47" stroke="#d9eef7" stroke-width="1.7"/>`;
-  const eng=(cx,cy,w,h)=>`<g><rect x="${cx-w/2}" y="${cy}" width="${w}" height="${h}" rx="${w*0.32}" fill="#22313a"/><rect x="${cx-w*0.32}" y="${cy+h*0.16}" width="${w*0.64}" height="${h*0.20}" rx="2" fill="${b.acc}"/><text x="${cx}" y="${cy+h*0.72}" font-size="${Math.max(6,w*0.52)}" font-weight="900" fill="#ffffff" text-anchor="middle">${hp}</text><rect x="${cx-1.6}" y="${cy+h}" width="3.2" height="${h*0.42}" fill="#22313a"/></g>`;
+  const eng=(cx,cy,w,h)=>`<g><path d="M${cx-w/2} ${cy+h*0.18} Q${cx-w/2} ${cy} ${cx} ${cy} Q${cx+w/2} ${cy} ${cx+w/2} ${cy+h*0.18} L${cx+w*0.42} ${cy+h} L${cx-w*0.42} ${cy+h}Z" fill="#22313a"/><path d="M${cx-w*0.30} ${cy+h*0.10} Q${cx} ${cy+h*0.02} ${cx+w*0.30} ${cy+h*0.10}" stroke="#ffffff" stroke-width="1.6" fill="none" opacity=".65"/><rect x="${cx-w*0.34}" y="${cy+h*0.20}" width="${w*0.68}" height="${h*0.16}" rx="2" fill="${b.acc}"/><text x="${cx}" y="${cy+h*0.58}" font-size="${Math.max(6,w*0.50)}" font-weight="900" fill="#ffffff" text-anchor="middle">${hp}</text><text x="${cx}" y="${cy+h*0.78}" font-size="${Math.max(3.4,w*0.24)}" font-weight="900" fill="#ffd84d" text-anchor="middle">4-STROKE</text><g stroke="#0b141a" stroke-width="1.1"><path d="M${cx-w*0.25} ${cy+h*0.86} L${cx+w*0.25} ${cy+h*0.86}"/><path d="M${cx-w*0.25} ${cy+h*0.93} L${cx+w*0.25} ${cy+h*0.93}"/></g><rect x="${cx-1.6}" y="${cy+h}" width="3.2" height="${h*0.42}" fill="#22313a"/><ellipse cx="${cx}" cy="${cy+h*1.42}" rx="${w*0.30}" ry="2.2" fill="#8aa5b1"/></g>`;
   const engines=cat?eng(30,52,15*es,20*es)+eng(110,52,15*es,20*es)
     :(fish&&tier<3)?eng(14,46,16*es,24*es)
     :eng(13,44,16*es,25*es)+eng(30,47,14*es,22*es)+(tier>=4&&(race||gold)?eng(45,50,12*es,19*es):'');
@@ -1036,6 +1043,7 @@ function boatSVG(b,i,tier){const u='g'+i+'_'+Math.random().toString(36).slice(2,
    <path d="M46 52 L58 39 M78 50 L92 40" stroke="#ffffff" stroke-width="2" opacity=".7"/>
    <g stroke="#22313a" stroke-width="1.6"><path d="M58 47 L58 36 M82 47 L82 36"/></g>
    <circle cx="126" cy="45" r="2.2" fill="#22c55e"/><circle cx="18" cy="58" r="2.2" fill="#ef4444"/></svg>`;}
+const BOAT_SPEC=[{ar:'صيد وثبات في الموج',en:'Fishing & wave stability'},{ar:'توازن وسرعة',en:'Balanced speed'},{ar:'أسرع قارب سباق',en:'Fastest racer'},{ar:'ثبات ممتاز ببدنين',en:'Twin-hull stability'},{ar:'فخامة وتحكم ناعم',en:'Luxury smooth control'},{ar:'قوة أسطورية قصوى',en:'Legendary max power'}];
 function statRow(label,v){return `<div class="stat"><label>${label}</label><div class="bar"><i style="width:${v*20}%"></i></div><b>${v}</b></div>`;}
 function renderGarage(){const t=T(),ap=adminPowerOn();
   const selBoat=boatColored(BOATS[state.sel],state.sel),pp=powerProfile(state.sel);
@@ -1043,7 +1051,7 @@ function renderGarage(){const t=T(),ap=adminPowerOn();
   if(pv)pv.innerHTML=`<div class="boat sel">${boatSVG(selBoat,state.sel)}
     <h3 style="text-align:center">${state.lang==='ar'?selBoat.ar:selBoat.en} — ${t.yourBoatSpeed}</h3>
     <div class="specChips">
-      <span class="chip gold">⚙️ ${t.engineNow}: ${pp.hp} ${t.hp}</span>
+      <span class="chip gold">⚙️ ${t.engineNow}: ${pp.hp} ${t.hp} • ${t.fourStroke}</span>
       <span class="chip">🚤 ${t.topSpeed}: <b>${boatTopKn(state.sel)} ${t.knots}</b></span>
       <span class="chip">⚡ ${t.turboSpeed}: <b>${speedKn(pp.normalMaxSpeed*pp.normalTurboFactor)} ${t.knots}</b></span>
       <span class="chip">💨 ${t.accelWord}: <b>${Math.round(pp.normalAccel*100)}%</b></span>
@@ -1053,10 +1061,11 @@ function renderGarage(){const t=T(),ap=adminPowerOn();
   const el2=$('engineList');
   if(el2)el2.innerHTML=ENGINES.map((e,tier)=>{const owned=tier<=(state.engineMax||0),sel=tier===engineTier();
     const before=boatTopKn(state.sel),after=boatTopKn(state.sel,tier);
-    const mw=Math.round(34+tier*7),mh=Math.round(30+tier*6);
+    const mw=Math.round(52+tier*7),mh=Math.round(34+tier*6);
     return `<div class="engCard ${sel?'sel':''}">
-      <div class="engMotor" style="width:${mw}px;height:${mh}px;font-size:${11+tier}px">${e.hp}</div>
+      <div class="engMotor" style="width:${mw}px;height:${mh}px;font-size:${11+tier}px"><span>${e.hp}</span><small>4-STROKE</small></div>
       <div class="hp">${e.hp} ${t.hp}</div>
+      <small><b>${t.fourStroke}</b></small>
       <small>${t.topSpeed}: <b>${after} ${t.knots}</b></small>
       <small class="beforeAfter">${before} ← <span class="${after>before?'up':''}">${after} ${t.knots}</span></small>
       <small>${t.accelWord}: ${Math.round((1+tier*0.14)*100)}%</small>
@@ -1069,6 +1078,7 @@ function renderGarage(){const t=T(),ap=adminPowerOn();
     const stab=sel&&ap?Math.min(5,b.stab*ADMIN_BOOST.stability):b.stab;
     return `<div class="boat ${sel?'sel':''}"><div class="row">${boatSVG(boatColored(b,i),i)}
       <div style="flex:1"><h3>${state.lang==='ar'?b.ar:b.en} ${sel&&ap?'<span class="adminBadge">👑 '+t.adminPower+'</span>':''}</h3>
+      <div class="price">⭐ ${t.boatSpec}: <b>${state.lang==='ar'?BOAT_SPEC[i].ar:BOAT_SPEC[i].en}</b></div>
       <div class="price">${owned?'':('🪙 '+b.cost.toLocaleString())} 🚤 ${t.topSpeed}: <b>${boatTopKn(i)} ${t.knots}</b> • ⚡ ${speedKn((26+b.spd*3.2)*(1+engineTier()*0.07)*(1.55+state.up.turbo*0.06))} ${t.knots}</div>
       ${statRow(t.speed,Math.round(spd*10)/10)}${statRow(t.control,Math.round(ctl*10)/10)}${statRow(t.stability,Math.round(stab*10)/10)}</div></div>
       ${owned?`<div style="font-size:12.5px;color:#5b8aa5;margin-top:8px">🎨 ${t.color}</div><div class="swatches">${BOAT_COLORS.map((c,ci)=>`<button class="sw ${(state.colors[i]||0)===ci?'on':''}" style="background:${c||b.c2}" onclick="setBoatColor(${i},${ci})" aria-label="color ${ci}"></button>`).join('')}</div>`:''}
@@ -1088,7 +1098,7 @@ function pickEngine(tier){const e=ENGINES[tier];if(!e||tier===engineTier())retur
   if(tier>(state.engineMax||0)){
     if(state.coins<e.cost){toast(T().needCoins);beep(200,.2,'square');return;}
     state.coins-=e.cost;state.engineMax=tier;}
-  state.up.engine=tier;save();renderGarage();toast(T().bought+' ⚙️ '+e.hp+' '+T().hp+' • '+boatTopKn(state.sel)+' '+T().knots);sfx('buy');syncSoon();}
+  state.up.engine=tier;save();renderGarage();toast(T().bought+' ⚙️ '+e.hp+' '+T().hp+' '+T().fourStroke+' • '+boatTopKn(state.sel)+' '+T().knots);sfx('buy');syncSoon();}
 function pickBoat(i){const b=BOATS[i];
   if(state.owned.includes(i)){state.sel=i;save();renderGarage();beep(700,.12);return;}
   if(state.coins<b.cost){toast(T().needCoins);beep(200,.2,'square');return;}
@@ -1121,7 +1131,7 @@ function lbRow(r,i){const t=T(),boat=BOATS[r.boat||0]||BOATS[0],map=MAPS[Math.fl
 let searching=false,searchTimer=null,searchStartedAt=0,roomWaitTimer=null;
 let tournSearch=false;
 function mmBody(){return {pid:state.pid,name:state.name||T().you,stage:Math.min(24,state.unlockedStage||1),
-  level:levelOf(state.xp),boat:state.sel,tournament:tournSearch,email:state.account?state.account.email:''};}
+  level:levelOf(state.xp),boat:state.sel,tournament:tournSearch,tournPoints:(tournData&&tournData.me?tournData.me.points:0),email:state.account?state.account.email:''};}
 function showSearch(title,sub){const box=$('searchBox');if(!box)return;
   box.classList.add('on');box.scrollIntoView({block:'center'});
   $('searchTitle').textContent=title;$('searchSub').textContent=sub;
@@ -1139,7 +1149,7 @@ function startOnlineRace(d){ // matched with a REAL online player only
   toast('🌐 '+T().foundRace+': '+(opp.name||''));
   sfx('go');
   startRace(d.stage||Math.min(24,state.unlockedStage||1),false,
-    {code:d.code,opponent:opp,startAt:d.startAt,serverNow:d.serverNow});
+    {code:d.code,opponent:opp,startAt:d.startAt,serverNow:d.serverNow,tournament:!!d.tournament});
   chatStart(d.code,opp);}
 async function findRace(tourn){if(searching)return;tournSearch=!!tourn;searching=true;const t=T();
   searchStartedAt=Date.now();ensureAudio();sfx('rev');
@@ -1200,7 +1210,7 @@ async function joinRoom(){const t=T(),code=($('roomCode').value||'').trim().toUp
   }catch(e){toast(t.connErr);}}
 
 
-/* ---------- v2.9 weekly tournament ---------- */
+/* ---------- v3.0 weekly tournament: auto prizes + champions fixed 2h ---------- */
 let tournData=null,tournTimer=null;
 function tournCountdown(ms){const t=T();let x=Math.max(0,Math.floor(ms/1000));
   const d=Math.floor(x/86400);x%=86400;const h=Math.floor(x/3600);x%=3600;const m=Math.floor(x/60),sec=x%60;
@@ -1208,17 +1218,48 @@ function tournCountdown(ms){const t=T();let x=Math.max(0,Math.floor(ms/1000));
 function tournRow(r){const t=T();const medal=r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':r.rank;
   const mine=r.pid===state.pid;
   return `<div class="lbrow" ${mine?'style="border-color:#ffb62e;background:#fffaf0"':''}><span class="rk">${medal}</span>
-    <span><b>${esc(r.name||t.you)}</b>${mine?' ✓':''}<br><small style="color:#5b8aa5">🏁 ${r.races} ${t.races} • 🏆 ${r.wins} ${t.wins}</small></span>
+    <span><b>${esc(r.name||t.you)}</b>${mine?' ✓':''}<br><small style="color:#5b8aa5">🏁 ${r.races} ${t.races} • 🏆 ${r.wins} ${t.wins}${r.tier?' • '+esc(t['tier_'+r.tier]||r.tier):''}${r.qualified?' • ✓':''}${r.coins?' • 🪙 '+Number(r.coins).toLocaleString():''}</small></span>
     <span class="tm">${r.points} ${t.tournPts}</span></div>`;}
+function applyAutoPrizes(d){ // coins auto-delivered server-side; add once + notify
+  if(!d||!Array.isArray(d.myPrizes))return;
+  state.tournPrizeSeen=state.tournPrizeSeen||{};
+  const fresh=d.myPrizes.filter(x=>x.delivered&&!x.notified&&!state.tournPrizeSeen[x.id]);
+  const ackIds=d.myPrizes.filter(x=>x.delivered&&!x.notified).map(x=>x.id);
+  if(fresh.length){
+    let total=0;for(const x of fresh){total+=+x.coins||0;state.tournPrizeSeen[x.id]=1;}
+    state.coins+=total;save();sfx('win');
+    const f=fresh[0];
+    toast('🎁 '+T().tournPrizeAuto+': 🪙 '+total.toLocaleString()+' ('+T().tournRank+' '+f.rank+')');
+    modal(`<h2>🎁 ${T().tournPrizeAuto}</h2>
+      <p style="font-size:20px"><b>🪙 ${total.toLocaleString()}</b></p>
+      <p>${T().tournRank} ${f.rank} • ${T().tournAuto}</p>
+      <button class="act gold" onclick="closeModal()">${T().ok}</button>`);
+  }
+  if(ackIds.length&&API_BASE)fetch(API_BASE+'/api/tournament/prize-ack',{method:'POST',
+    headers:authHeaders(),body:JSON.stringify({pid:state.pid,ids:ackIds,
+      email:state.account?state.account.email:''})}).catch(()=>{});
+  if(fresh.length)syncSoon();
+}
+async function checkTournAuto(){ // on app open: auto prize notice without opening tournament
+  if(!API_BASE)return;
+  try{const d=await (await fetch(API_BASE+'/api/tournament?pid='+encodeURIComponent(state.pid))).json();
+    if(d&&d.ok){tournData=d;applyAutoPrizes(d);}}catch(e){}}
 async function renderTournament(){const t=T(),box=$('tournBox');if(!box)return;
   if(!tournData)box.innerHTML=`<div class="tournHero"><h2>${t.tournT}</h2><p>${t.connErr}</p></div>`;
   try{const d=await (await fetch(API_BASE+'/api/tournament?pid='+encodeURIComponent(state.pid))).json();
     if(d&&d.ok)tournData=d;}catch(e){}
   const d=tournData;if(!d)return;
+  applyAutoPrizes(d);
   const me=d.me||{entered:false,points:0,races:0,wins:0,rank:null};
-  const unclaimed=(d.myPrizes||[]).find(x=>!x.claimed);
+  const champPhase=d.phase==='champions'&&(d.champions||[]).length;
   const fmtDate=ms=>new Date(ms).toLocaleDateString(state.lang==='ar'?'ar-OM':'en-GB',{weekday:'short',day:'numeric',month:'numeric',timeZone:'Asia/Muscat'});
-  box.innerHTML=`
+  const champHtml=champPhase?`<div class="champBanner"><h2>${t.tournChampT}</h2>
+    <div>${t.tournChampFixed}</div>
+    <div class="champNames">${d.champions.map(r=>(r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':'#'+r.rank)+' '+esc(r.name)).join(' • ')}</div>
+    <div class="tournCount">⏳ ${t.tournChampLeft}: <span id="champCd">${tournCountdown(d.championsUntil-Date.now())}</span></div>
+    <div>${d.champions.map(tournRow).join('')}</div>
+    <p style="color:#386d8a">${t.tournNewWeekNote}</p></div>`:'';
+  box.innerHTML=champHtml+`
    <div class="tournHero"><h2>${t.tournT}</h2>
     <div>${t.tournWeek}<br><b>${fmtDate(d.startsAt)} ← ${fmtDate(d.endsAt)}</b></div>
     <div class="tournCount">⏳ ${t.tournEnds}: <span id="tournCd">${tournCountdown(d.endsAt-Date.now())}</span></div>
@@ -1226,9 +1267,11 @@ async function renderTournament(){const t=T(),box=$('tournBox');if(!box)return;
       <span class="chip gold">⭐ ${t.tournMy}: ${me.points} ${t.tournPts}</span>
       <span class="chip">🏅 ${t.tournRank}: ${me.rank||'—'}</span>
       <span class="chip">🏁 ${me.races} ${t.races} • 🏆 ${me.wins} ${t.wins}</span>
+      <span class="chip gold">🎚️ ${t.tournTier}: ${esc(t['tier_'+(me.tier||'bronze')]||me.tier||'')}</span>
+      <span class="chip">${me.qualified?'✅ '+t.tournQualified:'⏳ '+t.tournNotQualified+' ('+me.races+'/'+(d.qualifyRaces||5)+')'}</span>
     </div>
     <p style="color:#386d8a">${t.tournHow}</p>
-    ${unclaimed?`<button class="bigbtn" onclick="claimTournPrize()">🎁 ${t.tournClaim}: 🪙 ${unclaimed.coins.toLocaleString()} (${t.tournRank} ${unclaimed.rank})</button>`:''}
+    <p><b>${t.tournAuto}</b></p>
     ${me.entered
       ?`<div class="chip gold" style="margin-top:8px">${t.tournEntered}</div>
         <button class="bigbtn" onclick="go('online');findRace(true)">${t.tournRace}</button>`
@@ -1236,14 +1279,16 @@ async function renderTournament(){const t=T(),box=$('tournBox');if(!box)return;
    </div>
    <h2 class="secT" style="margin-top:16px">${t.tournPrizes}</h2>
    <div class="specChips" style="justify-content:flex-start">${(d.prizes||[]).map((c,i)=>`<span class="chip ${i<3?'gold':''}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1)} 🪙 ${c.toLocaleString()}</span>`).join('')}</div>
-   <h2 class="secT" style="margin-top:16px">${t.tournLb}</h2>
+   ${champPhase?'':`<h2 class="secT" style="margin-top:16px">${t.tournLb}</h2>
    <div>${(d.standings&&d.standings.length)?d.standings.map(tournRow).join(''):`<div class="note">${t.tournEmpty}</div>`}</div>
-   ${(d.prevStandings&&d.prevStandings.length)?`<h2 class="secT" style="margin-top:16px">${t.tournPrev}</h2><div>${d.prevStandings.map(tournRow).join('')}</div>`:''}`;
+   ${(d.prevStandings&&d.prevStandings.length)?`<h2 class="secT" style="margin-top:16px">${t.tournPrev}</h2><div>${d.prevStandings.map(tournRow).join('')}</div>`:''}`}`;
   clearInterval(tournTimer);
-  tournTimer=setInterval(()=>{const el=$('tournCd');
+  tournTimer=setInterval(()=>{const el=$('tournCd'),cel=$('champCd');
     if(!el||!$('scr-tournament').classList.contains('on')){clearInterval(tournTimer);return;}
     const left=d.endsAt-Date.now();el.textContent=tournCountdown(left);
-    if(left<=0){clearInterval(tournTimer);tournData=null;renderTournament();}},1000);}
+    if(cel)cel.textContent=tournCountdown(d.championsUntil-Date.now());
+    if(left<=0||(champPhase&&Date.now()>=d.championsUntil)){
+      clearInterval(tournTimer);tournData=null;renderTournament();}},1000);}
 async function enterTournament(){const t=T();ensureAudio();
   try{syncSoon();
     const r=await fetch(API_BASE+'/api/tournament/enter',{method:'POST',headers:authHeaders(),
@@ -1253,15 +1298,7 @@ async function enterTournament(){const t=T();ensureAudio();
     if(d&&d.ok){tournData=d;sfx('gate');toast(t.tournEntered);renderTournament();return;}
     toast(t.connErr);
   }catch(e){toast(t.connErr);}}
-async function claimTournPrize(){const t=T();
-  try{const r=await fetch(API_BASE+'/api/tournament/claim',{method:'POST',headers:authHeaders(),
-      body:JSON.stringify({pid:state.pid,email:state.account?state.account.email:''})});
-    const d=await r.json();
-    if(d&&d.ok&&d.claimed){state.coins+=d.coins;save();sfx('win');
-      toast('🎁 '+t.tournClaimed+' '+d.rank+': 🪙 '+d.coins.toLocaleString());
-      tournData=null;renderTournament();syncSoon();return;}
-    toast(t.connErr);
-  }catch(e){toast(t.connErr);}}
+async function claimTournPrize(){checkTournAuto();} // v3.0 auto-delivery, no claim button
 
 /* ---------- server sync (queue until API_BASE is set) ---------- */
 function syncSoon(){const payload={pid:state.pid,name:state.name,coins:state.coins,owned:state.owned,
@@ -1290,6 +1327,8 @@ let R=null,keys={},tiltX=0;
 function seededRand(seed){let s=seed*9973+17;return()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};}
 function startRace(stageN,ghostMode,online){ensureAudio();sfx('rev');
   const cfg=stageCfg(stageN),rnd=seededRand(stageN*31+(ghostMode?7:0));
+  const tournHard=!!(online&&online.tournament);
+  if(tournHard){cfg.buoys=Math.round(cfg.buoys*1.45);cfg.gates=Math.max(3,cfg.gates-1);} // harder: more buoys, fewer turbo gates
   const buoys=[],coinsA=[],gates=[];
   for(let i=0;i<cfg.buoys;i++)buoys.push({d:120+ (cfg.len-200)*(i+0.5)/cfg.buoys + rnd()*40,
     x:(rnd()*1.7-0.85),hit:false});
@@ -1300,7 +1339,7 @@ function startRace(stageN,ghostMode,online){ensureAudio();sfx('rev');
   R={cfg,ghostMode,online:online||null,t:0,dist:0,x:0,vx:0,speed:0,coins:0,turbo:1,
      cd:online?Math.max(0.3,((online.startAt||0)-((online.serverNow||Date.now())+0))/1000):3.999,
      running:false,done:false,oppPoll:0,
-     buoys,coinsA,gates,shake:0,spray:[],gateCount:0,coinCount:0,crashCount:0,camera:0,steerSmooth:0,posNow:4,adminPower:power.admin,power,prevKeys:{},splashCd:0,lastCd:4,
+     buoys,coinsA,gates,tournHard,shake:0,spray:[],gateCount:0,coinCount:0,crashCount:0,camera:0,steerSmooth:0,posNow:4,adminPower:power.admin,power,prevKeys:{},splashCd:0,lastCd:4,
      maxSpeed:power.maxSpeed,ghostMaxSpeed:power.normalMaxSpeed,
      ghosts:online?[{dist:0,x:0.55,targetDist:0,targetX:0.55,base:0,ph:0,boat:oppBoat,
        name:'🌐 '+((online.opponent&&online.opponent.name)||'لاعب'),finished:false}]
@@ -1372,7 +1411,7 @@ function update(dt){
   R.dist+=R.speed*dt;
   updateRaceAudio(R.speed/R.maxSpeed,!!keys.gas,!!keys.brake,turboOn,steer);
   // waves push (stability resists)
-  const wave=Math.sin(R.t*1.7+R.dist*0.02)*0.16/((boat.stab*0.55+state.up.stab*0.35)*(R.adminPower?ADMIN_BOOST.stability:1));
+  const wave=Math.sin(R.t*1.7+R.dist*0.02)*(R.tournHard?0.30:0.16)/((boat.stab*0.55+state.up.stab*0.35)*(R.adminPower?ADMIN_BOOST.stability:1));
   R.x+=wave*dt;R.shake=Math.max(0,R.shake-dt*2.4);
   // spray
   if(R.speed>4){const n=R.speed>30?4:(R.speed>16?3:2);
@@ -1630,6 +1669,7 @@ function drawBoatShape(x,y,w,boat,tilt,alpha,speedF,opts){opts=opts||{};const eT
     ctx.fillStyle='rgba(255,255,255,.55)';roundRect(ex-ew*.34,ey+eh*.08,ew*.16,eh*.72,W*.02);ctx.fill();
     ctx.fillStyle='rgba(0,0,0,.55)';for(let i=0;i<3;i++)ctx.fillRect(ex-ew*.25,ey+eh*(.52+i*.14),ew*.5,2*u);
     ctx.fillStyle='#ffffff';ctx.font='900 '+(8*u*es)+'px Cairo';ctx.textAlign='center';ctx.fillText(String(eHp),ex,ey+eh*.38);
+    ctx.fillStyle='#ffd84d';ctx.font='900 '+(3.6*u*es)+'px Cairo';ctx.fillText('4-STROKE',ex,ey+eh*.62);
     ctx.fillStyle='#22313a';ctx.fillRect(ex-2*u,ey+eh,4*u,L*.13);
     ctx.fillStyle='#8aa5b1';ctx.beginPath();ctx.ellipse(ex,L*.68,W*.055,L*.025,.6,0,7);ctx.fill();
     ctx.beginPath();ctx.ellipse(ex,L*.68,W*.055,L*.025,-.6,0,7);ctx.fill();}
@@ -1808,7 +1848,7 @@ function draw(){
   ctx.fillStyle='#ffb62e';roundRect(cx-tw/2,H-(SAFE.b+8)*dpr,tw*R.turbo,10*dpr,5*dpr);ctx.fill();
 }
 
-/* ===== v2.9 opponent voice/text chat: mic OFF by default, opt-in only ===== */
+/* ===== v3.0 opponent voice/text chat: mic OFF by default, opt-in only ===== */
 const CH={code:'',after:0,msgs:[],muted:false,blocked:false,micAllowed:false,stream:null,
   rec:null,chunks:[],recStart:0,recording:false,oppReady:false,oppName:'',poll:null,played:new Set()};
 function chatStart(code,opp){chatStop(true);
@@ -1934,8 +1974,8 @@ function micUp(e){if(e)e.preventDefault();
 
 /* test hooks (used by automated checks; harmless in production) */
 window.__br={get state(){return state},get race(){return R},get safe(){return SAFE},get fitU(){return FIT_U},autoFit,stageCfg,startRace,go,powerProfile,adminPowerOn,toggleAdminPower,showAdminPanel,ADMIN_BOOST,isAdmin,findRace,cancelSearch,startOnlineRace,googleLogin,handleGoogleSession,renderAdminPanel,loadAdminData,
-  press(k,v){keys[k]=v},renderTournament,enterTournament,claimTournPrize,pickEngine,boatTopKn,ENGINES,get tournData(){return tournData},chat:CH,chatStart,sendQuick,sendChatText,toggleChatPanel,askMicPermission,allowMic,micDown,micUp,toggleMuteOpp,blockOpp,reportOpp,claimMission,renderProfile,renderAch,levelOf,ensureAudio,sfx,testSound,audioInfo,finishNow(){if(R){R.dist=R.cfg.len;}}};
-load();save();applyLang();renderSettings();
+  press(k,v){keys[k]=v},renderTournament,enterTournament,claimTournPrize,checkTournAuto,applyAutoPrizes,pickEngine,boatTopKn,ENGINES,get tournData(){return tournData},chat:CH,chatStart,sendQuick,sendChatText,toggleChatPanel,askMicPermission,allowMic,micDown,micUp,toggleMuteOpp,blockOpp,reportOpp,claimMission,renderProfile,renderAch,levelOf,ensureAudio,sfx,testSound,audioInfo,finishNow(){if(R){R.dist=R.cfg.len;}}};
+load();save();applyLang();renderSettings();checkTournAuto();
 </script>
 </body>
 </html>

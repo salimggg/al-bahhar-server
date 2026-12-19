@@ -378,7 +378,7 @@ function mmRaceView(race,pid,chatAfter){
   }
   return {code:race.code,stage:race.stage,startAt:race.startAt,serverNow:Date.now(),
     players,opponent,position,total:players.length,
-    chat:chatView(race,pid,chatAfter),chatSeq:race.chatSeq||0,
+    chat:chatView(race,pid,chatAfter),chatSeq:race.chatSeq||0,tournament:!!race.tournament,
     voiceReady:!!(race.voiceReady&&race.voiceReady.get(pid)),
     oppVoiceReady:!!(opponent&&race.voiceReady&&race.voiceReady.get(opponent.pid))};
 }
@@ -422,14 +422,18 @@ function mmFind(b){
       return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};}
   }
   const me={pid,name:clean(b.name,20)||'لاعب',stage:Math.max(1,Math.min(24,+b.stage||1)),
-    level:+b.level||1,boat:Math.max(0,Math.min(5,+b.boat||0)),tournament:!!b.tournament,at:Date.now(),lastSeen:Date.now()};
+    level:+b.level||1,boat:Math.max(0,Math.min(5,+b.boat||0)),tournament:!!b.tournament,
+    tournPoints:Math.max(0,Math.min(100000,+b.tournPoints||0)),at:Date.now(),lastSeen:Date.now()};
+  if(me.tournament)me.stage=Math.max(me.stage,tournTier(me.tournPoints).minStage);
   // match ONLY a real player who is searching right now; prefer closest stage/level
   const peers=[...mmQueue.values()].filter(q=>q.pid!==pid&&Date.now()-q.lastSeen<=MM_QUEUE_TTL)
     .sort((x,y)=>(((!!x.tournament)===(!!me.tournament)?0:1000)+(Math.abs(x.stage-me.stage)+Math.abs(x.level-me.level)*0.5))
                 -(((!!y.tournament)===(!!me.tournament)?0:1000)+(Math.abs(y.stage-me.stage)+Math.abs(y.level-me.level)*0.5))||x.at-y.at);
   if(peers.length){
     const peer=peers[0];
-    const stage=Math.max(1,Math.min(24,Math.round((peer.stage+me.stage)/2)));
+    let stage=Math.max(1,Math.min(24,Math.round((peer.stage+me.stage)/2)));
+    if(me.tournament||peer.tournament)stage=Math.max(stage,
+      tournTier(Math.max(me.tournPoints||0,peer.tournPoints||0)).minStage);
     const race=mmCreateRace(peer,me,stage);
     return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};
   }
@@ -582,16 +586,23 @@ async function deleteUsername(b,req){
 }
 
 
-/* ---------- v2.9 weekly online tournament (Mon 00:00 – Sun 23:59 Oman, UTC+4) ----------
-   Enter from the game, then REAL online races (matchmaking/rooms, never computer)
-   earn points. Points are awarded ONLY by the server when a live race finishes
-   (both finished, or opponent DNF after grace), from server-tracked distance/time
-   with anti-teleport progress checks — client claims never set points.
-   Anti-farm: max 20 counted races/day/player, max 6 counted vs same opponent/day.
-   Prizes (coins) for top 10 are created automatically when a week ends (lazy
-   settlement on any tournament request) and claimed once from the game. */
-const TOURN_PRIZES=[5000,3000,2000,1000,1000,500,500,500,500,500];
-const TOURN_DAILY_CAP=20,TOURN_PAIR_CAP=6;
+/* ---------- v3.0 weekly online tournament (Mon 00:00 – Sun 23:59 Oman, UTC+4) ----------
+   REAL online races only earn points, awarded ONLY by the server from tracked
+   distance/time with anti-teleport checks — client claims never set points.
+   HARDER: win 60+stage / finish 25+stage, max 12 counted races/day, max 3 vs
+   same opponent/day, prizes need 5+ counted races (qualifying/top cut),
+   tiers Bronze/Silver/Gold/Champion raise the minimum tournament stage.
+   Prizes AUTO-DELIVER at week end (credited once, no claim button; the game
+   shows a notice on next open). Winner names stay frozen/displayed for
+   2 hours after week end before the new-week leaderboard is shown. */
+const TOURN_PRIZES=[10000,6000,4000,2000,2000,1000,1000,1000,1000,1000];
+const TOURN_DAILY_CAP=12,TOURN_PAIR_CAP=3,TOURN_QUALIFY_RACES=5;
+const TOURN_CHAMPIONS_MS=2*3600*1000;
+const TOURN_TIERS=[{key:'bronze',ar:'برونزي',en:'Bronze',min:0,minStage:8},
+  {key:'silver',ar:'فضي',en:'Silver',min:250,minStage:12},
+  {key:'gold',ar:'ذهبي',en:'Gold',min:700,minStage:16},
+  {key:'champion',ar:'بطل',en:'Champion',min:1400,minStage:20}];
+function tournTier(points){let t=TOURN_TIERS[0];for(const x of TOURN_TIERS)if((+points||0)>=x.min)t=x;return t;}
 function omanWeek(nowMs){
   const om=new Date((nowMs||Date.now())+4*3600*1000); // Oman wall clock as UTC fields
   const dow=(om.getUTCDay()+6)%7; // Mon=0..Sun=6
@@ -617,52 +628,123 @@ async function tournStandings(weekKey,limit){
   if(pool){const q=await pool.query(`SELECT pid,name,points,races,wins,best_time AS "bestTime",disqualified
       FROM tournament_entries WHERE week_key=$1 AND disqualified=FALSE
       ORDER BY points DESC,wins DESC,best_time ASC NULLS LAST,joined_at ASC LIMIT $2`,[weekKey,limit||20]);
-    return q.rows.map((r,i)=>({rank:i+1,pid:r.pid,name:r.name||'لاعب',points:+r.points,races:+r.races,wins:+r.wins,bestTime:r.bestTime==null?null:+r.bestTime}));}
+    return q.rows.map((r,i)=>({rank:i+1,pid:r.pid,name:r.name||'لاعب',points:+r.points,races:+r.races,wins:+r.wins,bestTime:r.bestTime==null?null:+r.bestTime,tier:tournTier(r.points).key,qualified:+r.races>=TOURN_QUALIFY_RACES}));}
   return Object.values(local.tournEntries||{}).filter(e=>e.week_key===weekKey&&!e.disqualified)
     .sort((a,b)=>b.points-a.points||b.wins-a.wins||((a.best_time||1e9)-(b.best_time||1e9)))
-    .slice(0,limit||20).map((e,i)=>({rank:i+1,pid:e.pid,name:e.name||'لاعب',points:e.points,races:e.races,wins:e.wins,bestTime:e.best_time==null?null:e.best_time}));
+    .slice(0,limit||20).map((e,i)=>({rank:i+1,pid:e.pid,name:e.name||'لاعب',points:e.points,races:e.races,wins:e.wins,bestTime:e.best_time==null?null:e.best_time,tier:tournTier(e.points).key,qualified:e.races>=TOURN_QUALIFY_RACES}));
+}
+async function tournWeekInfo(weekKey){
+  const w=omanWeek(Date.parse(weekKey+'T00:00:00+04:00'));
+  let champions=null,championsUntil=w.endsAt+TOURN_CHAMPIONS_MS,status='open';
+  if(pool){const q=await pool.query('SELECT status,champions,champions_until FROM tournament_weeks WHERE week_key=$1',[weekKey]);
+    if(q.rows[0]){status=q.rows[0].status;champions=q.rows[0].champions;
+      if(q.rows[0].champions_until)championsUntil=new Date(q.rows[0].champions_until).getTime();}}
+  else{const wk=(local.tournWeeks||{})[weekKey];
+    if(wk){status=wk.status;champions=wk.champions;if(wk.championsUntil)championsUntil=wk.championsUntil;}}
+  return {weekKey,startsAt:w.startsAt,endsAt:w.endsAt,status,
+    champions:Array.isArray(champions)?champions:[],championsUntil};
 }
 async function tournSettleWeek(weekKey){
-  // create prizes for top 10 once; mark week settled. Idempotent.
-  const rows=await tournStandings(weekKey,10);
+  // AUTO-DELIVER prizes to qualified top 10 exactly once (idempotent, incl.
+  // legacy unclaimed prizes) and freeze winner names for 2h after week end.
+  const w=omanWeek(Date.parse(weekKey+'T00:00:00+04:00'));
+  await tournEnsureWeek(w);
+  const all=await tournStandings(weekKey,50);
+  const winners=all.filter(r=>r.qualified).slice(0,10)
+    .map((r,i)=>({...r,rank:i+1,coins:TOURN_PRIZES[i]||1000}));
+  const championsUntil=w.endsAt+TOURN_CHAMPIONS_MS;
   if(pool){
-    const wk=await pool.query('SELECT status FROM tournament_weeks WHERE week_key=$1',[weekKey]);
-    if(wk.rows[0]&&wk.rows[0].status==='settled')return {already:true,prizes:rows.length};
-    for(const r of rows)await pool.query(`INSERT INTO tournament_prizes(week_key,pid,name,rank,coins)
-      VALUES($1,$2,$3,$4,$5) ON CONFLICT(week_key,pid) DO NOTHING`,
-      [weekKey,r.pid,r.name,r.rank,TOURN_PRIZES[r.rank-1]||500]);
-    await pool.query("UPDATE tournament_weeks SET status='settled',settled_at=now() WHERE week_key=$1",[weekKey]);
-  }else{
-    local.tournWeeks=local.tournWeeks||{};local.tournPrizes=local.tournPrizes||[];
-    const wk=local.tournWeeks[weekKey];
-    if(wk&&wk.status==='settled')return {already:true,prizes:rows.length};
-    for(const r of rows)if(!local.tournPrizes.some(p=>p.week_key===weekKey&&p.pid===r.pid))
-      local.tournPrizes.push({id:Date.now()+r.rank,week_key:weekKey,pid:r.pid,name:r.name,rank:r.rank,
-        coins:TOURN_PRIZES[r.rank-1]||500,claimed:false});
-    if(wk){wk.status='settled';wk.settledAt=Date.now();}
-    saveLocal();
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const wk=await client.query('SELECT status,champions FROM tournament_weeks WHERE week_key=$1 FOR UPDATE',[weekKey]);
+      const already=wk.rows[0]&&wk.rows[0].status==='settled';
+      const frozen=(already&&Array.isArray(wk.rows[0].champions)&&wk.rows[0].champions.length)
+        ?wk.rows[0].champions:winners;
+      let delivered=0;
+      for(const r of frozen){
+        const ins=await client.query(`INSERT INTO tournament_prizes(week_key,pid,name,rank,coins,claimed,claimed_at,delivered_at,auto_delivered)
+          VALUES($1,$2,$3,$4,$5,TRUE,now(),now(),TRUE)
+          ON CONFLICT(week_key,pid) DO UPDATE SET claimed=TRUE,
+            claimed_at=COALESCE(tournament_prizes.claimed_at,now()),
+            delivered_at=COALESCE(tournament_prizes.delivered_at,now()),auto_delivered=TRUE
+          RETURNING (xmax=0) AS inserted,delivered_at`,[weekKey,r.pid,r.name,r.rank,r.coins||TOURN_PRIZES[r.rank-1]||1000]);
+        // credit exactly once: credited_at marker flips NULL->now() once
+        const cred=await client.query(`UPDATE tournament_prizes SET credited_at=now()
+          WHERE week_key=$1 AND pid=$2 AND credited_at IS NULL RETURNING coins`,[weekKey,r.pid]);
+        if(cred.rows.length){
+          await client.query(`INSERT INTO players(pid,name,coins) VALUES($1,$2,$3)
+            ON CONFLICT(pid) DO UPDATE SET coins=players.coins+EXCLUDED.coins,updated_at=now()`,
+            [r.pid,r.name,r.coins||TOURN_PRIZES[r.rank-1]||1000]);
+          delivered++;
+        }
+      }
+      await client.query(`UPDATE tournament_weeks SET status='settled',
+        settled_at=COALESCE(settled_at,now()),champions=$2::jsonb,champions_until=$3
+        WHERE week_key=$1`,[weekKey,JSON.stringify(frozen),new Date(championsUntil)]);
+      await client.query('COMMIT');
+      return {settled:true,already:!!already,prizes:frozen.length,delivered,championsUntil,autoDelivered:true};
+    }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e;}
+    finally{client.release();}
   }
-  return {settled:true,prizes:rows.length};
+  local.tournWeeks=local.tournWeeks||{};local.tournPrizes=local.tournPrizes||[];
+  const wk=local.tournWeeks[weekKey];
+  const already=wk&&wk.status==='settled';
+  const frozen=(already&&Array.isArray(wk.champions)&&wk.champions.length)?wk.champions:winners;
+  let delivered=0;
+  for(const r of frozen){
+    let pr=local.tournPrizes.find(p=>p.week_key===weekKey&&p.pid===r.pid);
+    if(!pr){pr={id:Date.now()+r.rank,week_key:weekKey,pid:r.pid,name:r.name,rank:r.rank,
+      coins:r.coins||TOURN_PRIZES[r.rank-1]||1000,claimed:false,notified:false};
+      local.tournPrizes.push(pr);}
+    if(!pr.claimed){pr.claimed=true;pr.claimedAt=Date.now();pr.deliveredAt=Date.now();
+      pr.autoDelivered=true;delivered++;
+      if(!local.players[r.pid])local.players[r.pid]={pid:r.pid,name:r.name,coins:0};
+      local.players[r.pid].coins=(local.players[r.pid].coins||0)+pr.coins;}
+  }
+  if(wk){wk.status='settled';wk.settledAt=wk.settledAt||Date.now();
+    wk.champions=frozen;wk.championsUntil=championsUntil;}
+  saveLocal();
+  return {settled:true,already:!!already,prizes:frozen.length,delivered,championsUntil,autoDelivered:true};
 }
 async function tournLazySettle(){
-  // settle any past open week (previous week at most matters, but scan all open)
+  // settle past open weeks + auto-deliver any legacy unclaimed prizes
   const cur=omanWeek();
   try{
     if(pool){
-      const q=await pool.query("SELECT week_key FROM tournament_weeks WHERE status='open' AND ends_at<now()");
+      const q=await pool.query(`SELECT week_key FROM tournament_weeks
+        WHERE ends_at<now() AND (status='open' OR EXISTS
+          (SELECT 1 FROM tournament_prizes p WHERE p.week_key=tournament_weeks.week_key AND p.claimed=FALSE))`);
       for(const r of q.rows)await tournSettleWeek(r.week_key);
     }else{
       for(const wk of Object.values(local.tournWeeks||{}))
-        if(wk.status==='open'&&wk.endsAt<Date.now()&&wk.week_key!==cur.key)await tournSettleWeek(wk.week_key);
+        if(wk.endsAt<Date.now()&&wk.week_key!==cur.key&&
+           (wk.status==='open'||(local.tournPrizes||[]).some(p=>p.week_key===wk.week_key&&!p.claimed)))
+          await tournSettleWeek(wk.week_key);
     }
-  }catch(e){/* settlement retries on next request */}
+  }catch(e){/* settlement retries on next request / interval */}
 }
 async function tournMyPrizes(pid){
-  if(pool){const q=await pool.query(`SELECT id,week_key AS "weekKey",rank,coins,claimed
+  if(pool){const q=await pool.query(`SELECT id,week_key AS "weekKey",rank,coins,claimed,
+        delivered_at,auto_delivered,notified_at
       FROM tournament_prizes WHERE pid=$1 ORDER BY created_at DESC LIMIT 10`,[pid]);
-    return q.rows.map(r=>({id:+r.id,weekKey:r.weekKey,rank:+r.rank,coins:+r.coins,claimed:!!r.claimed}));}
+    return q.rows.map(r=>({id:+r.id,weekKey:r.weekKey,rank:+r.rank,coins:+r.coins,
+      claimed:!!r.claimed,delivered:!!r.claimed,autoDelivered:!!r.auto_delivered,
+      deliveredAt:r.delivered_at?new Date(r.delivered_at).getTime():null,
+      notified:!!r.notified_at}));}
   return (local.tournPrizes||[]).filter(p=>p.pid===pid).slice(-10).reverse()
-    .map(p=>({id:p.id,weekKey:p.week_key,rank:p.rank,coins:p.coins,claimed:!!p.claimed}));
+    .map(p=>({id:p.id,weekKey:p.week_key,rank:p.rank,coins:p.coins,claimed:!!p.claimed,
+      delivered:!!p.claimed,autoDelivered:!!p.autoDelivered,
+      deliveredAt:p.deliveredAt||null,notified:!!p.notified}));
+}
+async function tournPrizeAck(b,req){
+  const pid=clean(b.pid,64);
+  const ids=(Array.isArray(b.ids)?b.ids:[b.id]).map(x=>+x).filter(x=>x>0).slice(0,20);
+  if(!pid||!ids.length)throw Object.assign(new Error('pid/ids required'),{code:400});
+  if(await suspendedCheck(req,pid,b.email))throw Object.assign(new Error('account suspended'),{code:403});
+  if(pool)await pool.query('UPDATE tournament_prizes SET notified_at=COALESCE(notified_at,now()) WHERE pid=$1 AND id=ANY($2::bigint[])',[pid,ids]);
+  else{for(const p of local.tournPrizes||[])if(p.pid===pid&&ids.includes(+p.id))p.notified=true;saveLocal();}
+  return {ok:true,acked:ids.length};
 }
 async function tournStatus(pid){
   await tournLazySettle();
@@ -674,13 +756,20 @@ async function tournStatus(pid){
     if(e){const all=await tournStandings(w.key,500);
       const mine=all.find(r=>r.pid===pid);
       me={entered:true,points:+e.points,races:+e.races,wins:+e.wins,
-        rank:mine?mine.rank:null,disqualified:!!e.disqualified};}
+        rank:mine?mine.rank:null,disqualified:!!e.disqualified,
+        tier:tournTier(e.points).key,qualified:+e.races>=TOURN_QUALIFY_RACES};}
     else me={entered:false,points:0,races:0,wins:0,rank:null};
   }
   const prevKey=omanWeek(w.startsAt-1000).key;
-  const prev=await tournStandings(prevKey,10);
+  const prevInfo=await tournWeekInfo(prevKey);
+  const prev=prevInfo.champions.length?prevInfo.champions:await tournStandings(prevKey,10);
+  const championsPhase=prev.length>0&&Date.now()<prevInfo.championsUntil;
   return {ok:true,weekKey:w.key,startsAt:w.startsAt,endsAt:w.endsAt,serverNow:Date.now(),
-    prizes:TOURN_PRIZES,pointsWin:100,pointsFinish:40,standings:rows,me,
+    prizes:TOURN_PRIZES,pointsWin:60,pointsFinish:25,standings:rows,me,
+    dailyCap:TOURN_DAILY_CAP,pairCap:TOURN_PAIR_CAP,qualifyRaces:TOURN_QUALIFY_RACES,
+    tiers:TOURN_TIERS,autoDelivery:true,
+    phase:championsPhase?'champions':'open',
+    champions:championsPhase?prev:[],championsUntil:prevInfo.championsUntil,
     myPrizes:pid?await tournMyPrizes(pid):[],prevWeekKey:prevKey,prevStandings:prev};
 }
 async function tournEnter(b,req){
@@ -701,28 +790,24 @@ async function tournEnter(b,req){
   return tournStatus(pid);
 }
 async function tournClaim(b,req){
+  // v3.0: prizes auto-deliver; this only acknowledges the in-game notice
+  // (kept so older game versions still receive their coins exactly once).
   const pid=clean(b.pid,64);
   if(!pid)throw Object.assign(new Error('pid required'),{code:400});
   if(await suspendedCheck(req,pid,b.email))throw Object.assign(new Error('account suspended'),{code:403});
   await tournLazySettle();
   let prize=null;
   if(pool){
-    const q=await pool.query(`UPDATE tournament_prizes SET claimed=TRUE,claimed_at=now()
-      WHERE id=(SELECT id FROM tournament_prizes WHERE pid=$1 AND claimed=FALSE ORDER BY created_at ASC LIMIT 1)
+    const q=await pool.query(`UPDATE tournament_prizes SET notified_at=now()
+      WHERE id=(SELECT id FROM tournament_prizes WHERE pid=$1 AND claimed=TRUE AND notified_at IS NULL ORDER BY created_at ASC LIMIT 1)
       RETURNING id,week_key,rank,coins`,[pid]);
     prize=q.rows[0]||null;
-    if(prize){
-      // credit server-side coin balance too (player row may not exist yet for guests)
-      await pool.query('UPDATE players SET coins=coins+$1,updated_at=now() WHERE pid=$2',[prize.coins,pid]).catch(()=>{});
-    }
   }else{
-    prize=(local.tournPrizes||[]).find(p=>p.pid===pid&&!p.claimed)||null;
-    if(prize){prize.claimed=true;prize.claimedAt=Date.now();
-      if(local.players[pid])local.players[pid].coins=(local.players[pid].coins||0)+prize.coins;
-      saveLocal();}
+    prize=(local.tournPrizes||[]).find(p=>p.pid===pid&&p.claimed&&!p.notified)||null;
+    if(prize){prize.notified=true;saveLocal();}
   }
-  if(!prize)throw Object.assign(new Error('no prize to claim'),{code:404});
-  return {ok:true,claimed:true,coins:+prize.coins,rank:+prize.rank,weekKey:prize.week_key};
+  if(!prize)throw Object.assign(new Error('no prize notice'),{code:404});
+  return {ok:true,claimed:true,autoDelivered:true,coins:+prize.coins,rank:+prize.rank,weekKey:prize.week_key};
 }
 async function tournCountedToday(weekKey,pid,oppPid){
   const day=omanDayKey();
@@ -759,7 +844,7 @@ async function tournFinalizeRace(race){
       if(!entry||entry.disqualified)continue;
       const opp=players.find(x=>x.pid!==p.pid);
       const pos=(p===winner)?1:2;
-      let pts=p.finished?(pos===1?100:40)+Math.min(24,race.stage):0;
+      let pts=p.finished?(pos===1?60:25)+Math.min(24,race.stage):0;
       const caps=await tournCountedToday(w.key,p.pid,opp?opp.pid:'');
       const counted=pts>0&&caps.total<TOURN_DAILY_CAP&&caps.pair<TOURN_PAIR_CAP;
       if(!counted)pts=0;
@@ -795,13 +880,21 @@ async function tournAdminData(){
   const w=omanWeek();await tournEnsureWeek(w);
   const prevKey=omanWeek(w.startsAt-1000).key;
   let prizes=[];
-  if(pool){const q=await pool.query(`SELECT id,week_key AS "weekKey",pid,name,rank,coins,claimed
-      FROM tournament_prizes ORDER BY created_at DESC LIMIT 30`);prizes=q.rows;}
+  if(pool){const q=await pool.query(`SELECT id,week_key AS "weekKey",pid,name,rank,coins,claimed,
+        auto_delivered,notified_at,delivered_at
+      FROM tournament_prizes ORDER BY created_at DESC LIMIT 30`);
+    prizes=q.rows.map(r=>({...r,delivered:!!r.claimed,autoDelivered:!!r.auto_delivered,notified:!!r.notified_at}));}
   else prizes=(local.tournPrizes||[]).slice(-30).reverse()
-    .map(p=>({id:p.id,weekKey:p.week_key,pid:p.pid,name:p.name,rank:p.rank,coins:p.coins,claimed:!!p.claimed}));
+    .map(p=>({id:p.id,weekKey:p.week_key,pid:p.pid,name:p.name,rank:p.rank,coins:p.coins,
+      claimed:!!p.claimed,delivered:!!p.claimed,autoDelivered:!!p.autoDelivered,notified:!!p.notified}));
+  const prevInfo=await tournWeekInfo(prevKey);
   return {weekKey:w.key,startsAt:w.startsAt,endsAt:w.endsAt,prizes:TOURN_PRIZES,
+    dailyCap:TOURN_DAILY_CAP,pairCap:TOURN_PAIR_CAP,qualifyRaces:TOURN_QUALIFY_RACES,tiers:TOURN_TIERS,
     standings:await tournStandings(w.key,50),prevWeekKey:prevKey,
-    prevStandings:await tournStandings(prevKey,10),prizeRows:prizes};
+    champions:prevInfo.champions,championsUntil:prevInfo.championsUntil,
+    phase:(prevInfo.champions.length&&Date.now()<prevInfo.championsUntil)?'champions':'open',
+    prevStandings:prevInfo.champions.length?prevInfo.champions:await tournStandings(prevKey,10),
+    prizeRows:prizes};
 }
 
 /* ---------- public pages (Google OAuth homepage + privacy) ---------- */
@@ -1098,6 +1191,11 @@ const server = http.createServer(async (req, res) => {
       try{ return send(res,200,await tournEnter(b,req)); }
       catch(e){ return send(res,e.code||400,{ok:false,error:String(e.message||e)}); }
     }
+    if (url.pathname === '/api/tournament/prize-ack' && req.method === 'POST') {
+      const b=await readBody(req);
+      try{ return send(res,200,await tournPrizeAck(b,req)); }
+      catch(e){ return send(res,e.code||400,{ok:false,error:String(e.message||e)}); }
+    }
     if (url.pathname === '/api/tournament/claim' && req.method === 'POST') {
       const b=await readBody(req);
       try{ return send(res,200,await tournClaim(b,req)); }
@@ -1208,8 +1306,8 @@ const server = http.createServer(async (req, res) => {
         return send(res,200,{ok:true});
       }
       if(url.pathname==='/api/admin/tournament/prize-claimed'&&req.method==='POST'){
-        if(pool)await pool.query('UPDATE tournament_prizes SET claimed=TRUE,claimed_at=now() WHERE id=$1',[+b.id]);
-        else{const pr=(local.tournPrizes||[]).find(x=>x.id===+b.id);if(pr){pr.claimed=true;saveLocal();}}
+        if(pool)await pool.query('UPDATE tournament_prizes SET notified_at=COALESCE(notified_at,now()) WHERE id=$1',[+b.id]);
+        else{const pr=(local.tournPrizes||[]).find(x=>x.id===+b.id);if(pr){pr.notified=true;saveLocal();}}
         return send(res,200,{ok:true});
       }
       if(url.pathname==='/api/admin/announcement'&&req.method==='POST'){
@@ -1304,6 +1402,9 @@ const server = http.createServer(async (req, res) => {
     return send(res, 404, { error: 'not found' });
   } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
 });
-initDb().then(() => server.listen(PORT, () =>
-  console.log('boat-race-server on', PORT, pool ? '(postgres)' : '(local json)')))
+initDb().then(() => server.listen(PORT, () => {
+  console.log('boat-race-server on', PORT, pool ? '(postgres)' : '(local json)');
+  tournLazySettle().catch(()=>{});
+  setInterval(()=>tournLazySettle().catch(()=>{}),60000); // auto-delivery cron while awake
+}))
   .catch(e => { console.error('db init failed', e.message); process.exit(1); });
