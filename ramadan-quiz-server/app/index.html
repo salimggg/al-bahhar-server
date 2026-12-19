@@ -1,0 +1,211 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>أسئلة رمضان</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--em:#0b6b4f;--em2:#0e8a64;--gold:#d9a441;--gold2:#f3c96b;--cream:#fff8e9;--ink:#17352b;--mut:#5c7268;--card:#fff;--red:#d9534f;--u:clamp(13px,3.9vw,17px)}
+html,body{margin:0;padding:0;background:linear-gradient(180deg,#e7f6ee,#fff8e9 45%,#fff3d9);color:var(--ink);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:var(--u)}
+body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 92px}
+header{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--em),var(--em2) 60%,#12a37a);color:#fff;border-radius:26px;padding:20px 18px 18px;box-shadow:0 10px 28px rgba(11,107,79,.28)}
+header:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 88% 12%,rgba(243,201,107,.55),transparent 34%),radial-gradient(circle at 8% 95%,rgba(255,255,255,.22),transparent 30%)}
+header>*{position:relative}
+.hrow{display:flex;align-items:center;gap:12px}
+.moon{font-size:2.6em;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+h1{margin:0;font-size:1.85em;letter-spacing:.2px}
+.sub{opacity:.93;margin-top:2px;font-size:.95em}
+.lanterns{display:flex;justify-content:space-between;font-size:1.25em;margin-top:8px;opacity:.95}
+.stats{display:flex;gap:8px;margin-top:14px}
+.stat{flex:1;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:16px;padding:8px 6px;text-align:center}
+.stat b{display:block;font-size:1.15em}.stat span{font-size:.78em;opacity:.92}
+.card{background:var(--card);border-radius:22px;padding:16px;margin-top:14px;box-shadow:0 6px 20px rgba(23,53,43,.09);border:1px solid #f0e3c2}
+.card h2{margin:0 0 10px;font-size:1.18em;color:var(--em)}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:15px 14px;font-size:1.05em;font-weight:800;cursor:pointer;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#4a3205;box-shadow:0 6px 16px rgba(217,164,65,.35);margin-top:10px}
+.btn.em{background:linear-gradient(135deg,var(--em),var(--em2));color:#fff;box-shadow:0 6px 16px rgba(11,107,79,.3)}
+.btn.ghost{background:#eef6f1;color:var(--em);box-shadow:none;border:1.5px solid #cfe6da}
+.btn:disabled{opacity:.55}
+input,select,textarea{width:100%;padding:13px;border:1.5px solid #d8e6dd;border-radius:14px;font-size:1em;margin-top:8px;background:#fffdf7;color:var(--ink)}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cat{border:2px solid #eee0bd;background:linear-gradient(180deg,#fffdf4,#fff6df);border-radius:18px;padding:14px 10px;text-align:center;cursor:pointer;font-weight:800}
+.cat .ic{font-size:1.9em;display:block}.cat.sel{border-color:var(--gold);background:#fff0c9}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.livebadge{display:inline-block;background:#e63946;color:#fff;font-weight:900;border-radius:999px;padding:3px 12px;font-size:.82em;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.timerbar{height:12px;background:#eee;border-radius:99px;overflow:hidden;margin:12px 0}
+.timerbar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#e63946);width:100%;transition:width .25s linear}
+.qtext{font-size:1.35em;font-weight:900;line-height:1.55;text-align:center;padding:8px 2px}
+.opt{display:block;width:100%;text-align:start;border:2px solid #dfe9e1;background:#fff;border-radius:16px;padding:15px;font-size:1.08em;font-weight:700;cursor:pointer;margin-top:10px}
+.opt:disabled{color:var(--ink);opacity:1}.opt.sel{border-color:var(--gold);background:#fff3d3}
+.opt.right{border-color:var(--em2);background:#dcf5e9}
+.opt.wrong{border-color:var(--red);background:#fde3e1}
+.explain{background:#eef8f2;border-inline-start:5px solid var(--em2);border-radius:12px;padding:12px;margin-top:12px;line-height:1.6}
+.lb{display:flex;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid #f1e8d2}
+.lb:last-child{border:0}.rank{width:38px;height:38px;border-radius:50%;background:#f3e5bd;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+.lb.me{background:#fff3d3;border-radius:14px}
+nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.96);border-top:1px solid #eee0bd;display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:9}
+nav button{flex:1;border:0;background:none;font-size:.82em;font-weight:800;color:var(--mut);cursor:pointer;padding:6px 2px;border-radius:12px}
+nav button .ic{display:block;font-size:1.55em}nav button.on{color:var(--em);background:#e7f6ee}
+.hidden{display:none!important}.mut{color:var(--mut);font-size:.9em}.center{text-align:center}
+.code{font-size:2em;font-weight:900;letter-spacing:4px;text-align:center;color:var(--em);direction:ltr}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;z-index:50;max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.pl{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #f1e8d2}
+.ver{text-align:center;color:var(--mut);font-size:.78em;margin-top:16px}
+[dir=ltr] .opt{text-align:left}
+</style></head><body><div class="wrap">
+<header><div class="hrow"><div class="moon">🌙</div><div>
+<h1 id="appTitle">أسئلة رمضان</h1><div class="sub" id="appSub">مسابقة مباشرة مع لاعبين حقيقيين</div></div>
+<button id="langBtn" style="margin-inline-start:auto;border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:12px;padding:9px 13px;font-weight:900;cursor:pointer">EN</button></div>
+<div class="lanterns"><span>🏮</span><span>⭐</span><span>🕌</span><span>⭐</span><span>🏮</span></div>
+<div class="stats">
+<div class="stat"><b id="stPoints">0</b><span data-i="points">نقاطي</span></div>
+<div class="stat"><b id="stCoins">0 🪙</b><span data-i="coins">عملات</span></div>
+<div class="stat"><b id="stGems">0 💎</b><span data-i="gems">جواهر</span></div>
+<div class="stat"><b id="stOnline">–</b><span data-i="online">متصل الآن</span></div></div></header>
+
+<section id="scr-auth" class="card"><h2 data-i="welcome">أهلاً بك 🌙</h2>
+<div class="mut" data-i="authHint">سجّل دخولك لتلعب مباشرة وتحفظ نقاطك وجوائزك</div>
+<input id="inName" autocomplete="name"><input id="inEmail" type="email" autocomplete="email">
+<input id="inPass" type="password" autocomplete="current-password">
+<button class="btn em" id="btnLogin"></button>
+<button class="btn" id="btnRegister"></button>
+<button class="btn ghost" id="btnGoogle"></button>
+<button class="btn ghost" id="btnGuest"></button></section>
+
+<section id="scr-home" class="hidden">
+<div class="card center"><span class="livebadge" data-i="liveNow">🔴 مباشر الآن</span>
+<h2 style="margin-top:10px" data-i="liveTitle">مسابقة رمضان المباشرة</h2>
+<div class="mut" id="liveInfo"></div>
+<button class="btn" id="btnLive"></button>
+<div class="row"><button class="btn em" id="btnCreate"></button>
+<button class="btn ghost" id="btnDaily"></button></div></div>
+<div class="card"><h2 data-i="joinCode">انضم برمز غرفة</h2>
+<div class="row"><input id="inCode" maxlength="6" style="text-transform:uppercase;text-align:center;font-weight:900;letter-spacing:3px">
+<button class="btn em" id="btnJoin" style="flex:.7"></button></div></div>
+<div class="card"><h2 data-i="cats">اختر القسم</h2><div class="cats" id="cats"></div></div>
+<div class="card"><h2 data-i="prizes">🏆 الجوائز</h2><div id="prizeTxt" class="mut" style="line-height:1.7"></div></div>
+</section>
+
+<section id="scr-room" class="hidden"><div class="card">
+<div class="center"><span class="livebadge" id="roomBadge">🔴</span>
+<div class="code" id="roomCode"></div><div class="mut" id="roomInfo"></div></div>
+<div id="roomPlayers"></div>
+<button class="btn em hidden" id="btnStart"></button>
+<button class="btn ghost" id="btnLeave"></button></div></section>
+
+<section id="scr-quiz" class="hidden"><div class="card">
+<div class="row" style="align-items:center"><b id="qNum"></b><span class="livebadge" id="qTimer" style="margin-inline-start:auto"></span></div>
+<div class="timerbar"><i id="qBar"></i></div>
+<div class="qtext" id="qText"></div><div id="qOpts"></div>
+<div class="explain hidden" id="qExplain"></div>
+<div id="qScores" style="margin-top:12px"></div></div></section>
+
+<section id="scr-board" class="hidden"><div class="card"><h2 data-i="board">🏆 صدارة اللاعبين</h2><div id="boardList"></div></div></section>
+
+<section id="scr-admin" class="hidden"><div class="card"><h2>لوحة التحكم</h2>
+<div class="mut">إدارة مخفية — تظهر للمدير فقط</div>
+<div id="adminStats" style="margin:10px 0"></div>
+<input id="aQ" placeholder="نص السؤال"><input id="aOpts" placeholder="الخيارات مفصولة بـ | (4 خيارات)">
+<div class="row"><select id="aCat"><option value="ramadan">رمضان</option><option value="quran">القرآن</option><option value="prophets">الأنبياء</option><option value="general">عام</option></select>
+<select id="aAns"><option value="0">الإجابة 1</option><option value="1">الإجابة 2</option><option value="2">الإجابة 3</option><option value="3">الإجابة 4</option></select></div>
+<input id="aExp" placeholder="الشرح بعد الإجابة">
+<button class="btn em" id="btnAddQ">إضافة سؤال</button>
+<input id="aSched" type="datetime-local"><button class="btn" id="btnSched">جدولة مسابقة مباشرة</button>
+<input id="aEmail" placeholder="بريد لاعب للإيقاف/الإلغاء">
+<div class="row"><button class="btn ghost" id="btnSuspend">إيقاف</button><button class="btn ghost" id="btnUnsuspend">إلغاء الإيقاف</button></div>
+<div id="adminQs" style="margin-top:12px"></div></div></section>
+
+<div class="ver">أسئلة رمضان 1.0 🌙</div></div>
+<nav id="nav" class="hidden">
+<button data-scr="home" class="on"><span class="ic">🏠</span><span data-i="home">الرئيسية</span></button>
+<button data-scr="board"><span class="ic">🏆</span><span data-i="boardNav">الصدارة</span></button>
+<button data-scr="admin" id="navAdmin" class="hidden"><span class="ic">🛠️</span>الإدارة</button>
+<button id="navOut"><span class="ic">🚪</span><span data-i="out">خروج</span></button></nav>
+<script>
+const API=(location.protocol.startsWith('http')?location.origin:'https://ramadan-quiz-server.onrender.com');
+let lang=localStorage.getItem('rq_lang')||'ar';
+let me=JSON.parse(localStorage.getItem('rq_me')||'null');
+let token=localStorage.getItem('rq_token')||'';
+let cat='all',room=null,pollT=null,answeredFor=-1,AC=null;
+const T={ar:{title:'أسئلة رمضان',sub:'مسابقة مباشرة مع لاعبين حقيقيين',points:'نقاطي',coins:'عملات',gems:'جواهر',online:'متصل الآن',welcome:'أهلاً بك 🌙',authHint:'سجّل دخولك لتلعب مباشرة وتحفظ نقاطك وجوائزك',name:'اسمك',email:'البريد الإلكتروني',pass:'كلمة المرور',login:'تسجيل الدخول',register:'إنشاء حساب',google:'الدخول بـ Google',guest:'العب كضيف',liveNow:'🔴 مباشر الآن',liveTitle:'مسابقة رمضان المباشرة',liveBtn:'ادخل المسابقة المباشرة ▶',create:'أنشئ غرفة خاصة',daily:'تحدي اليوم 📅',joinCode:'انضم برمز غرفة',join:'انضم',cats:'اختر القسم',prizes:'🏆 الجوائز',prizeTxt:'الفائز بالمسابقة المباشرة: 500 عملة + 5 جواهر 💎<br>الثاني: 300 عملة • الثالث: 200 عملة<br>كل إجابة صحيحة سريعة = نقاط أكثر ⚡',board:'🏆 صدارة اللاعبين',boardNav:'الصدارة',home:'الرئيسية',out:'خروج',start:'ابدأ المسابقة ▶',leave:'مغادرة الغرفة',waiting:'بانتظار بدء المسابقة… شارك الرمز مع أصدقائك',players:'لاعب',q:'السؤال',of:'من',correct:'أحسنت! ✅',wrong:'إجابة خاطئة',timeUp:'انتهى الوقت ⏰',finished:'انتهت المسابقة 🏆',youWon:'مبروك! فزت 🎉',catAll:'الكل',catRamadan:'رمضان',catQuran:'القرآن الكريم',catProphets:'الأنبياء',catGeneral:'معلومات عامة',nextIn:'السؤال التالي بعد',sec:'ثانية',err:'حدث خطأ، حاول مرة أخرى',needLogin:'سجّل دخولك أولاً'},
+en:{title:'Ramadan Quiz',sub:'Live quiz with real players',points:'My points',coins:'Coins',gems:'Gems',online:'Online now',welcome:'Welcome 🌙',authHint:'Sign in to play live and keep points & prizes',name:'Your name',email:'Email',pass:'Password',login:'Sign in',register:'Create account',google:'Continue with Google',guest:'Play as guest',liveNow:'🔴 LIVE NOW',liveTitle:'Live Ramadan Quiz',liveBtn:'Join live quiz ▶',create:'Create private room',daily:'Daily challenge 📅',joinCode:'Join with room code',join:'Join',cats:'Choose category',prizes:'🏆 Prizes',prizeTxt:'Live quiz winner: 500 coins + 5 gems 💎<br>2nd: 300 coins • 3rd: 200 coins<br>Faster correct answer = more points ⚡',board:'🏆 Leaderboard',boardNav:'Leaders',home:'Home',out:'Sign out',start:'Start quiz ▶',leave:'Leave room',waiting:'Waiting to start… share the code with friends',players:'players',q:'Question',of:'of',correct:'Correct! ✅',wrong:'Wrong answer',timeUp:'Time up ⏰',finished:'Quiz finished 🏆',youWon:'Congratulations! You won 🎉',catAll:'All',catRamadan:'Ramadan',catQuran:'Quran',catProphets:'Prophets',catGeneral:'General',nextIn:'Next question in',sec:'s',err:'Something went wrong, try again',needLogin:'Sign in first'}};
+const t=k=>T[lang][k]||k;
+const $=id=>document.getElementById(id);
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
+function beep(f,d){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+(d||.18));o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+(d||.18))}catch(e){}}
+async function api(path,body){const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||t('err'));return j}
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+$('appTitle').textContent=t('title');$('appSub').textContent=t('sub');$('langBtn').textContent=lang==='ar'?'EN':'عربي';
+document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+$('inName').placeholder=t('name');$('inEmail').placeholder=t('email');$('inPass').placeholder=t('pass');
+$('btnLogin').textContent=t('login');$('btnRegister').textContent=t('register');$('btnGoogle').textContent=t('google');$('btnGuest').textContent=t('guest');
+$('btnLive').textContent=t('liveBtn');$('btnCreate').textContent=t('create');$('btnDaily').textContent=t('daily');$('btnJoin').textContent=t('join');
+$('btnStart').textContent=t('start');$('btnLeave').textContent=t('leave');$('prizeTxt').innerHTML=t('prizeTxt');renderCats()}
+function renderCats(){const cs=[['all','🌙','catAll'],['ramadan','🏮','catRamadan'],['quran','📖','catQuran'],['prophets','🕌','catProphets'],['general','⭐','catGeneral']];
+$('cats').innerHTML=cs.map(c=>`<div class="cat ${cat===c[0]?'sel':''}" data-cat="${c[0]}"><span class="ic">${c[1]}</span>${t(c[2])}</div>`).join('');
+document.querySelectorAll('.cat').forEach(e=>e.onclick=()=>{cat=e.dataset.cat;beep(660);renderCats()})}
+function show(scr){['auth','home','room','quiz','board','admin'].forEach(s=>$('scr-'+s).classList.toggle('hidden',s!==scr));
+document.querySelectorAll('nav button[data-scr]').forEach(b=>b.classList.toggle('on',b.dataset.scr===scr));window.scrollTo(0,0)}
+function saveMe(){localStorage.setItem('rq_me',JSON.stringify(me));localStorage.setItem('rq_token',token);renderStats()}
+function renderStats(){if(!me)return;$('stPoints').textContent=me.points||0;$('stCoins').textContent=(me.coins||0)+' 🪙';$('stGems').textContent=(me.gems||0)+' 💎';
+$('navAdmin').classList.toggle('hidden',!me.isAdmin)}
+async function refreshMe(){try{const j=await api('/api/me');me=j.me;$('stOnline').textContent=j.online;$('liveInfo').textContent=j.schedule?(lang==='ar'?'المسابقة القادمة: ':'Next quiz: ')+new Date(j.schedule).toLocaleString(lang==='ar'?'ar':'en'):(lang==='ar'?'ادخل الآن والعب مع لاعبين حقيقيين':'Join now and play with real players');saveMe()}catch(e){}}
+async function auth(mode){try{const j=await api('/api/auth/'+mode,{name:$('inName').value,email:$('inEmail').value,password:$('inPass').value});
+me=j.me;token=j.token;saveMe();$('nav').classList.remove('hidden');show('home');refreshMe();beep(880,.25)}catch(e){toast(e.message)}}
+$('btnLogin').onclick=()=>auth('login');$('btnRegister').onclick=()=>auth('register');
+$('btnGuest').onclick=()=>auth('guest');
+$('btnGoogle').onclick=()=>{const url=API+'/api/auth/google?app='+(location.protocol.startsWith('http')?'web':'android');
+if(window.AndroidBridge)AndroidBridge.openExternal(url);else location.href=url};
+window.handleGoogleSession=async s=>{token=s;try{const j=await api('/api/me');me=j.me;saveMe();$('nav').classList.remove('hidden');show('home')}catch(e){toast(t('err'))}};
+$('langBtn').onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('rq_lang',lang);applyLang()};
+document.querySelectorAll('nav button[data-scr]').forEach(b=>b.onclick=()=>{show(b.dataset.scr);if(b.dataset.scr==='board')loadBoard();if(b.dataset.scr==='admin')loadAdmin();if(b.dataset.scr==='home')refreshMe()});
+$('navOut').onclick=()=>{me=null;token='';localStorage.removeItem('rq_me');localStorage.removeItem('rq_token');$('nav').classList.add('hidden');show('auth')};
+async function enterRoom(code){room=code;answeredFor=-1;show('room');poll()}
+$('btnLive').onclick=async()=>{try{const j=await api('/api/room/live',{cat});enterRoom(j.code);beep(990,.25)}catch(e){toast(e.message)}};
+$('btnCreate').onclick=async()=>{try{const j=await api('/api/room/create',{cat});enterRoom(j.code)}catch(e){toast(e.message)}};
+$('btnDaily').onclick=async()=>{try{const j=await api('/api/room/daily',{cat});enterRoom(j.code)}catch(e){toast(e.message)}};
+$('btnJoin').onclick=async()=>{try{const j=await api('/api/room/join',{code:$('inCode').value.trim().toUpperCase()});enterRoom(j.code)}catch(e){toast(e.message)}};
+$('btnStart').onclick=async()=>{try{await api('/api/room/start',{code:room});beep(880,.3);poll()}catch(e){toast(e.message)}};
+$('btnLeave').onclick=()=>{clearTimeout(pollT);room=null;show('home');refreshMe()};
+async function poll(){if(!room)return;try{const j=await api('/api/room/state?code='+room);renderRoom(j)}catch(e){toast(e.message);room=null;show('home');return}
+pollT=setTimeout(poll,1000)}
+function renderRoom(j){const r=j.room;
+if(r.phase==='lobby'){show('room');$('roomCode').textContent=r.code;$('roomBadge').textContent=t('liveNow');
+$('roomInfo').textContent=t('waiting')+' • '+r.players.length+' '+t('players');
+$('roomPlayers').innerHTML=r.players.map(p=>`<div class="pl"><span>🌙 ${p.name}</span><b>${p.score}</b></div>`).join('');
+$('btnStart').classList.toggle('hidden',!r.isHost);return}
+show('quiz');
+if(r.phase==='done'){ $('qNum').textContent=t('finished');$('qTimer').textContent='🏆';$('qBar').style.width='0';
+const win=r.players[0];$('qText').innerHTML=(win&&me&&win.name===me.name?t('youWon')+'<br>':'')+'🏆 '+(win?win.name:'');
+$('qOpts').innerHTML='';$('qExplain').classList.add('hidden');
+$('qScores').innerHTML=r.players.map((p,i)=>`<div class="lb ${me&&p.name===me.name?'me':''}"><div class="rank">${['🥇','🥈','🥉'][i]||i+1}</div><b>${p.name}</b><span style="margin-inline-start:auto">${p.score}</span></div>`).join('')
++`<button class="btn em" onclick="document.getElementById('btnLeave').click()">${t('home')}</button>`;
+if(r.prize&&!renderRoom._prize){renderRoom._prize=1;toast('🎁 +'+r.prize.coins+' 🪙 +'+r.prize.gems+' 💎');beep(1175,.4);refreshMe()}
+return}
+const q=r.question;$('qNum').textContent=t('q')+' '+(r.qIndex+1)+' '+t('of')+' '+r.total;
+const remain=Math.max(0,Math.ceil((r.phaseEndsAt-Date.now())/1000));
+$('qTimer').textContent=(r.phase==='question'?'⏰ ':'')+remain+' '+t('sec');
+$('qBar').style.width=(r.phase==='question'?remain/15*100:remain/5*100)+'%';
+$('qText').textContent=lang==='ar'?q.q:q.qEn;
+$('qOpts').innerHTML=q.options.map((o,i)=>{let cls='opt';if(r.myAnswer===i)cls+=' sel';
+if(r.phase==='reveal'){if(i===q.answer)cls+=' right';else if(r.myAnswer===i)cls+=' wrong'}
+return `<button class="${cls}" data-i="${i}" ${r.phase!=='question'||r.myAnswer!=null?'disabled':''}>${lang==='ar'?o:q.optionsEn[i]}</button>`}).join('');
+document.querySelectorAll('#qOpts .opt').forEach(b=>b.onclick=async()=>{try{const j=await api('/api/room/answer',{code:room,qIndex:r.qIndex,choice:+b.dataset.i});beep(j.correct?990:330,.25);poll()}catch(e){toast(e.message)}});
+if(r.phase==='reveal'){$('qExplain').classList.remove('hidden');
+$('qExplain').innerHTML=(r.myAnswer===q.answer?t('correct'):r.myAnswer==null?t('timeUp'):t('wrong'))+'<br>'+(lang==='ar'?q.explain:q.explainEn)}
+else $('qExplain').classList.add('hidden');
+$('qScores').innerHTML=r.players.map(p=>`<div class="pl"><span>🌙 ${p.name}</span><b>${p.score}</b></div>`).join('')}
+async function loadBoard(){try{const j=await api('/api/leaderboard');
+$('boardList').innerHTML=j.board.map((p,i)=>`<div class="lb ${me&&p.name===me.name?'me':''}"><div class="rank">${['🥇','🥈','🥉'][i]||i+1}</div><div><b>${p.name}</b><div class="mut">${p.wins} 🏆</div></div><b style="margin-inline-start:auto">${p.points}</b></div>`).join('')||'<div class="mut center">—</div>'}catch(e){toast(e.message)}}
+async function loadAdmin(){try{const j=await api('/api/admin/overview');
+$('adminStats').innerHTML=`اللاعبون: <b>${j.players}</b> • الأسئلة: <b>${j.questions.length}</b> • الغرف: <b>${j.rooms}</b>`;
+$('adminQs').innerHTML=j.questions.slice(-15).reverse().map(q=>`<div class="pl"><span>${q.q}</span><button data-del="${q.id}" style="border:0;background:#fde3e1;border-radius:9px;padding:6px 10px;cursor:pointer">حذف</button></div>`).join('');
+document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('/api/admin/question/delete',{id:b.dataset.del});loadAdmin()})}catch(e){toast(e.message)}}
+$('btnAddQ').onclick=async()=>{try{await api('/api/admin/question',{q:$('aQ').value,options:$('aOpts').value.split('|').map(s=>s.trim()),cat:$('aCat').value,answer:+$('aAns').value,explain:$('aExp').value});toast('✅');loadAdmin()}catch(e){toast(e.message)}};
+$('btnSched').onclick=async()=>{try{await api('/api/admin/schedule',{at:new Date($('aSched').value).getTime()});toast('✅')}catch(e){toast(e.message)}};
+$('btnSuspend').onclick=async()=>{try{await api('/api/admin/suspend',{email:$('aEmail').value,suspend:true});toast('✅')}catch(e){toast(e.message)}};
+$('btnUnsuspend').onclick=async()=>{try{await api('/api/admin/suspend',{email:$('aEmail').value,suspend:false});toast('✅')}catch(e){toast(e.message)}};
+applyLang();
+const qs=new URLSearchParams(location.search);
+if(qs.get('session')){token=qs.get('session');history.replaceState({},'',location.pathname)}
+if(me&&token){$('nav').classList.remove('hidden');show('home');renderStats();refreshMe()}else show('auth');
+setInterval(()=>{if(me&&!room)refreshMe()},30000);
+</script></body></html>
