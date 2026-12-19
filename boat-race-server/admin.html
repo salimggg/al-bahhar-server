@@ -76,6 +76,11 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #bae6fd;border-ra
     <section class="card"><h2>المشتريات · Purchases</h2><div class="tablewrap"><table><thead><tr>
       <th>اللاعب</th><th>المنتج</th><th>العملات</th></tr></thead><tbody id="purchases"></tbody></table></div></section>
 
+    <section class="card"><h2>🏆 البطولة الأسبوعية · Weekly Tournament</h2>
+      <div id="tournament" class="muted">—</div>
+      <p><button id="settleTourn" class="warn">إنهاء الأسبوع الماضي وتوزيع الجوائز · Settle last week &amp; award prizes</button></p>
+    </section>
+
     <section class="card"><h2>الإعلان والإعدادات · Announcement & Settings</h2>
       <label>إعلان يظهر للاعبين في الرئيسية</label>
       <textarea id="announcement" rows="3" maxlength="160" placeholder="اكتب الإعلان هنا…"></textarea>
@@ -139,6 +144,14 @@ function render(){
     ' <button class="secondary" data-act="dismissreport" data-id="'+esc(r.id)+'">حذف البلاغ</button></p>').join('')||'لا بلاغات';
   $('purchases').innerHTML=data.purchases.filter(match).map(p=>'<tr><td>'+esc(p.pid)+'</td><td>'+esc(p.product)+
     '</td><td>'+esc(p.coins)+'</td></tr>').join('')||empty(3);
+  const tn=data.tournament;
+  $('tournament').innerHTML=tn?('<b>الأسبوع الحالي · This week: '+esc(tn.weekKey)+'</b> (الاثنين–الأحد عُمان · Mon–Sun Oman)<br>'+
+    ((tn.standings||[]).map(r=>'#'+r.rank+' '+esc(r.name)+' — '+r.points+' نقطة · فوز '+r.wins+'/'+r.races+
+      ' <button class="danger" data-act="tourndq" data-pid="'+esc(r.pid)+'">استبعاد</button>'+
+      ' <button data-act="tournpts" data-pid="'+esc(r.pid)+'">نقاط ±</button>').join('<br>')||'لا مشاركين بعد')+
+    '<br><b>أبطال الأسبوع الماضي · Last week:</b> '+((tn.prevStandings||[]).map(r=>'#'+r.rank+' '+esc(r.name)+' ('+r.points+')').join(' · ')||'—')+
+    '<br><b>الجوائز · Prizes:</b><br>'+((tn.prizeRows||[]).map(r=>esc(r.weekKey)+' #'+r.rank+' '+esc(r.name||r.pid)+' 🪙'+r.coins+' '+(r.claimed?'✓ مستلمة':'⏳ بانتظار الاستلام')).join('<br>')||'لا جوائز بعد'))
+    :'لا بيانات بطولة';
   if(document.activeElement!==$('announcement'))$('announcement').value=data.announcement||'';
   $('settings').innerHTML='الخادم: يعمل · Server: live<br>قاعدة البيانات: '+esc(status.db||'—')+
     '<br>دخول Google: '+(status.googleConfigured?'مضبوط':'غير مضبوط')+
@@ -180,6 +193,13 @@ document.addEventListener('click',async e=>{
       await api('/api/admin/results/remove',{id:b.dataset.id||undefined,nonce:b.dataset.nonce||undefined});
     }else if(b.dataset.act==='dismiss'){
       await api('/api/admin/suspicious/dismiss',{id:+b.dataset.id});
+    }else if(b.dataset.act==='tourndq'){
+      if(!confirm('استبعاد هذا اللاعب من بطولة هذا الأسبوع؟'))return;
+      await api('/api/admin/tournament/disqualify',{pid:b.dataset.pid,disqualified:true});
+    }else if(b.dataset.act==='tournpts'){
+      const v=prompt('كم نقطة؟ موجب للإضافة وسالب للخصم');if(v===null)return;
+      const delta=parseInt(v,10);if(!delta)return toast('اكتب رقماً صحيحاً');
+      await api('/api/admin/tournament/points',{pid:b.dataset.pid,delta});
     }else if(b.dataset.act==='dismissreport'){
       await api('/api/admin/chat-reports/dismiss',{id:+b.dataset.id});
     }
@@ -189,6 +209,8 @@ document.addEventListener('click',async e=>{
 $('search').addEventListener('input',render);
 $('clearSearch').onclick=()=>{$('search').value='';render();};
 $('refreshBtn').onclick=load;
+$('settleTourn').onclick=async()=>{if(!confirm('توزيع جوائز الأسبوع الماضي الآن؟'))return;
+  try{await api('/api/admin/tournament/settle',{});toast('تم توزيع الجوائز ✅');load();}catch(e){toast(e.message);}};
 $('saveAnnouncement').onclick=async()=>{try{await api('/api/admin/announcement',{text:$('announcement').value});toast('تم حفظ الإعلان ✅');load();}catch(e){toast(e.message);}};
 $('clearAnnouncement').onclick=async()=>{try{await api('/api/admin/announcement',{text:''});toast('تم حذف الإعلان');load();}catch(e){toast(e.message);}};
 $('logoutBtn').onclick=async()=>{try{await api('/api/auth/logout',{});}catch(e){}

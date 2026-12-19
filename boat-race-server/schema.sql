@@ -112,3 +112,54 @@ CREATE TABLE IF NOT EXISTS chat_reports (
   reported_pid TEXT, reported_name TEXT, reason TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v2.9 weekly online tournament (Mon-Sun Oman time), separate tables, players preserved
+CREATE TABLE IF NOT EXISTS tournament_weeks (
+  week_key TEXT PRIMARY KEY,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  settled_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS tournament_entries (
+  week_key TEXT NOT NULL,
+  pid TEXT NOT NULL,
+  name TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  points INTEGER NOT NULL DEFAULT 0,
+  races INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  best_time REAL,
+  disqualified BOOLEAN NOT NULL DEFAULT FALSE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (week_key, pid)
+);
+CREATE TABLE IF NOT EXISTS tournament_races (
+  id BIGSERIAL PRIMARY KEY,
+  week_key TEXT NOT NULL,
+  code TEXT NOT NULL,
+  pid TEXT NOT NULL,
+  opponent_pid TEXT DEFAULT '',
+  stage INTEGER NOT NULL DEFAULT 1,
+  position INTEGER NOT NULL DEFAULT 2,
+  time_seconds REAL,
+  points INTEGER NOT NULL DEFAULT 0,
+  counted BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (code, pid)
+);
+CREATE INDEX IF NOT EXISTS idx_tourn_races_week_pid ON tournament_races(week_key, pid);
+CREATE TABLE IF NOT EXISTS tournament_prizes (
+  id BIGSERIAL PRIMARY KEY,
+  week_key TEXT NOT NULL,
+  pid TEXT NOT NULL,
+  name TEXT DEFAULT '',
+  rank INTEGER NOT NULL,
+  coins INTEGER NOT NULL,
+  claimed BOOLEAN NOT NULL DEFAULT FALSE,
+  claimed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (week_key, pid)
+);
