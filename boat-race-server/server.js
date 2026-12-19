@@ -522,6 +522,16 @@ function sendHtml(res, html) {
     'Cache-Control': 'public, max-age=3600' });
   res.end(html);
 }
+/* iPhone/web playable game at /app/ (same account, online, admin rules) */
+let appHtmlCache = null;
+function sendApp(res) {
+  try {
+    if (!appHtmlCache) appHtmlCache = fs.readFileSync(path.join(__dirname, 'app', 'index.html'), 'utf8');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache' });
+    res.end(appHtmlCache);
+  } catch (e) { send(res, 404, { error: 'app not found' }); }
+}
 const SUPPORT_EMAIL = (process.env.SUPPORT_EMAIL || '').trim();
 const supportLine = SUPPORT_EMAIL
   ? `<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`
@@ -540,6 +550,8 @@ function homePage() {
 <div style="text-align:center;font-size:3.2rem">🚤</div>
 <h1 style="text-align:center">سباق البحار</h1>
 <p style="text-align:center"><span class="badge">بدون إعلانات نهائياً · No ads</span></p>
+<p style="text-align:center"><a href="/app/" style="display:inline-block;background:linear-gradient(180deg,#ffb62e,#ff8a00);color:#fff;font-weight:800;font-size:1.3rem;border-radius:16px;padding:14px 42px;text-decoration:none;box-shadow:0 5px 0 #d96f00">🚤 العب الآن · Play now</a></p>
+<p style="text-align:center">على الآيفون والآيباد والمتصفح مباشرة، دون تنزيل · On iPhone, iPad and browser, no download</p>
 <div class="card"><p>لعبة سباق قوارب أونلاين بالعربية والإنجليزية: ٦ قوارب، ٢٤ مرحلة في ٤ خرائط بحرية فاتحة، سباق مباشر مع لاعبين حقيقيين، صدارة، مهام يومية، وتطوير للقوارب بالعملات التي تربحها باللعب. التنزيل مجاني، والشراء اختياري للعملات فقط.</p>
 <p>سجّل دخولك بحساب Google أو بالإيميل لحفظ تقدمك وعملاتك وقواربك على كل أجهزتك.</p>
 <p>الدعم والتواصل: ${supportLine}</p>
@@ -592,6 +604,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/' && req.method === 'GET') return sendHtml(res, homePage());
     if (url.pathname === '/privacy' && req.method === 'GET') return sendHtml(res, privacyPage());
+    if ((url.pathname === '/app' || url.pathname === '/app/' || url.pathname === '/app/index.html') && req.method === 'GET') return sendApp(res);
     if (url.pathname === '/health')
       return send(res, 200, { ok: true, db: pool ? 'postgres' : 'local-json',
         players: pool ? undefined : Object.keys(local.players).length });
@@ -618,7 +631,7 @@ const server = http.createServer(async (req, res) => {
       const clientId=(process.env.GOOGLE_CLIENT_ID||'').split(',')[0].trim();
       if(!clientId||!process.env.GOOGLE_CLIENT_SECRET) return send(res,503,{error:'google oauth not configured'});
       const state=crypto.randomBytes(24).toString('hex');
-      oauthStates.set(state,Date.now()+10*60*1000);
+      oauthStates.set(state,{exp:Date.now()+10*60*1000,web:url.searchParams.get('return')==='web'});
       const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
       const q=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',
         scope:'openid email profile',state,prompt:'select_account'});
@@ -627,7 +640,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/auth/google/callback' && req.method === 'GET') {
       try{
         const state=url.searchParams.get('state')||'',code=url.searchParams.get('code')||'';
-        if(!oauthStates.has(state)||oauthStates.get(state)<Date.now())throw new Error('bad oauth state');
+        const st=oauthStates.get(state);
+        if(!st||st.exp<Date.now())throw new Error('bad oauth state');
         oauthStates.delete(state);
         const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
         const tr=await fetch('https://oauth2.googleapis.com/token',{method:'POST',
@@ -637,7 +651,9 @@ const server = http.createServer(async (req, res) => {
         const td=await tr.json();if(!tr.ok||!td.id_token)throw new Error('google token exchange failed');
         const payload=await verifyGoogleIdToken(td.id_token);
         const a=await googleAccount(payload,'');
-        res.writeHead(302,{Location:'boatrace://auth?session='+encodeURIComponent(a.session)});return res.end();
+        const dest=st.web?('/app/?session='+encodeURIComponent(a.session))
+          :('boatrace://auth?session='+encodeURIComponent(a.session));
+        res.writeHead(302,{Location:dest});return res.end();
       }catch(e){ return send(res,401,{error:String(e.message||e)}); }
     }
     if (url.pathname === '/api/auth/me' && req.method === 'GET') {
