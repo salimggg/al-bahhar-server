@@ -77,3 +77,19 @@ CREATE TABLE IF NOT EXISTS suspicious_results (
   id BIGSERIAL PRIMARY KEY, pid TEXT, email TEXT, stage INTEGER, time_seconds REAL,
   reason TEXT, payload JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v2.1 Google sign-in, sessions, announcement
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'email';
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  pid TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS game_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

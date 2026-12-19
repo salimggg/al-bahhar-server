@@ -16,3 +16,10 @@
 
 ## محلياً للتجربة
 `node server.js` بدون DATABASE_URL يستخدم `local-db.json`.
+
+## دخول Google ولوحة المدير وبحث السباق (2.1)
+- متغيرات Render فقط: `DATABASE_URL`, `ADMIN_EMAIL` (بريد المدير), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, واختياري `PUBLIC_BASE_URL` و`GOOGLE_REDIRECT_URI`.
+- في Google Cloud Console: OAuth client نوع Web application، وAuthorized redirect URI هو `https://<render-service>/api/auth/google/callback`.
+- اللاعب يضغط «الدخول بحساب Google» فيختار Gmail من هاتفه، ثم يعود للعبة عبر `boatrace://auth` دون كتابة كلمة سر Gmail داخل اللعبة.
+- لوحة المدير تظهر فقط إذا كان البريد الموثق هو `ADMIN_EMAIL` أو دور الحساب admin، وكل `/api/admin/*` يتحقق من جلسة المدير في الخادم.
+- بحث السباق: `POST /api/matchmaking/find` يطابق حسب المرحلة والمستوى ثم تبدأ اللعبة السباق مباشرة دون غرفة انتظار.

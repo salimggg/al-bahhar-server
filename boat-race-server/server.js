@@ -15,7 +15,7 @@ if (process.env.DATABASE_URL) {
     ssl: { rejectUnauthorized: false } });
 }
 const DB_FILE = path.join(__dirname, 'local-db.json');
-let local = { players: {}, results: [], rooms: {}, accounts: {}, suspicious: [], nonces: {} };
+let local = { players: {}, results: [], rooms: {}, accounts: {}, suspicious: [], nonces: {}, sessions: {}, purchases: [], announcement: '', matchQueue: [] };
 if (!pool && fs.existsSync(DB_FILE)) {
   try { local = Object.assign(local, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) {}
 }
@@ -30,7 +30,7 @@ function send(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, { 'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
   res.end(body);
 }
@@ -101,8 +101,10 @@ function validateResult(b){
   if(!b.nonce||String(b.nonce).length<8)return 'missing nonce';
   return null;
 }
+const ADMIN_EMAIL=(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
 async function isAdminAccount(email){
   if(!email)return false;
+  if(ADMIN_EMAIL&&email===ADMIN_EMAIL)return true;
   if(pool){const q=await pool.query('SELECT role FROM accounts WHERE email=$1',[email]);
     return !!(q.rows[0]&&q.rows[0].role==='admin');}
   const a=local.accounts[email];return !!(a&&a.role==='admin');
@@ -193,6 +195,109 @@ async function authAccount(b,register){
   return {email,pid:ex.pid,name:ex.name||''};
 }
 
+
+/* ---------- sessions, Google sign-in, admin panel, matchmaking ---------- */
+function roleFor(email,stored){return (ADMIN_EMAIL&&email===ADMIN_EMAIL)||stored==='admin'?'admin':'player';}
+async function createSession(email,pid){
+  const token=crypto.randomBytes(32).toString('hex');
+  const hash=crypto.createHash('sha256').update(token).digest('hex');
+  const expires=new Date(Date.now()+30*24*3600*1000);
+  if(pool)await pool.query('INSERT INTO sessions(token_hash,email,pid,expires_at) VALUES($1,$2,$3,$4)',[hash,email,pid,expires]);
+  else{local.sessions[hash]={email,pid,expires:expires.getTime()};saveLocal();}
+  return token;
+}
+async function sessionUser(req){
+  const m=String(req.headers.authorization||'').match(/^Bearer\s+(.+)$/);if(!m)return null;
+  const hash=crypto.createHash('sha256').update(m[1]).digest('hex');
+  let sess=null;
+  if(pool){const q=await pool.query('SELECT * FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash]);sess=q.rows[0];}
+  else{sess=local.sessions[hash];if(sess&&sess.expires<Date.now())sess=null;}
+  if(!sess)return null;
+  let acc=null;
+  if(pool){const q=await pool.query('SELECT * FROM accounts WHERE email=$1',[sess.email]);acc=q.rows[0];}
+  else acc=local.accounts[sess.email];
+  if(!acc)return null;
+  return {email:sess.email,pid:sess.pid||acc.pid,name:acc.name||'',role:roleFor(sess.email,acc.role)};
+}
+async function requireAdmin(req,res){
+  const u=await sessionUser(req);
+  if(!u||u.role!=='admin'){send(res,403,{error:'admin only'});return null;}
+  return u;
+}
+let googleCerts=null,googleCertsAt=0;
+async function verifyGoogleIdToken(idToken){
+  const clientIds=(process.env.GOOGLE_CLIENT_ID||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!clientIds.length)throw Object.assign(new Error('google oauth not configured'),{code:503});
+  const parts=String(idToken||'').split('.');if(parts.length!==3)throw Object.assign(new Error('bad google token'),{code:401});
+  const head=JSON.parse(Buffer.from(parts[0],'base64url').toString());
+  const payload=JSON.parse(Buffer.from(parts[1],'base64url').toString());
+  if(head.alg!=='RS256')throw Object.assign(new Error('bad google token alg'),{code:401});
+  if(!googleCerts||Date.now()-googleCertsAt>3600000){
+    const r=await fetch('https://www.googleapis.com/oauth2/v3/certs');
+    if(!r.ok)throw Object.assign(new Error('google certs unavailable'),{code:503});
+    googleCerts=await r.json();googleCertsAt=Date.now();
+  }
+  const jwk=(googleCerts.keys||[]).find(k=>k.kid===head.kid);
+  if(!jwk)throw Object.assign(new Error('google key not found'),{code:401});
+  const key=crypto.createPublicKey({key:jwk,format:'jwk'});
+  const ok=crypto.verify('RSA-SHA256',Buffer.from(parts[0]+'.'+parts[1]),key,Buffer.from(parts[2],'base64url'));
+  if(!ok)throw Object.assign(new Error('bad google signature'),{code:401});
+  if(!['accounts.google.com','https://accounts.google.com'].includes(payload.iss))throw Object.assign(new Error('bad google issuer'),{code:401});
+  if(!clientIds.includes(payload.aud))throw Object.assign(new Error('bad google audience'),{code:401});
+  if(!payload.exp||payload.exp*1000<Date.now())throw Object.assign(new Error('google token expired'),{code:401});
+  if(!payload.email||payload.email_verified!==true&&payload.email_verified!=='true')throw Object.assign(new Error('google email not verified'),{code:401});
+  return payload;
+}
+async function googleAccount(payload,fallbackPid){
+  const email=clean(payload.email,80).trim().toLowerCase(),sub=clean(payload.sub,128),name=clean(payload.name,20);
+  const role=roleFor(email);
+  if(pool){
+    let q=await pool.query('SELECT * FROM accounts WHERE google_sub=$1 OR email=$2',[sub,email]);
+    let acc=q.rows[0];
+    if(!acc){
+      const pid=clean(fallbackPid,64)||('p'+crypto.randomBytes(6).toString('hex'));
+      await pool.query("INSERT INTO accounts(email,pid,name,salt,password_hash,role,google_sub,auth_provider) VALUES($1,$2,$3,'','',$4,$5,'google')",
+        [email,pid,name,role,sub]);
+      acc={email,pid,name,role};
+    }else{
+      await pool.query('UPDATE accounts SET google_sub=$1,auth_provider=$2,role=$3,name=CASE WHEN $4<>\'\' THEN $4 ELSE name END,updated_at=now() WHERE email=$5',
+        [sub,'google',role,name,acc.email]);
+      acc.role=role;if(name)acc.name=name;
+    }
+    const session=await createSession(acc.email,acc.pid);
+    return {email:acc.email,pid:acc.pid,name:acc.name||name,role,session,provider:'google'};
+  }
+  let acc=Object.values(local.accounts).find(a=>a.google_sub===sub)||local.accounts[email];
+  if(!acc){
+    const pid=clean(fallbackPid,64)||('p'+crypto.randomBytes(6).toString('hex'));
+    acc={email,pid,name,salt:'',password_hash:'',role,google_sub:sub,auth_provider:'google'};
+    local.accounts[email]=acc;
+  }else{acc.google_sub=sub;acc.auth_provider='google';acc.role=role;if(name)acc.name=name;}
+  saveLocal();
+  const session=await createSession(acc.email,acc.pid);
+  return {email:acc.email,pid:acc.pid,name:acc.name||name,role,session,provider:'google'};
+}
+const oauthStates=new Map();
+function publicBase(req){return (process.env.PUBLIC_BASE_URL||('https://'+req.headers.host)).replace(/\/$/,'');}
+async function adminOverview(){
+  if(pool){
+    const players=await pool.query(`SELECT p.pid,p.name,p.email,p.coins,p.unlocked_stage AS "unlockedStage",p.boat,p.points,p.wins,p.races,(a.role='admin' OR p.email=$1) AS "isAdmin"
+      FROM players p LEFT JOIN accounts a ON a.email=p.email ORDER BY p.points DESC LIMIT 200`,[ADMIN_EMAIL]);
+    const verified=await pool.query(`SELECT r.id,r.nonce,r.pid,r.stage,r.time_seconds AS time,r.verified,COALESCE(p.name,'') AS name
+      FROM race_results r LEFT JOIN players p ON p.pid=r.pid WHERE r.verified=TRUE ORDER BY r.created_at DESC LIMIT 50`);
+    const suspicious=await pool.query('SELECT id,pid,email,stage,time_seconds AS time,reason FROM suspicious_results ORDER BY created_at DESC LIMIT 50');
+    const rooms=await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms ORDER BY created_at DESC LIMIT 50');
+    const purchases=await pool.query('SELECT id,pid,product_id AS product,coins FROM purchases ORDER BY created_at DESC LIMIT 50');
+    const ann=await pool.query("SELECT value FROM game_settings WHERE key='announcement'");
+    return {players:players.rows,verified:verified.rows,suspicious:suspicious.rows,rooms:rooms.rows,purchases:purchases.rows,
+      announcement:ann.rows[0]?ann.rows[0].value:'',status:{db:'postgres'}};
+  }
+  return {players:Object.values(local.players).map(p=>({...p,isAdmin:roleFor(p.email,(local.accounts[p.email]||{}).role)==='admin'})),
+    verified:local.results.filter(r=>r.verified).slice(-50).reverse().map(r=>({...r,name:(local.players[r.pid]||{}).name||''})),
+    suspicious:local.suspicious.slice(-50).reverse(),
+    rooms:Object.values(local.rooms),purchases:local.purchases||[],announcement:local.announcement||'',status:{db:'local-json'}};
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') return send(res, 204, {});
@@ -207,8 +312,114 @@ const server = http.createServer(async (req, res) => {
     if ((url.pathname === '/api/auth/register' || url.pathname === '/api/auth/login') && req.method === 'POST') {
       const b = await readBody(req);
       try { const a = await authAccount(b, url.pathname.endsWith('register'));
-        return send(res, 200, { ok:true, email:a.email, pid:a.pid, name:a.name }); }
+        const role=roleFor(a.email,a.role),session=await createSession(a.email,a.pid);
+        return send(res, 200, { ok:true, email:a.email, pid:a.pid, name:a.name, role, session, provider:'email' }); }
       catch(e){ return send(res, e.code||400, { error:String(e.message||e) }); }
+    }
+
+    if (url.pathname === '/api/auth/google' && req.method === 'POST') {
+      const b = await readBody(req);
+      try { const payload = await verifyGoogleIdToken(b.idToken);
+        const a = await googleAccount(payload,b.pid);
+        return send(res, 200, { ok:true, ...a }); }
+      catch(e){ return send(res, e.code||401, { error:String(e.message||e) }); }
+    }
+    if (url.pathname === '/api/auth/google/start' && req.method === 'GET') {
+      const clientId=(process.env.GOOGLE_CLIENT_ID||'').split(',')[0].trim();
+      if(!clientId||!process.env.GOOGLE_CLIENT_SECRET) return send(res,503,{error:'google oauth not configured'});
+      const state=crypto.randomBytes(24).toString('hex');
+      oauthStates.set(state,Date.now()+10*60*1000);
+      const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
+      const q=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',
+        scope:'openid email profile',state,prompt:'select_account'});
+      res.writeHead(302,{Location:'https://accounts.google.com/o/oauth2/v2/auth?'+q});return res.end();
+    }
+    if (url.pathname === '/api/auth/google/callback' && req.method === 'GET') {
+      try{
+        const state=url.searchParams.get('state')||'',code=url.searchParams.get('code')||'';
+        if(!oauthStates.has(state)||oauthStates.get(state)<Date.now())throw new Error('bad oauth state');
+        oauthStates.delete(state);
+        const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
+        const tr=await fetch('https://oauth2.googleapis.com/token',{method:'POST',
+          headers:{'Content-Type':'application/x-www-form-urlencoded'},
+          body:new URLSearchParams({code,client_id:(process.env.GOOGLE_CLIENT_ID||'').split(',')[0].trim(),
+            client_secret:process.env.GOOGLE_CLIENT_SECRET||'',redirect_uri:redirect,grant_type:'authorization_code'})});
+        const td=await tr.json();if(!tr.ok||!td.id_token)throw new Error('google token exchange failed');
+        const payload=await verifyGoogleIdToken(td.id_token);
+        const a=await googleAccount(payload,'');
+        res.writeHead(302,{Location:'boatrace://auth?session='+encodeURIComponent(a.session)});return res.end();
+      }catch(e){ return send(res,401,{error:String(e.message||e)}); }
+    }
+    if (url.pathname === '/api/auth/me' && req.method === 'GET') {
+      const u=await sessionUser(req);
+      if(!u)return send(res,401,{error:'not signed in'});
+      return send(res,200,{ok:true,...u,provider:'google'});
+    }
+    if (url.pathname === '/api/announcement' && req.method === 'GET') {
+      if(pool){const q=await pool.query("SELECT value FROM game_settings WHERE key='announcement'");
+        return send(res,200,{ok:true,text:q.rows[0]?q.rows[0].value:''});}
+      return send(res,200,{ok:true,text:local.announcement||''});
+    }
+    if (url.pathname === '/api/matchmaking/find' && req.method === 'POST') {
+      const b=await readBody(req),pid=clean(b.pid,64),stage=Math.max(1,Math.min(24,+b.stage||1)),level=+b.level||1;
+      if(!pid)return send(res,400,{error:'pid required'});
+      if(rateLimited('match:'+pid,20,60000))return send(res,429,{error:'rate limited'});
+      const now=Date.now();
+      local.matchQueue=(local.matchQueue||[]).filter(x=>now-x.at<30000&&x.pid!==pid);
+      const peer=local.matchQueue.find(x=>Math.abs(x.stage-stage)<=2&&Math.abs(x.level-level)<=3);
+      let code;
+      if(peer){code=peer.code;local.matchQueue=local.matchQueue.filter(x=>x!==peer);}
+      else{code='M'+crypto.randomBytes(3).toString('hex').toUpperCase();
+        local.matchQueue.push({pid,stage,level,code,at:now});}
+      if(pool){
+        await pool.query('INSERT INTO rooms(code,host_pid,stage,status) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO NOTHING',
+          [code,pid,stage,peer?'matched':'searching']);
+        await pool.query('INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [code,pid,clean(b.name,20)]);
+      }else{
+        if(!local.rooms[code])local.rooms[code]={code,host:pid,stage,players:[]};
+        if(!local.rooms[code].players.find(x=>x.pid===pid))local.rooms[code].players.push({pid,name:clean(b.name,20)});
+        saveLocal();
+      }
+      return send(res,200,{ok:true,matched:!!peer,code,stage});
+    }
+    if (url.pathname.startsWith('/api/admin/')) {
+      const admin=await requireAdmin(req,res);if(!admin)return;
+      if(url.pathname==='/api/admin/overview'&&req.method==='GET')
+        return send(res,200,{ok:true,...await adminOverview()});
+      const b=await readBody(req);
+      const coinM=url.pathname.match(/^\/api\/admin\/players\/([^/]+)\/coins$/);
+      if(coinM&&req.method==='POST'){
+        const pid=decodeURIComponent(coinM[1]),delta=Math.max(-1000000,Math.min(1000000,+b.delta||0));
+        if(pool)await pool.query('UPDATE players SET coins=GREATEST(0,coins+$1),updated_at=now() WHERE pid=$2',[delta,pid]);
+        else if(local.players[pid]){local.players[pid].coins=Math.max(0,(local.players[pid].coins||0)+delta);saveLocal();}
+        return send(res,200,{ok:true});
+      }
+      const unlockM=url.pathname.match(/^\/api\/admin\/players\/([^/]+)\/unlock$/);
+      if(unlockM&&req.method==='POST'){
+        const pid=decodeURIComponent(unlockM[1]);
+        if(pool)await pool.query('UPDATE players SET owned=$1,unlocked_stage=24,updated_at=now() WHERE pid=$2',[JSON.stringify([0,1,2,3,4,5]),pid]);
+        else if(local.players[pid]){local.players[pid].owned=[0,1,2,3,4,5];local.players[pid].unlockedStage=24;saveLocal();}
+        return send(res,200,{ok:true});
+      }
+      if(url.pathname==='/api/admin/results/remove'&&req.method==='POST'){
+        if(pool){if(b.id)await pool.query('DELETE FROM race_results WHERE id=$1',[+b.id]);
+          else if(b.nonce)await pool.query('DELETE FROM race_results WHERE nonce=$1',[String(b.nonce)]);}
+        else{local.results=local.results.filter(r=>!(b.nonce&&r.nonce===b.nonce));saveLocal();}
+        return send(res,200,{ok:true});
+      }
+      if(url.pathname==='/api/admin/suspicious/dismiss'&&req.method==='POST'){
+        if(pool)await pool.query('DELETE FROM suspicious_results WHERE id=$1',[+b.id]);
+        else{local.suspicious=local.suspicious.filter((r,i)=>i!==+b.id);saveLocal();}
+        return send(res,200,{ok:true});
+      }
+      if(url.pathname==='/api/admin/announcement'&&req.method==='POST'){
+        const text=clean(b.text,160);
+        if(pool)await pool.query("INSERT INTO game_settings(key,value) VALUES('announcement',$1) ON CONFLICT(key) DO UPDATE SET value=$1,updated_at=now()",[text]);
+        else{local.announcement=text;saveLocal();}
+        return send(res,200,{ok:true,text});
+      }
+      return send(res,404,{error:'admin route not found'});
     }
     if (url.pathname === '/api/results' && req.method === 'POST') {
       const b = await readBody(req);
