@@ -339,6 +339,28 @@ nav button.adminbtn{color:#9a6d14}nav button.adminbtn.on{color:#071f4d}
 @media(max-width:360px){.wrap{padding-inline:9px}.card{padding:14px}.hero img.logo{width:82px;height:82px}.stat span{font-size:.62em}nav button{font-size:.68em}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .ring b{color:#ffe9a8}.ring .bg{stroke:rgba(255,255,255,.22)}
+
+/* ===== 2.3 arrange: safe area, tidy profile/nav, registered-only live ===== */
+body{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
+.wrap{padding:6px 12px calc(112px + env(safe-area-inset-bottom,0px))}
+.topbar{top:calc(env(safe-area-inset-top,0px) + 6px);min-height:64px;padding:8px 11px}
+.topbar img.logo{width:44px;height:44px;flex:none}
+.topbar .tt{min-width:0}.topbar .tt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:42px;height:42px;flex:none}
+nav{padding:7px 7px calc(7px + env(safe-area-inset-bottom,0px))}
+nav button{color:#3d547e;font-size:.84em;font-weight:900;padding:6px 1px;border-radius:16px}
+nav button svg{width:23px;height:23px;margin-bottom:3px}
+nav button span{line-height:1.3}
+#scr-profile .card{padding:18px 16px}
+#scr-profile .avatar.lg{width:78px;height:78px;margin-inline:auto}
+#profName{margin:0 0 3px;line-height:1.35;overflow-wrap:anywhere}
+#profEmail{line-height:1.5;overflow-wrap:anywhere}
+#scr-profile .row .btn{min-height:50px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.4}
+#scr-profile .statgrid{grid-template-columns:repeat(2,1fr)!important;gap:9px}
+#scr-profile .stat{padding:12px 6px}#scr-profile .stat b{font-size:1.25em}#scr-profile .stat span{font-size:.8em}
+.li .who b{overflow-wrap:anywhere}.li .sub{line-height:1.55;overflow-wrap:anywhere}
+#registerModal .sheet{border-radius:28px;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));margin:0 10px 10px}
+@media(max-width:380px){.topbar .tt b{font-size:1.02em}.topbar .tt span{font-size:.68em}nav button{font-size:.76em}}
 </style>
 </head>
 <body>
@@ -376,8 +398,8 @@ nav button.adminbtn{color:#9a6d14}nav button.adminbtn.on{color:#071f4d}
   <button class="btn navy" id="btnAuth" style="margin-top:16px;font-size:1.14em;padding:17px">تسجيل الدخول</button>
   <button class="btn gbtn" id="btnGoogle" style="margin-top:11px"><span class="g">G</span><span>الدخول بحساب Google</span></button>
   <div class="note hidden" id="googleNote">الدخول بـ Google غير مفعّل حالياً من الإدارة — سجّل بالبريد أو ادخل كضيف، ونقاطك محفوظة.</div>
-  <button class="btn ghost" id="btnGuest" style="margin-top:11px">الدخول كضيف واللعب مباشرة</button>
-  <div class="mut small" style="margin-top:12px;line-height:1.7">الضيف يلعب مباشرة، لكن إنشاء حساب يحفظ نقاطك وجوائزك وترتيبك دائماً.</div>
+  <button class="btn ghost" id="btnGuest" style="margin-top:11px">الدخول كضيف للمشاهدة والتجربة</button>
+  <div class="mut small" style="margin-top:12px;line-height:1.7">المسابقة المباشرة للمسجلين فقط. الضيف يشاهد ويجرّب، والتسجيل بـ Google أو البريد يحفظ نقاطك وجوائزك وترتيبك.</div>
  </div>
 </section>
 
@@ -589,7 +611,8 @@ nav button.adminbtn{color:#9a6d14}nav button.adminbtn.on{color:#071f4d}
    <div class="stat"><b id="pParts">0</b><span>مشاركاتي</span></div>
    <div class="stat"><b id="pRank">—</b><span>ترتيبي العام</span></div>
   </div>
-  <div class="note hidden" id="guestNote">أنت داخل كضيف — أنشئ حساباً حتى لا تضيع نقاطك وجوائزك عند تغيير الهاتف.</div>
+  <div class="note hidden" id="guestNote">أنت داخل كضيف: تشاهد المسابقة المباشرة فقط. سجّل بـ Google أو البريد لتدخل وتنافس وتحفظ نقاطك وجوائزك.</div>
+  <button class="btn hidden" id="btnGuestRegister" style="margin-top:12px">🌙 سجّل الآن لدخول المسابقة المباشرة</button>
   <button class="btn hidden" id="btnAdminProfile" style="margin-top:15px;font-size:1.12em;padding:16px">🛠️ لوحة تحكم المدير — الأسئلة المباشرة الآن</button>
  </div>
 
@@ -988,7 +1011,7 @@ nav button.adminbtn{color:#9a6d14}nav button.adminbtn.on{color:#071f4d}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.2</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.3</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -1000,6 +1023,19 @@ nav button.adminbtn{color:#9a6d14}nav button.adminbtn.on{color:#071f4d}
    <button class="mini edit" id="btnNotifClose" style="padding:10px 16px">إغلاق</button>
   </div>
   <div id="notifList" style="margin-top:10px"></div>
+ </div>
+</div>
+
+<!-- ======= registered-only live modal ======= -->
+<div class="modal hidden" id="registerModal">
+ <div class="sheet center">
+  <div style="font-size:2.6em;line-height:1.15">🌙</div>
+  <h2 style="margin:4px 0 8px;font-family:Cairo,sans-serif;color:var(--navy)">المسابقة المباشرة للمسجلين فقط</h2>
+  <div class="mut" style="line-height:1.8">سجّل بـ Google أو البريد لتدخل المسابقة وتنافس مع المتسابقين. كضيف تقدر تشاهد فقط.</div>
+  <button class="btn gbtn" id="btnRegGoogle" style="margin-top:16px"><span class="g">G</span><span>التسجيل بحساب Google</span></button>
+  <button class="btn navy" id="btnRegEmail" style="margin-top:10px">التسجيل بالبريد الإلكتروني</button>
+  <button class="btn ghost" id="btnRegWatch" style="margin-top:10px">👁️ أشاهد فقط</button>
+  <button class="btn ghost" id="btnRegClose" style="margin-top:10px">إغلاق</button>
  </div>
 </div>
 
@@ -1211,7 +1247,7 @@ function renderUser(){if(!me)return;
  /* profile */
  $('profName').textContent=me.name||'متسابق';
  $('profEmail').textContent=me.isGuest?'حساب ضيف':(me.email||'');if($('profId'))$('profId').textContent='🪪 '+(me.publicId||'');
- $('guestNote').classList.toggle('hidden',!me.isGuest);
+ $('guestNote').classList.toggle('hidden',!me.isGuest);$('btnGuestRegister').classList.toggle('hidden',!me.isGuest);
  $('pPoints').textContent=num(me.points);$('pWins').textContent=num(me.wins);
  $('pParts').textContent=num(me.participations);
  $('pRank').textContent=me.rank?('#'+me.rank):'—';
@@ -1237,11 +1273,15 @@ function renderLiveHints(){
  $('homeLiveTxt').textContent=active?'🔴 مسابقة مباشرة جارية الآن':'مسابقة رمضان المباشرة';
  $('homeOnline').textContent=(on!=null?('👥 '+on+' متصل الآن'):'')+
   (n!=null&&n!==on?(' • 🎮 '+n+' متسابق في المباشر'):'');
- $('contestLiveInfo').innerHTML=active
+ $('contestLiveInfo').innerHTML=(active
   ?'🔴 المسابقة المباشرة جارية الآن'+(n!=null?' وبها <b>'+n+'</b> متسابق':'')+
    ' — ادخل الآن وأجب مع الجميع في نفس اللحظة.'
   :'كل المتسابقين يجيبون على نفس السؤال في نفس اللحظة — الأسرع والأصح يكسب.'+
-   (n!=null?'<br>👥 '+n+' متسابق متصل الآن.':'');
+   (n!=null?'<br>👥 '+n+' متسابق متصل الآن.':''))+
+  '<br><b>الدخول والمنافسة للمسجلين فقط — الضيف يشاهد فقط.</b>';
+ const guest=!!(me&&me.isGuest);
+ $('btnLive').textContent=guest?'🌙 سجّل لدخول المسابقة المباشرة':'▶ ادخل المسابقة المباشرة';
+ $('btnLiveHero').textContent=guest?'🌙 سجّل لدخول المسابقة المباشرة':'▶ ادخل المسابقة المباشرة الآن';
 }
 function autoTableData(){return (data&&data.autoTable)||(pub&&pub.autoTable)||null}
 function autoTableHTML(t,compact){
@@ -1268,7 +1308,7 @@ function renderAutoTable(){
  if($('btnTeamUnregister'))$('btnTeamUnregister').classList.toggle('hidden',!reg)}
 document.addEventListener('click',async e=>{
  if(e.target.id==='btnTeamRegister'){
-  if(me&&me.isGuest){toast('سجّل حساباً أولاً للمشاركة في الفرق — الضيف يشاهد فقط');return}
+  if(me&&me.isGuest){promptRegisterLive();return}
   e.target.disabled=true;
   try{const j=await api('/api/team/register',{});if(data){data.autoTable=j.autoTable;data.teamRegistered=true}
    renderAutoTable();toast('✅ تم تسجيلك — ظهر اسمك في الجدول التلقائي أو قائمة الانتظار',4500);sndCorrect();refreshMe()}
@@ -1441,9 +1481,18 @@ async function enterVia(path,body,btn){
  }catch(e){toast(e.message)}
  finally{if(btn){btn.disabled=false;btn.textContent=old}}
 }
-$('btnLive').onclick=e=>enterVia('/api/room/live',{cat:cat},e.currentTarget);
+function promptRegisterLive(){$('registerModal').classList.remove('hidden');sndClick()}
+function enterLive(btn){if(me&&me.isGuest){promptRegisterLive();return}
+ enterVia('/api/room/live',{cat:cat},btn)}
+$('btnLive').onclick=e=>enterLive(e.currentTarget);
 $('btnWatchLive').onclick=e=>enterVia('/api/room/watch',{},e.currentTarget);
-$('btnLiveHero').onclick=e=>enterVia('/api/room/live',{cat:cat},e.currentTarget);
+$('btnLiveHero').onclick=e=>enterLive(e.currentTarget);
+$('btnRegClose').onclick=()=>$('registerModal').classList.add('hidden');
+$('registerModal').addEventListener('click',e=>{if(e.target.id==='registerModal')$('registerModal').classList.add('hidden')});
+$('btnRegWatch').onclick=e=>{$('registerModal').classList.add('hidden');enterVia('/api/room/watch',{},e.currentTarget)};
+$('btnRegEmail').onclick=()=>{$('registerModal').classList.add('hidden');logout(false);setAuthMode('register');show('auth')};
+$('btnRegGoogle').onclick=()=>{$('registerModal').classList.add('hidden');$('btnGoogle').click()};
+$('btnGuestRegister').onclick=promptRegisterLive;
 $('btnDaily').onclick=e=>enterVia('/api/room/daily',{cat:cat},e.currentTarget);
 $('btnDailyHome').onclick=e=>enterVia('/api/room/daily',{cat:cat},e.currentTarget);
 $('btnCreate').onclick=e=>enterVia('/api/room/create',{cat:cat},e.currentTarget);

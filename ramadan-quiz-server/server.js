@@ -32,7 +32,15 @@ function migrate(){
   a.points=a.points||0;a.wins=a.wins||0;a.participations=a.participations||0;a.history=a.history||[];a.periods=a.periods||{};a.photo=a.photo||'';a.badges=a.badges||[]}
  // Drop only long-finished rooms to keep state bounded; never accounts/questions.
  const cut=Date.now()-7*864e5;for(const [c,r] of Object.entries(S.rooms))if((r.created||0)<cut&&roomPhase(r).phase==='done')delete S.rooms[c];
- S.seedVersion=2;save();
+ // Live contests are for registered contestants only: move any old guest
+ // players in live rooms to spectators; guests may watch, never answer.
+ for(const r of Object.values(S.rooms||{}))if(r.kind==='live'||r.kind==='adminlive'){
+   r.spectators=r.spectators||{};
+   for(const email of Object.keys(r.players||{}))if(email.endsWith('@guest.local')){
+     const gp=r.players[email];delete r.players[email];
+     r.spectators[email]={publicId:gp.publicId||'',name:gp.name||'ضيف',photo:gp.photo||'',lastSeen:Date.now()}}}
+ S.contestRegistrations=(S.contestRegistrations||[]).filter(r=>!String(r.email||'').endsWith('@guest.local'));
+ S.seedVersion=3;save();
 }
 async function initDb(){if(!pool){migrate();return}
  await pool.query("CREATE TABLE IF NOT EXISTS ramadan_state(id INT PRIMARY KEY,data JSONB NOT NULL)");
@@ -45,6 +53,8 @@ function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.length>2500000)req.destroy()});req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch(e){r({})}})})}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const email=S.sessions[t];return email?S.accounts[email]:null}
 function isMainAdmin(a){return !!a&&a.email===ADMIN}
+function isGuest(a){return !!a&&String(a.email||'').endsWith('@guest.local')}
+function isLiveRoom(room){return !!room&&(room.kind==='live'||room.kind==='adminlive')}
 function managerRecord(a){if(!a)return null;return (S.questionManagers||[]).find(m=>m.email===a.email||(a.publicId&&m.publicId===a.publicId))||null}
 function isQuestionManager(a){return !!a&&!isMainAdmin(a)&&!!managerRecord(a)}
 function canManageQuestions(a){return isMainAdmin(a)||isQuestionManager(a)}
@@ -109,7 +119,7 @@ function autoConfig(){const c=S.autoConfig||{};return{title:clean(c.title,80)||'
 function autoTableView(){const cfg=autoConfig();
  const regs=(S.contestRegistrations||[]).map(r=>{const a=S.accounts[r.email];
   return{email:r.email,publicId:a?(a.publicId||r.publicId||''):(r.publicId||''),name:a?a.name:r.name,photo:a?(a.photo||''):'',
-   points:a?(a.points||0):0,at:r.at}}).filter(r=>S.accounts[r.email]&&!S.accounts[r.email].suspended);
+   points:a?(a.points||0):0,at:r.at}}).filter(r=>S.accounts[r.email]&&!S.accounts[r.email].suspended&&!isGuest(S.accounts[r.email]));
  if(S.autoTable&&S.autoTable.manual){
    const selected=S.autoTable.selected.filter(x=>S.accounts[x.email]);
    const selEmails=new Set(selected.map(x=>x.email));
@@ -194,6 +204,7 @@ function roomState(room,me){let ph=roomPhase(room);
  if(ph.phase==='done'){out.winners=room.winners||[];out.teamWinner=room.teamWinner||null;out.teamScores=room.teamScores||teamScores(room);if(me&&room.prizeFor&&room.prizeFor[me.email])out.prize=room.prizeFor[me.email]}
  return out}
 function joinRoom(room,me,preferredTeam){if(room.kind==='adminlive'&&canManageQuestions(me))return true;
+ if(isLiveRoom(room)&&isGuest(me)){if(room.players[me.email])delete room.players[me.email];watchRoom(room,me);return false}
  if(!room.players[me.email]){
   if(room.mode==='team4v4'&&Object.keys(room.players).length>=8)return false;
   room.players[me.email]={publicId:me.publicId||'',name:me.name,photo:me.photo||'',score:0,team:null};
@@ -209,7 +220,7 @@ function liveRoom(){if(S.liveCode&&S.rooms[S.liveCode]&&roomPhase(S.rooms[S.live
   const room=makeRoom(host,cfg.cat,'adminlive',{title:cfg.title,seconds:cfg.seconds,count:cfg.count,manual:true,mode:'team4v4',splitMode:'manual',teamNames:cfg.teamNames});
   room.qIds=cfg.questionIds.length?cfg.questionIds.slice(0,cfg.count):pickQuestions(cfg.cat,room.code,cfg.count);
   if(room.qIds.length<cfg.count)room.qIds=room.qIds.concat(pickQuestions(cfg.cat,room.code+'x',cfg.count).filter(id=>!room.qIds.includes(id))).slice(0,cfg.count);
-  tbl.teams.forEach(t=>t.members.forEach(m=>{const a=S.accounts[m.email];if(a&&!a.suspended)
+  tbl.teams.forEach(t=>t.members.forEach(m=>{const a=S.accounts[m.email];if(a&&!a.suspended&&!isGuest(a))
    room.players[a.email]={publicId:a.publicId||'',name:a.name,photo:a.photo||'',score:0,team:t.id}}));
   S.autoConfig=Object.assign({},cfg,{startedRoomCode:room.code});S.liveCode=room.code;save();return room}
  const due=(S.contests||[]).filter(c=>c.at<=now&&!c.roomCode).sort((a,b)=>a.at-b.at)[0];
@@ -217,7 +228,7 @@ function liveRoom(){if(S.liveCode&&S.rooms[S.liveCode]&&roomPhase(S.rooms[S.live
   const room=makeRoom(host,due.cat,'adminlive',{title:due.title,seconds:due.seconds,count:due.count,manual:true,contestId:due.id,mode:due.mode,splitMode:due.splitMode,teamNames:due.teamNames});
   room.qIds=(due.questionIds&&due.questionIds.length)?due.questionIds.slice(0,due.count):pickQuestions(due.cat,room.code,due.count);
   if(room.qIds.length<due.count)room.qIds=room.qIds.concat(pickQuestions(due.cat,room.code+'x',due.count).filter(id=>!room.qIds.includes(id))).slice(0,due.count);
-  for(const sel of (due.contestants||[])){const a=S.accounts[sel.email];if(a&&!a.suspended)
+  for(const sel of (due.contestants||[])){const a=S.accounts[sel.email];if(a&&!a.suspended&&!isGuest(a))
    room.players[a.email]={publicId:a.publicId||'',name:a.name,photo:a.photo||'',score:0,team:sel.team}}
   due.roomCode=room.code;S.liveCode=room.code;save();return room}
  return null}
@@ -251,8 +262,8 @@ const server=http.createServer(async(req,res)=>{
    if(fs.existsSync(b64))return res.end(Buffer.from(fs.readFileSync(b64,'utf8'),'base64'));
    res.writeHead(404);return res.end()}
  if(p==='/manifest.webmanifest')return send(res,200,{name:'مسابقة رمضان – Ramadan Quiz',short_name:'مسابقة رمضان',start_url:'/app/',display:'standalone',dir:'rtl',lang:'ar',background_color:'#fff8ec',theme_color:'#071f4d',icons:[{src:'/logo.jpg',sizes:'1254x1254',type:'image/jpeg',purpose:'any'}]});
- if(p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end("self.addEventListener('install',e=>{e.waitUntil(caches.open('rq22').then(c=>c.addAll(['/app/','/logo.jpg','/manifest.webmanifest'])));self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})")}
- if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'2.2',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
+ if(p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end("self.addEventListener('install',e=>{e.waitUntil(caches.open('rq23').then(c=>c.addAll(['/app/','/logo.jpg','/manifest.webmanifest'])));self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})")}
+ if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'2.3',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
  if(p==='/privacy'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end('<meta charset=utf-8><h1>مسابقة رمضان — الخصوصية</h1><p>نحفظ الاسم والصورة والبريد والنقاط وسجل المسابقات فقط لتشغيل المسابقة. لا بيع للبيانات.</p>')}
  if(p==='/api/public')return send(res,200,publicData());
  if(p==='/api/auth/google'){
@@ -316,7 +327,10 @@ const server=http.createServer(async(req,res)=>{
  if(p==='/api/room/live'||p==='/api/room/daily'){
    if(!S.settings.contestsEnabled)return send(res,403,{error:'المسابقات متوقفة حالياً'});
    const kind=p.endsWith('live')?'live':'daily';
-   if(kind==='live'){const live=liveRoom();if(live){if(b.watch||!joinRoom(live,me,b.team)){watchRoom(live,me);return send(res,200,{code:live.code,spectator:true})}return send(res,200,{code:live.code})}}
+   if(kind==='live'){const live=liveRoom();
+     if(isGuest(me)){if(b.watch&&live){watchRoom(live,me);return send(res,200,{code:live.code,spectator:true})}
+       return send(res,403,{error:'المسابقة المباشرة للمسجلين فقط — سجّل بـ Google أو البريد للدخول والمنافسة، أو شاهد فقط',guestBlocked:true,canWatch:!!live,code:live?live.code:null})}
+     if(live){if(b.watch||!joinRoom(live,me,b.team)){watchRoom(live,me);return send(res,200,{code:live.code,spectator:true})}return send(res,200,{code:live.code})}}
    const day=periodKeys().day;
    let room=Object.values(S.rooms).find(r=>r.kind===kind&&(kind==='live'?roomPhase(r).phase!=='done':r.day===day));
    if(!room){room=makeRoom(me,b.cat,kind,{seconds:b.seconds,count:b.count});room.day=day;
@@ -331,6 +345,7 @@ const server=http.createServer(async(req,res)=>{
  if(p==='/api/room/join'){const room=S.rooms[clean(b.code,6).toUpperCase()];
    if(!room)return send(res,404,{error:'الغرفة غير موجودة'});
    if(roomPhase(room).phase==='done')return send(res,410,{error:'انتهت هذه المسابقة'});
+   if(isLiveRoom(room)&&isGuest(me)){watchRoom(room,me);return send(res,200,{code:room.code,spectator:true,guestBlocked:true})}
    if(!joinRoom(room,me,b.team)){watchRoom(room,me);return send(res,200,{code:room.code,spectator:true})}return send(res,200,{code:room.code})}
  if(p==='/api/room/team/choose'){const room=S.rooms[clean(b.code,6).toUpperCase()];
    if(!room||room.mode!=='team4v4'||!room.players[me.email])return send(res,404,{error:'غرفة فرق غير موجودة'});
@@ -352,10 +367,12 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{ok:true})}
  if(p==='/api/room/state'){const room=S.rooms[clean(u.searchParams.get('code'),6).toUpperCase()];
    if(!room)return send(res,404,{error:'الغرفة غير موجودة'});
-   if(room.spectators&&room.spectators[me.email]&&!room.players[me.email]){room.spectators[me.email].lastSeen=Date.now()}
+   if(isLiveRoom(room)&&isGuest(me)){if(room.players[me.email])delete room.players[me.email];watchRoom(room,me)}
+   else if(room.spectators&&room.spectators[me.email]&&!room.players[me.email]){room.spectators[me.email].lastSeen=Date.now()}
    else if(room.players[me.email]||roomPhase(room).phase==='lobby')joinRoom(room,me); // reconnect / late lobby join
    return send(res,200,{room:roomState(room,me)})}
  if(p==='/api/room/answer'){const room=S.rooms[clean(b.code,6).toUpperCase()];
+   if(room&&isLiveRoom(room)&&isGuest(me))return send(res,403,{error:'المسابقة المباشرة للمسجلين فقط — الضيف يشاهد فقط',guestBlocked:true});
    if(!room||!room.players[me.email])return send(res,403,{error:'لست في المسابقة'});
    const ph=roomPhase(room);
    if(ph.phase!=='question'||ph.qIndex!==+b.qIndex)return send(res,409,{error:'انتهى وقت هذا السؤال'});
