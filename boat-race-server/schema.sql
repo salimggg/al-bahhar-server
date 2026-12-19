@@ -93,3 +93,15 @@ CREATE TABLE IF NOT EXISTS game_settings (
   value TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v2.4 unique usernames + admin suspension
+CREATE TABLE IF NOT EXISTS usernames (
+  username_key TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  pid TEXT NOT NULL,
+  email TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS username TEXT DEFAULT '';
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended_reason TEXT DEFAULT '';

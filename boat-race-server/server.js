@@ -15,7 +15,7 @@ if (process.env.DATABASE_URL) {
     ssl: { rejectUnauthorized: false } });
 }
 const DB_FILE = path.join(__dirname, 'local-db.json');
-let local = { players: {}, results: [], rooms: {}, accounts: {}, suspicious: [], nonces: {}, sessions: {}, purchases: [], announcement: '', matchQueue: [] };
+let local = { players: {}, results: [], rooms: {}, accounts: {}, suspicious: [], nonces: {}, sessions: {}, purchases: [], announcement: '', matchQueue: [], usernames: {} };
 if (!pool && fs.existsSync(DB_FILE)) {
   try { local = Object.assign(local, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) {}
 }
@@ -93,8 +93,8 @@ function validateResult(b){
   const realAvg=len/time;
   if(Math.abs(avg-realAvg)>Math.max(2,realAvg*0.15))return 'speed mismatch';
   // fastest legit: admin golden boat turbo ceiling ~220; normal ~90
-  if(!(max>0&&max<=260))return 'impossible max speed';
-  if(realAvg>170)return 'impossible average speed';
+  if(!(max>0&&max<=320))return 'impossible max speed';
+  if(realAvg>200)return 'impossible average speed';
   if(coins<0||coins>Math.floor(len/90)*10+25*8)return 'impossible coins';
   if(gates<0||gates>3+Math.floor(stage/3))return 'impossible gates';
   if(pos<1||pos>4)return 'bad position';
@@ -175,7 +175,9 @@ async function authAccount(b,register){
       return {email,pid,name:clean(b.name,20)};
     }
     if(!q.rows.length) throw Object.assign(new Error('account not found'),{code:404});
-    const a=q.rows[0],calc=hashPw(password,a.salt);
+    const a=q.rows[0];
+    if(a.suspended) throw Object.assign(new Error('account suspended'),{code:403});
+    const calc=hashPw(password,a.salt);
     if(!crypto.timingSafeEqual(Buffer.from(calc),Buffer.from(a.password_hash)))
       throw Object.assign(new Error('wrong password'),{code:401});
     return {email,pid:a.pid,name:a.name||''};
@@ -189,6 +191,7 @@ async function authAccount(b,register){
     saveLocal();return {email,pid,name:clean(b.name,20)};
   }
   if(!ex) throw Object.assign(new Error('account not found'),{code:404});
+  if(ex.suspended) throw Object.assign(new Error('account suspended'),{code:403});
   const calc=hashPw(password,ex.salt);
   if(!crypto.timingSafeEqual(Buffer.from(calc),Buffer.from(ex.password_hash)))
     throw Object.assign(new Error('wrong password'),{code:401});
@@ -217,12 +220,23 @@ async function sessionUser(req){
   if(pool){const q=await pool.query('SELECT * FROM accounts WHERE email=$1',[sess.email]);acc=q.rows[0];}
   else acc=local.accounts[sess.email];
   if(!acc)return null;
+  if(acc.suspended)return {suspended:true,email:sess.email,pid:sess.pid||acc.pid};
   return {email:sess.email,pid:sess.pid||acc.pid,name:acc.name||'',role:roleFor(sess.email,acc.role)};
 }
 async function requireAdmin(req,res){
   const u=await sessionUser(req);
-  if(!u||u.role!=='admin'){send(res,403,{error:'admin only'});return null;}
+  if(!u||u.suspended||u.role!=='admin'){send(res,403,{error:u&&u.suspended?'account suspended':'admin only'});return null;}
   return u;
+}
+async function suspendedCheck(req,pid,email){
+  const u=await sessionUser(req).catch(()=>null);
+  if(u&&u.suspended)return true;
+  const em=clean(email||(u&&u.email)||'',80).toLowerCase();
+  if(pool){
+    const q=await pool.query('SELECT suspended FROM accounts WHERE ($1<>\'\' AND email=$1) OR ($2<>\'\' AND pid=$2)',[em,clean(pid,64)]);
+    return q.rows.some(r=>r.suspended);
+  }
+  return Object.values(local.accounts).some(a=>a.suspended&&((em&&a.email===em)||(pid&&a.pid===pid)));
 }
 let googleCerts=null,googleCertsAt=0;
 async function verifyGoogleIdToken(idToken){
@@ -254,6 +268,7 @@ async function googleAccount(payload,fallbackPid){
   if(pool){
     let q=await pool.query('SELECT * FROM accounts WHERE google_sub=$1 OR email=$2',[sub,email]);
     let acc=q.rows[0];
+    if(acc&&acc.suspended)throw Object.assign(new Error('account suspended'),{code:403});
     if(!acc){
       const pid=clean(fallbackPid,64)||('p'+crypto.randomBytes(6).toString('hex'));
       await pool.query("INSERT INTO accounts(email,pid,name,salt,password_hash,role,google_sub,auth_provider) VALUES($1,$2,$3,'','',$4,$5,'google')",
@@ -268,6 +283,7 @@ async function googleAccount(payload,fallbackPid){
     return {email:acc.email,pid:acc.pid,name:acc.name||name,role,session,provider:'google'};
   }
   let acc=Object.values(local.accounts).find(a=>a.google_sub===sub)||local.accounts[email];
+  if(acc&&acc.suspended)throw Object.assign(new Error('account suspended'),{code:403});
   if(!acc){
     const pid=clean(fallbackPid,64)||('p'+crypto.randomBytes(6).toString('hex'));
     acc={email,pid,name,salt:'',password_hash:'',role,google_sub:sub,auth_provider:'google'};
@@ -289,10 +305,13 @@ async function adminOverview(){
     const rooms=await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms ORDER BY created_at DESC LIMIT 50');
     const purchases=await pool.query('SELECT id,pid,product_id AS product,coins FROM purchases ORDER BY created_at DESC LIMIT 50');
     const ann=await pool.query("SELECT value FROM game_settings WHERE key='announcement'");
-    return {players:players.rows,verified:verified.rows,suspicious:suspicious.rows,rooms:rooms.rows,purchases:purchases.rows,
+    const accounts=await pool.query(`SELECT email,pid,name,CASE WHEN email=$1 THEN 'admin' ELSE role END AS role,COALESCE(username,'') AS username,
+      COALESCE(suspended,FALSE) AS suspended FROM accounts ORDER BY created_at DESC LIMIT 200`,[ADMIN_EMAIL]);
+    return {players:players.rows,accounts:accounts.rows,verified:verified.rows,suspicious:suspicious.rows,rooms:rooms.rows,purchases:purchases.rows,
       announcement:ann.rows[0]?ann.rows[0].value:'',status:{db:'postgres'}};
   }
   return {players:Object.values(local.players).map(p=>({...p,isAdmin:roleFor(p.email,(local.accounts[p.email]||{}).role)==='admin'})),
+    accounts:Object.values(local.accounts).map(a=>({email:a.email,pid:a.pid,name:a.name||'',role:roleFor(a.email,a.role),username:a.username||'',suspended:!!a.suspended})),
     verified:local.results.filter(r=>r.verified).slice(-50).reverse().map(r=>({...r,name:(local.players[r.pid]||{}).name||''})),
     suspicious:local.suspicious.slice(-50).reverse(),
     rooms:Object.values(local.rooms),purchases:local.purchases||[],announcement:local.announcement||'',status:{db:'local-json'}};
@@ -427,19 +446,73 @@ function mmProgress(b){
   // anti-cheat: distance is monotonic and cannot jump faster than a legit boat
   const dt=Math.max(0.05,(now-me.lastDistAt)/1000);
   let dist=Math.max(0,Math.min(len,+b.dist||0));
-  const maxGain=280*dt+30; // admin turbo ceiling + slack for poll interval
+  const maxGain=320*dt+30; // admin turbo ceiling + slack for poll interval
   if(!race.startAt||now<race.startAt) dist=0;
   else if(dist>me.dist+maxGain) dist=me.dist+maxGain;
   if(dist<me.dist) dist=me.dist;
   me.dist=dist;me.lastDistAt=now;
   me.x=Math.max(-1.2,Math.min(1.2,+b.x||0));
-  me.speed=Math.max(0,Math.min(280,+b.speed||0));
+  me.speed=Math.max(0,Math.min(320,+b.speed||0));
   if(b.finished&&dist>=len-2&&!me.finished){
     me.finished=true;
     me.finishTime=Math.max(1,(now-race.startAt)/1000);
     mmPersistRoom(race,'finished');
   }
   return {ok:true,status:'racing',online:mmOnlineCount(),...mmRaceView(race,pid)};
+}
+
+
+/* ---------- unique usernames: reserved to owner, freed on change/delete ---------- */
+function usernameKey(u){return clean(u,24).trim().toLowerCase();}
+function validUsername(u){const v=clean(u,24).trim();
+  return v.length>=3&&v.length<=20&&/^[\p{L}\p{N}_-]+$/u.test(v);}
+async function usernameOwner(key){
+  if(pool){const q=await pool.query('SELECT * FROM usernames WHERE username_key=$1',[key]);return q.rows[0]||null;}
+  return (local.usernames||{})[key]||null;
+}
+async function claimUsername(b,req){
+  const username=clean(b.username,24).trim(),key=usernameKey(username);
+  if(!validUsername(username))throw Object.assign(new Error('invalid username'),{code:400});
+  const u=await sessionUser(req).catch(()=>null);
+  if(u&&u.suspended)throw Object.assign(new Error('account suspended'),{code:403});
+  const pid=clean((u&&u.pid)||b.pid,64),email=clean((u&&u.email)||b.email,80).toLowerCase();
+  if(!pid)throw Object.assign(new Error('pid required'),{code:400});
+  if(await suspendedCheck(req,pid,email))throw Object.assign(new Error('account suspended'),{code:403});
+  const owner=await usernameOwner(key);
+  if(owner&&owner.pid!==pid)throw Object.assign(new Error('username taken'),{code:409});
+  if(pool){
+    await pool.query('DELETE FROM usernames WHERE pid=$1 AND username_key<>$2',[pid,key]); // old name freed
+    await pool.query(`INSERT INTO usernames(username_key,username,pid,email) VALUES($1,$2,$3,$4)
+      ON CONFLICT(username_key) DO UPDATE SET username=$2,pid=$3,email=$4`,[key,username,pid,email]);
+    if(email)await pool.query('UPDATE accounts SET username=$1,name=$1 WHERE email=$2',[username,email]);
+    await pool.query('UPDATE players SET name=$1 WHERE pid=$2',[username,pid]).catch(()=>{});
+  }else{
+    local.usernames=local.usernames||{};
+    for(const k of Object.keys(local.usernames))
+      if(local.usernames[k].pid===pid&&k!==key)delete local.usernames[k];
+    local.usernames[key]={username_key:key,username,pid,email};
+    if(email&&local.accounts[email]){local.accounts[email].username=username;local.accounts[email].name=username;}
+    if(local.players[pid])local.players[pid].name=username;
+    saveLocal();
+  }
+  return {ok:true,username,reserved:true};
+}
+async function deleteUsername(b,req){
+  const u=await sessionUser(req).catch(()=>null);
+  const pid=clean((u&&u.pid)||b.pid,64),email=clean((u&&u.email)||b.email,80).toLowerCase();
+  if(!pid&&!email)throw Object.assign(new Error('pid required'),{code:400});
+  if(pool){
+    await pool.query('DELETE FROM usernames WHERE pid=$1 OR ($2<>\'\' AND email=$2)',[pid,email]);
+    if(email)await pool.query("UPDATE accounts SET username='' WHERE email=$1",[email]);
+  }else{
+    local.usernames=local.usernames||{};
+    for(const k of Object.keys(local.usernames)){
+      const o=local.usernames[k];
+      if(o.pid===pid||(email&&o.email===email))delete local.usernames[k];}
+    if(email&&local.accounts[email])local.accounts[email].username='';
+    saveLocal();
+  }
+  return {ok:true,deleted:true};
 }
 
 /* ---------- public pages (Google OAuth homepage + privacy) ---------- */
@@ -569,15 +642,47 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/auth/me' && req.method === 'GET') {
       const u=await sessionUser(req);
       if(!u)return send(res,401,{error:'not signed in'});
+      if(u.suspended)return send(res,403,{error:'account suspended'});
       return send(res,200,{ok:true,...u,provider:'google'});
     }
-    if (url.pathname === '/api/announcement' && req.method === 'GET') {
+    if (url.pathname === '/api/username/check' && req.method === 'POST') {
+      const b=await readBody(req),username=clean(b.username,24).trim();
+      if(!validUsername(username))return send(res,400,{ok:false,available:false,error:'invalid username'});
+      const owner=await usernameOwner(usernameKey(username));
+      const mine=!!(owner&&clean(b.pid,64)&&owner.pid===clean(b.pid,64));
+      return send(res,200,{ok:true,username,available:!owner||mine,mine});
+    }
+    if (url.pathname === '/api/username/claim' && req.method === 'POST') {
+      const b=await readBody(req);
+      try{return send(res,200,await claimUsername(b,req));}
+      catch(e){return send(res,e.code||400,{ok:false,error:String(e.message||e)});}
+    }
+    if (url.pathname === '/api/username/delete' && req.method === 'POST') {
+      const b=await readBody(req);
+      try{return send(res,200,await deleteUsername(b,req));}
+      catch(e){return send(res,e.code||400,{ok:false,error:String(e.message||e)});}
+    }
+    if (url.pathname === '/api/account/delete' && req.method === 'POST') {
+      const u=await sessionUser(req);
+      if(!u||u.suspended)return send(res,401,{error:'not signed in'});
+      await deleteUsername({pid:u.pid,email:u.email},req);
+      if(pool){
+        await pool.query('DELETE FROM sessions WHERE email=$1',[u.email]);
+        await pool.query('DELETE FROM accounts WHERE email=$1',[u.email]);
+      }else{
+        for(const k of Object.keys(local.sessions))if(local.sessions[k].email===u.email)delete local.sessions[k];
+        delete local.accounts[u.email];saveLocal();
+      }
+      return send(res,200,{ok:true,deleted:true,usernameFreed:true});
+    }
+    if (url.pathname === '/api/announcement'  && req.method === 'GET') {
       if(pool){const q=await pool.query("SELECT value FROM game_settings WHERE key='announcement'");
         return send(res,200,{ok:true,text:q.rows[0]?q.rows[0].value:''});}
       return send(res,200,{ok:true,text:local.announcement||''});
     }
     if (url.pathname === '/api/matchmaking/find' && req.method === 'POST') {
       const b=await readBody(req);
+      if(await suspendedCheck(req,b.pid,b.email))return send(res,403,{ok:false,error:'account suspended'});
       if(rateLimited('match:'+clean(b.pid,64),60,60000))return send(res,429,{error:'rate limited'});
       try{ return send(res,200,mmFind(b)); }
       catch(e){ return send(res,e.code||400,{error:String(e.message||e)}); }
@@ -594,6 +699,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/matchmaking/progress' && req.method === 'POST') {
       const b=await readBody(req);
+      if(await suspendedCheck(req,b.pid,b.email))return send(res,403,{ok:false,error:'account suspended'});
       try{ return send(res,200,mmProgress(b)); }
       catch(e){ return send(res,e.code||400,{error:String(e.message||e)}); }
     }
@@ -640,6 +746,40 @@ const server = http.createServer(async (req, res) => {
         else{local.suspicious=local.suspicious.filter((r,i)=>i!==+b.id);saveLocal();}
         return send(res,200,{ok:true});
       }
+      if(url.pathname==='/api/admin/accounts/suspend'&&req.method==='POST'){
+        const email=clean(b.email,80).trim().toLowerCase(),suspended=!!b.suspended;
+        if(!validEmail(email))return send(res,400,{error:'invalid email'});
+        if(ADMIN_EMAIL&&email===ADMIN_EMAIL)return send(res,400,{error:'cannot suspend admin'});
+        let found=false;
+        if(pool){
+          const q=await pool.query('UPDATE accounts SET suspended=$1,suspended_reason=$2,updated_at=now() WHERE email=$3 RETURNING email',
+            [suspended,clean(b.reason,120),email]);
+          found=q.rows.length>0;
+          if(suspended)await pool.query('DELETE FROM sessions WHERE email=$1',[email]);
+        }else if(local.accounts[email]){
+          local.accounts[email].suspended=suspended;
+          local.accounts[email].suspended_reason=clean(b.reason,120);
+          if(suspended)for(const k of Object.keys(local.sessions))
+            if(local.sessions[k].email===email)delete local.sessions[k];
+          found=true;saveLocal();
+        }
+        if(!found)return send(res,404,{error:'account not found'});
+        // kick from queue/live race presence
+        const accPid=pool?(await pool.query('SELECT pid FROM accounts WHERE email=$1',[email])).rows[0]?.pid
+          :(local.accounts[email]||{}).pid;
+        if(suspended&&accPid){mmQueue.delete(accPid);
+          const code=mmByPid.get(accPid);
+          if(code&&mmRaces.has(code)){const me=mmRaces.get(code).players.get(accPid);if(me)me.lastSeen=0;}
+          mmByPid.delete(accPid);}
+        return send(res,200,{ok:true,email,suspended});
+      }
+      if(url.pathname==='/api/admin/usernames/delete'&&req.method==='POST'){
+        // admin deletes a username -> freed for another person
+        const key=usernameKey(b.username||'');
+        if(pool)await pool.query('DELETE FROM usernames WHERE username_key=$1',[key]);
+        else{if(local.usernames)delete local.usernames[key];saveLocal();}
+        return send(res,200,{ok:true,deleted:true});
+      }
       if(url.pathname==='/api/admin/announcement'&&req.method==='POST'){
         const text=clean(b.text,160);
         if(pool)await pool.query("INSERT INTO game_settings(key,value) VALUES('announcement',$1) ON CONFLICT(key) DO UPDATE SET value=$1,updated_at=now()",[text]);
@@ -661,6 +801,7 @@ const server = http.createServer(async (req, res) => {
       // with the code, then both enter the race together. No computer opponent.
       const b = await readBody(req); const code = clean(b.code, 12).trim().toUpperCase();
       const pid=clean(b.host||b.pid,64);
+      if(await suspendedCheck(req,pid,b.email))return send(res,403,{ok:false,error:'account suspended'});
       if (!/^[A-Z0-9]{4,12}$/.test(code)) return send(res, 400, { error: 'code required' });
       if (!pid) return send(res, 400, { error: 'pid required' });
       mmCleanup();
