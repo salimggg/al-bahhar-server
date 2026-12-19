@@ -706,7 +706,8 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
 
  <div class="card" id="autoCard">
   <h2>📋 التسجيل في مسابقة الفرق 4 ضد 4</h2>
-  <div class="mut" style="line-height:1.75">سجّل اسمك، والنظام يفرز المسجلين تلقائياً بالنقاط ثم وقت التسجيل، ويختار 8 متسابقين ويقسّمهم فريقين متوازنين 4 ضد 4، ويظهر الجدول تلقائياً. الباقون مشاهدون فقط.</div>
+  <div class="mut" style="line-height:1.75">سجّل اسمك، فيوزّعك التطبيق تلقائياً على مجموعة ويوافق على تسجيلك فوراً، ثم يفرز المسجلين بالنقاط ويختار 8 متسابقين 4 ضد 4 ويظهر الجدول تلقائياً. الباقون مشاهدون فقط.</div>
+  <div id="myRegStatus" style="margin-top:8px"></div>
   <div id="autoTableView" style="margin-top:10px"></div>
   <button class="btn" id="btnTeamRegister" style="margin-top:13px;font-size:1.1em;padding:15px">✅ سجّلني في مسابقة الفرق</button>
   <button class="btn ghost hidden" id="btnTeamUnregister" style="margin-top:10px">إلغاء تسجيلي</button>
@@ -914,6 +915,21 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
  </div>
 
  
+ <!-- registration approvals: main admin only, prominent -->
+ <div class="card groupcard full-admin-only" id="regAdminCard" style="border:3px solid var(--gold)">
+  <h2 style="font-size:1.35em">📥 طلبات التسجيل — موافقة الإدارة <span class="chip gold" id="regPendingCount"></span></h2>
+  <div class="steps">
+   من يسجّل في المسابقة يوزّعه التطبيق تلقائياً على مجموعة ويوافق عليه فوراً. تقدر تنقله أو ترفضه في أي وقت، أو توقف الموافقة التلقائية فيصير كل طلب بانتظار موافقتك.<br>
+   <b>✅ موافقة</b> يدخل المجموعة &nbsp;•&nbsp; <b>⇄ نقل</b> اختر مجموعة أخرى &nbsp;•&nbsp; <b>❌ رفض</b> يخرج من المجموعة والجدول
+  </div>
+  <label class="switchrow" style="display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:900;color:var(--navy)">
+   <input type="checkbox" id="regAutoApprove" style="width:26px;height:26px;accent-color:#0d8a4d">
+   <span>⚡ الموافقة التلقائية على التسجيل والتوزيع على المجموعات</span>
+  </label>
+  <div class="mut small" id="regAutoApproveNote" style="margin-top:4px"></div>
+  <div id="admRegistrations" style="margin-top:10px"></div>
+ </div>
+
  <!-- groups: main admin only, prominent simple steps -->
  <div class="card groupcard full-admin-only" id="groupsAdminCard">
   <h2 style="font-size:1.35em">👥 المجموعات — اسم المجموعة والمتسابقون فيها</h2>
@@ -1238,7 +1254,7 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.6</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.7</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -1578,6 +1594,11 @@ function renderAutoTable(){
  if($('autoTableView'))$('autoTableView').innerHTML=autoTableHTML(t,false);
  if($('autoTableHome'))$('autoTableHome').innerHTML=autoTableHTML(t,true);
  const reg=!!(data&&data.teamRegistered);
+ const myReg=data&&data.registration;
+ if($('myRegStatus'))$('myRegStatus').innerHTML=!myReg?''
+  :myReg.status==='approved'?'<div class="note">✅ تمت الموافقة على تسجيلك — أنت في مجموعة «'+esc(myReg.suggestedGroupName||'')+'» وفي جدول المسابقة.</div>'
+  :myReg.status==='rejected'?'<div class="note" style="background:#fde3e1">❌ لم تتم الموافقة على طلبك هذه المرة — يمكنك التسجيل من جديد.</div>'
+  :'<div class="note">⏳ طلبك قيد المراجعة — اقترح التطبيق مجموعة «'+esc(myReg.suggestedGroupName||'')+'» وبانتظار موافقة الإدارة.</div>';
  if($('btnTeamRegister')){$('btnTeamRegister').classList.toggle('hidden',reg);
   $('btnTeamRegister').textContent=me&&me.isGuest?'سجّل حساباً أولاً للمشاركة في الفرق':'✅ سجّلني في مسابقة الفرق'}
  if($('btnTeamUnregister'))$('btnTeamUnregister').classList.toggle('hidden',!reg)}
@@ -1585,8 +1606,8 @@ document.addEventListener('click',async e=>{
  if(e.target.id==='btnTeamRegister'){
   if(me&&me.isGuest){promptRegisterLive();return}
   e.target.disabled=true;
-  try{const j=await api('/api/team/register',{});if(data){data.autoTable=j.autoTable;data.teamRegistered=true}
-   renderAutoTable();toast('✅ تم تسجيلك — ظهر اسمك في الجدول التلقائي أو قائمة الانتظار',4500);sndCorrect();refreshMe()}
+  try{const j=await api('/api/team/register',{});if(data){data.autoTable=j.autoTable;data.teamRegistered=true;data.registration=j.registration}
+   renderAutoTable();toast(j.registration&&j.registration.status==='approved'?'✅ تمت الموافقة تلقائياً — أنت في مجموعة «'+(j.registration.suggestedGroupName||'')+'»':'⏳ وصل طلبك — اقترح التطبيق مجموعة «'+((j.registration&&j.registration.suggestedGroupName)||'')+'» وبانتظار موافقة الإدارة',5500);sndCorrect();refreshMe()}
   catch(err){toast(err.message)}finally{e.target.disabled=false}}
  if(e.target.id==='btnTeamUnregister'){
   e.target.disabled=true;
@@ -2263,7 +2284,7 @@ function renderAdmin(){
    '<div class="li">'+avatarHTML(w,'sm')+'<div class="who"><b>'+esc(w.name||'فائز')+'</b>'+
    '<div class="sub">'+esc(w.contest||w.title||'')+(w.at?' • '+fmtDay(parseAt(w.at)):'')+'</div></div>'+
    '<span class="val">'+(w.points!=null?num(w.points)+' ⭐':'🏆')+'</span></div>').join(''):'');
- renderAdmGroups();renderAdmUsers();renderAdmQuestions();renderAdmContests();renderAcPicker();renderAdmAuto();
+ renderAdmRegistrations();renderAdmGroups();renderAdmUsers();renderAdmQuestions();renderAdmContests();renderAcPicker();renderAdmAuto();
  renderAdmPrizes();renderAdmNotifs();renderAdmSettings();
 }
 function renderAdmManagers(){
@@ -2398,6 +2419,41 @@ function groupOptions(sel,keep){
  sel.innerHTML='<option value="">اختر مجموعة…</option>'+groups.map(g=>
   '<option value="'+esc(g.id)+'">'+esc(g.name)+' ('+num(g.memberCount!=null?g.memberCount:arr(g.members).length)+' متسابق)</option>').join('');
  if(cur&&groups.some(g=>g.id===cur))sel.value=cur}
+function renderAdmRegistrations(){
+ const el=$('admRegistrations');if(!el)return;
+ const regs=arr(adm&&adm.contestRegistrations),groups=arr(adm&&adm.groups);
+ const pending=regs.filter(r=>r.status==='pending');
+ const autoOn=!(adm&&adm.settings&&adm.settings.autoApproveRegistrations===false);
+ if($('regAutoApprove')){$('regAutoApprove').checked=autoOn;
+  $('regAutoApprove').onchange=async e=>{e.target.disabled=true;
+   try{const j=await api('/api/admin/registration/auto-approve',{enabled:e.target.checked});
+    if(adm&&adm.settings)adm.settings.autoApproveRegistrations=j.autoApproveRegistrations;
+    toast(j.autoApproveRegistrations?'⚡ الموافقة التلقائية تعمل — كل مسجل يدخل مجموعته فوراً':'⏳ الموافقة التلقائية متوقفة — كل طلب بانتظار موافقتك',5000);renderAdmRegistrations()}
+   catch(err){toast(err.message);e.target.checked=!e.target.checked}finally{e.target.disabled=false}}}
+ if($('regAutoApproveNote'))$('regAutoApproveNote').textContent=autoOn?'تعمل الآن: التسجيل يُوافق عليه ويُوزَّع على مجموعة فوراً دون انتظار.':'متوقفة: كل طلب جديد ينتظر موافقتك هنا قبل دخول المجموعة والجدول.';
+ if($('regPendingCount'))$('regPendingCount').textContent=pending.length?num(pending.length)+' بانتظار الموافقة':'لا طلبات جديدة';
+ const row=r=>{const st=r.status==='approved'?'<span class="chip" style="background:#dff5e9;color:#0b6b3a">✅ معتمد — في مجموعة '+esc(r.suggestedGroupName||'')+'</span>'
+   :r.status==='rejected'?'<span class="chip" style="background:#fde3e1;color:#b42318">❌ مرفوض</span>'
+   :'<span class="chip gold">⏳ بانتظار موافقتك — مقترح: '+esc(r.suggestedGroupName||'مجموعة')+'</span>';
+  return '<div class="groupbox"><div class="li" style="padding:2px">'+avatarHTML(r,'sm')+
+   '<div class="who"><b>'+esc(r.name)+'</b><div class="sub">🪪 '+esc(r.publicId||'')+' • ⭐ '+num(r.points)+' نقطة</div></div>'+st+'</div>'+
+   '<div class="row" style="margin-top:8px;align-items:end">'+
+   '<label class="f" style="flex:1.6;margin:0">المجموعة<select data-reg-group="'+esc(r.email)+'">'+
+   groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===r.suggestedGroupId?' selected':'')+'>'+esc(g.name)+' ('+num(g.memberCount!=null?g.memberCount:arr(g.members).length)+')</option>').join('')+'</select></label>'+
+   '<button class="mini" style="background:#0d8a4d;color:#fff;min-height:44px" data-reg-decide="approve" data-email="'+esc(r.email)+'">✅ موافقة</button>'+
+   '<button class="mini edit" style="min-height:44px" data-reg-decide="move" data-email="'+esc(r.email)+'">⇄ نقل</button>'+
+   '<button class="mini del" style="min-height:44px" data-reg-decide="reject" data-email="'+esc(r.email)+'">❌ رفض</button></div></div>'};
+ el.innerHTML=(pending.length?'<h3>⏳ طلبات بانتظار الموافقة ('+num(pending.length)+')</h3>'+pending.map(row).join('')
+   :'<div class="empty small">لا طلبات تسجيل بانتظار الموافقة الآن. من يسجّل في المسابقة سيظهر هنا فوراً.</div>')+
+  (regs.some(r=>r.status!=='pending')?'<h3>الطلبات السابقة</h3>'+regs.filter(r=>r.status!=='pending').map(row).join(''):'');
+ document.querySelectorAll('[data-reg-decide]').forEach(b=>b.onclick=async()=>{
+  const sel=document.querySelector('[data-reg-group="'+CSS.escape(b.dataset.email)+'"]');
+  b.disabled=true;
+  try{const j=await api('/api/admin/registration/decide',{email:b.dataset.email,action:b.dataset.regDecide,groupId:sel?sel.value:''});
+   toast(b.dataset.regDecide==='approve'?'✅ تمت الموافقة — دخل المتسابق مجموعته والجدول'
+    :b.dataset.regDecide==='reject'?'❌ رُفض الطلب':'⇄ نُقل المتسابق إلى المجموعة المختارة',4500);
+   sndCorrect();loadAdmin();refreshMe()}
+  catch(err){toast(err.message);b.disabled=false}})}
 function renderAdmGroups(){
  const el=$('admGroups');if(!el)return;
  const groups=arr(adm&&adm.groups);

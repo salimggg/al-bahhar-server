@@ -12,16 +12,17 @@ if(process.env.DATABASE_URL){const{Pool}=require('pg');pool=new Pool({connection
 const DB_FILE=path.join(__dirname,'local-db.json');
 const seedQuestions=()=>require('./questions');
 let S={accounts:{},sessions:{},questions:seedQuestions(),rooms:{},schedule:null,seq:1000,
- settings:{timezone:'Asia/Muscat',registrationEnabled:true,contestsEnabled:true,logoUrl:'/logo.jpg',banner:'',colors:{cream:'#fff8ec',navy:'#071f4d',gold:'#c9971c'}},
+ settings:{timezone:'Asia/Muscat',registrationEnabled:true,contestsEnabled:true,autoApproveRegistrations:true,logoUrl:'/logo.jpg',banner:'',colors:{cream:'#fff8ec',navy:'#071f4d',gold:'#c9971c'}},
  prizes:[],contests:[],notifications:[],winners:[],liveCode:null,seedVersion:0,nextPublicId:100001,questionManagers:[],auditLog:[],contestRegistrations:[],autoTable:null,autoConfig:null,groups:[]};
 if(!pool&&fs.existsSync(DB_FILE)){try{S=Object.assign(S,JSON.parse(fs.readFileSync(DB_FILE,'utf8')))}catch(e){}}
 let saveT=null,dirty=false;
 function save(){dirty=true;if(pool){clearTimeout(saveT);saveT=setTimeout(async()=>{try{await pool.query("INSERT INTO ramadan_state(id,data) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET data=$1",[JSON.stringify(S)]);dirty=false}catch(e){console.error('db save',e.message)}},120)}
  else{fs.writeFileSync(DB_FILE,JSON.stringify(S));dirty=false}}
 function migrate(){
- S.settings=Object.assign({timezone:'Asia/Muscat',registrationEnabled:true,contestsEnabled:true,logoUrl:'/logo.jpg',banner:'',colors:{cream:'#fff8ec',navy:'#071f4d',gold:'#c9971c'}},S.settings||{});
+ S.settings=Object.assign({timezone:'Asia/Muscat',registrationEnabled:true,contestsEnabled:true,autoApproveRegistrations:true,logoUrl:'/logo.jpg',banner:'',colors:{cream:'#fff8ec',navy:'#071f4d',gold:'#c9971c'}},S.settings||{});
  S.prizes=S.prizes||[];S.contests=S.contests||[];S.notifications=S.notifications||[];S.winners=S.winners||[];S.rooms=S.rooms||{};S.questionManagers=S.questionManagers||[];S.auditLog=S.auditLog||[];S.contestRegistrations=S.contestRegistrations||[];S.autoTable=S.autoTable||null;S.autoConfig=S.autoConfig||null;S.groups=Array.isArray(S.groups)?S.groups:[];
  for(const g of S.groups){g.id=g.id||('grp'+(++S.seq));g.name=clean(g.name,50)||'مجموعة';g.color=clean(g.color,20)||'#0b7a55';g.members=Array.isArray(g.members)?[...new Set(g.members.filter(e=>S.accounts[e]&&!isGuest(S.accounts[e])))]:[];g.created=g.created||Date.now();g.updated=g.updated||g.created}
+ for(const r of S.contestRegistrations){if(!r.status)r.status='approved'} // old registrations stay confirmed
  // Merge the 100 reviewable seed questions without deleting admin questions/accounts.
  const have=new Set((S.questions||[]).map(q=>q.q));
  for(const q of seedQuestions())if(!have.has(q.q))S.questions.push(q);
@@ -67,6 +68,21 @@ function groupView(g){return{id:g.id,name:g.name,color:g.color||'#0b7a55',create
 function groupsView(){return (S.groups||[]).map(groupView)}
 function myGroups(a){if(!a)return[];return (S.groups||[]).filter(g=>(g.members||[]).includes(a.email)).map(g=>({id:g.id,name:g.name,color:g.color||'#0b7a55',memberCount:(g.members||[]).length}))}
 function groupNamesFor(email){return (S.groups||[]).filter(g=>(g.members||[]).includes(email)).map(g=>g.name)}
+/* registration requests: auto-suggested group -> admin approve/reject/move */
+function ensureDefaultGroups(){S.groups=S.groups||[];
+ if(!S.groups.length){S.groups.push({id:'grp'+(++S.seq),name:'مجموعة الهلال',color:'#0b7a55',members:[],created:Date.now(),updated:Date.now()},
+  {id:'grp'+(++S.seq),name:'مجموعة النجوم',color:'#b7791f',members:[],created:Date.now(),updated:Date.now()})}
+ return S.groups}
+function suggestGroup(account){const gs=ensureDefaultGroups();
+ const load=g=>(g.members||[]).length+(S.contestRegistrations||[]).filter(r=>r.status==='pending'&&r.suggestedGroupId===g.id&&r.email!==account.email).length;
+ const pts=g=>(g.members||[]).reduce((s,e)=>s+((S.accounts[e]||{}).points||0),0);
+ return gs.slice().sort((a,b)=>load(a)-load(b)||pts(a)-pts(b)||a.name.localeCompare(b.name))[0]}
+function registrationView(r){const a=S.accounts[r.email];const g=(S.groups||[]).find(x=>x.id===r.suggestedGroupId);
+ return{email:r.email,publicId:a?(a.publicId||r.publicId||''):(r.publicId||''),name:a?a.name:r.name,photo:a?(a.photo||''):'',
+  points:a?(a.points||0):0,at:r.at,status:r.status||'approved',suggestedGroupId:r.suggestedGroupId||null,
+  suggestedGroupName:g?g.name:'',decidedAt:r.decidedAt||0,decidedBy:r.decidedBy||''}}
+function registrationsView(){return (S.contestRegistrations||[]).map(registrationView)}
+function myRegistration(email){const r=(S.contestRegistrations||[]).find(x=>x.email===email);return r?registrationView(r):null}
 function findContestant(identRaw){const ident=clean(identRaw,100),low=ident.toLowerCase();if(!ident)return{error:'اكتب الاسم أو البريد أو رقم RQ-…'};
  let a=S.accounts[low]||Object.values(S.accounts).find(x=>(x.publicId||'').toLowerCase()===low);
  if(!a){const byName=Object.values(S.accounts).filter(x=>!isGuest(x)&&x.name.toLowerCase()===low);
@@ -133,7 +149,7 @@ function autoConfig(){const c=S.autoConfig||{};return{title:clean(c.title,80)||'
  teamNames:[clean((c.teamNames||[])[0],30)||'فريق الهلال',clean((c.teamNames||[])[1],30)||'فريق النجوم'],
  groupIds:Array.isArray(c.groupIds)?c.groupIds.slice(0,2):[],startedRoomCode:c.startedRoomCode||null}}
 function autoTableView(){const cfg=autoConfig();
- const regs=(S.contestRegistrations||[]).map(r=>{const a=S.accounts[r.email];
+ const regs=(S.contestRegistrations||[]).filter(r=>(r.status||'approved')==='approved').map(r=>{const a=S.accounts[r.email];
   return{email:r.email,publicId:a?(a.publicId||r.publicId||''):(r.publicId||''),name:a?a.name:r.name,photo:a?(a.photo||''):'',
    points:a?(a.points||0):0,at:r.at,groups:groupNamesFor(r.email)}}).filter(r=>S.accounts[r.email]&&!S.accounts[r.email].suspended&&!isGuest(S.accounts[r.email]));
  if(S.autoTable&&S.autoTable.manual){
@@ -303,7 +319,7 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(404);return res.end()}
  if(p==='/manifest.webmanifest')return send(res,200,{name:'مسابقة رمضان – Ramadan Quiz',short_name:'مسابقة رمضان',start_url:'/app/',display:'standalone',dir:'rtl',lang:'ar',background_color:'#fff8ec',theme_color:'#071f4d',icons:[{src:'/logo.jpg',sizes:'1254x1254',type:'image/jpeg',purpose:'any'}]});
  if(p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end("self.addEventListener('install',e=>{e.waitUntil(caches.open('rq25').then(c=>c.addAll(['/app/','/logo.jpg','/manifest.webmanifest'])));self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})")}
- if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'2.6',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
+ if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'2.7',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
  if(p==='/privacy'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end('<meta charset=utf-8><h1>مسابقة رمضان — الخصوصية</h1><p>نحفظ الاسم والصورة والبريد والنقاط وسجل المسابقات فقط لتشغيل المسابقة. لا بيع للبيانات.</p>')}
  if(p==='/api/public')return send(res,200,publicData());
  if(p==='/api/auth/google'){
@@ -347,7 +363,7 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{me:pub(me),online:pubd.online,
     onlineContestants:onlineList().sort((x,y)=>(y.points||0)-(x.points||0)).slice(0,12).map(a=>({publicId:a.publicId||'',name:a.name,photo:a.photo||'',points:a.points||0})),
     schedule:pubd.schedule,contests:pubd.contests,prizes:pubd.prizes,winners:pubd.winners,settings:S.settings,live:pubd.live,
-    autoTable:autoTableView(),groups:groupsView(),questionCount:S.questions.filter(q=>q.status!=='disabled').length,global:true,myGroups:myGroups(me),teamRegistered:(S.contestRegistrations||[]).some(r=>r.email===me.email),notifications:myNotifs.slice(0,30).map(n=>Object.assign({},n,{read:n.at<=(me.notifSeen||0)})),unread:myNotifs.filter(n=>n.at>(me.notifSeen||0)).length,serverNow:Date.now()})}
+    autoTable:autoTableView(),groups:groupsView(),questionCount:S.questions.filter(q=>q.status!=='disabled').length,global:true,myGroups:myGroups(me),teamRegistered:(S.contestRegistrations||[]).some(r=>r.email===me.email),registration:myRegistration(me.email),notifications:myNotifs.slice(0,30).map(n=>Object.assign({},n,{read:n.at<=(me.notifSeen||0)})),unread:myNotifs.filter(n=>n.at>(me.notifSeen||0)).length,serverNow:Date.now()})}
  if(p==='/api/profile/country'){const c=String(b.country||'').trim().toUpperCase();
   if(c&&!/^[A-Z]{2}$/.test(c))return send(res,400,{error:'رمز دولة غير صحيح'});
   me.country=c;save();return send(res,200,{ok:true,me:pub(me)})}
@@ -359,14 +375,22 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,{period,board:board(period,me)})}
  if(p==='/api/team/register'){
    if(me.email.endsWith('@guest.local'))return send(res,403,{error:'سجّل حساباً أولاً للمشاركة في الفرق'});
-   if(!(S.contestRegistrations||[]).some(r=>r.email===me.email))
-     S.contestRegistrations.push({email:me.email,publicId:me.publicId||'',name:me.name,at:Date.now()});
-   save();checkSelectedNotifications();return send(res,200,{ok:true,registered:true,autoTable:autoTableView()})}
+   let r=(S.contestRegistrations||[]).find(x=>x.email===me.email);
+   if(!r||r.status==='rejected'){const g=suggestGroup(me);const auto=S.settings.autoApproveRegistrations!==false;
+     r={email:me.email,publicId:me.publicId||'',name:me.name,at:Date.now(),status:auto?'approved':'pending',suggestedGroupId:g.id,decidedAt:auto?Date.now():0,decidedBy:auto?'auto':''};
+     S.contestRegistrations=(S.contestRegistrations||[]).filter(x=>x.email!==me.email);S.contestRegistrations.push(r);
+     if(auto){for(const og of S.groups)og.members=(og.members||[]).filter(e=>e!==me.email);
+       g.members=[...new Set([...(g.members||[]),me.email])];g.updated=Date.now();
+       notify('📥 تسجيل جديد وموافقة تلقائية',me.name+' ('+(me.publicId||'')+') سجّل في المسابقة ووُزّع تلقائياً على مجموعة «'+g.name+'» ووُوفق عليه. تقدر تنقله أو ترفضه من لوحة الإدارة.','registration-auto-approved',ADMIN);
+       notify('✅ تمت الموافقة تلقائياً','وُوفق على تسجيلك في المسابقة فوراً، وأنت الآن في مجموعة «'+g.name+'» وفي جدول المسابقة.','registration-approved',me.email)}
+     else{notify('📥 طلب تسجيل جديد في المسابقة',me.name+' ('+(me.publicId||'')+') سجّل في المسابقة، واقترح التطبيق مجموعة «'+g.name+'» — وافق أو ارفض أو انقله من لوحة الإدارة.','registration-request',ADMIN);
+       notify('⏳ طلبك قيد المراجعة','وصل طلب تسجيلك في المسابقة، واقترح التطبيق مجموعة «'+g.name+'». بانتظار موافقة الإدارة.','registration-pending',me.email)}}
+   save();checkSelectedNotifications();return send(res,200,{ok:true,registered:true,registration:registrationView(r),autoTable:autoTableView()})}
  if(p==='/api/team/unregister'){
    S.contestRegistrations=(S.contestRegistrations||[]).filter(r=>r.email!==me.email);
    if(S.autoTable)S.autoTable.selected=(S.autoTable.selected||[]).filter(x=>x.email!==me.email);
    save();return send(res,200,{ok:true,registered:false,autoTable:autoTableView()})}
- if(p==='/api/team/table')return send(res,200,{autoTable:autoTableView(),registered:(S.contestRegistrations||[]).some(r=>r.email===me.email)});
+ if(p==='/api/team/table')return send(res,200,{autoTable:autoTableView(),registered:(S.contestRegistrations||[]).some(r=>r.email===me.email),registration:myRegistration(me.email)});
  if(p==='/api/room/live'||p==='/api/room/daily'){
    if(!S.settings.contestsEnabled)return send(res,403,{error:'المسابقات متوقفة حالياً'});
    const kind=p.endsWith('live')?'live':'daily';
@@ -434,6 +458,36 @@ const server=http.createServer(async(req,res)=>{
    const questionPaths=['/api/admin/overview','/api/admin/live/state','/api/admin/live/start','/api/admin/live/question','/api/admin/live/next','/api/admin/live/end','/api/admin/live/team/assign','/api/admin/question','/api/admin/question/delete','/api/admin/question/import'];
    if(!main&&!(qm&&questionPaths.includes(p)))return send(res,403,{error:qm?'صلاحيتك للأسئلة والنشر المباشر فقط':'للإدارة فقط'});
    const live=liveRoom();
+   if(p==='/api/admin/registration/auto-approve'){
+     S.settings.autoApproveRegistrations=!!b.enabled;
+     audit(me,'registration.auto-approve',S.settings.autoApproveRegistrations?'on':'off');
+     save();return send(res,200,{ok:true,autoApproveRegistrations:S.settings.autoApproveRegistrations,settings:S.settings})}
+   if(p==='/api/admin/registration/decide'){
+     const ident=clean(b.email||b.identifier||b.publicId,100).toLowerCase();
+     const r=(S.contestRegistrations||[]).find(x=>x.email===ident||(x.publicId||'').toLowerCase()===ident);
+     if(!r)return send(res,404,{error:'طلب التسجيل غير موجود'});
+     const a=S.accounts[r.email];if(!a)return send(res,404,{error:'المتسابق غير موجود'});
+     const action=clean(b.action,20);
+     let g=(S.groups||[]).find(x=>x.id===(b.groupId||r.suggestedGroupId));
+     if(action==='approve'||action==='move'){
+       if(!g)g=suggestGroup(a);
+       if(action==='move'&&b.groupId&&!(S.groups||[]).some(x=>x.id===b.groupId))return send(res,404,{error:'المجموعة غير موجودة'});
+       r.suggestedGroupId=g.id;
+       if(action==='approve'||r.status==='approved'){
+         for(const og of S.groups)og.members=(og.members||[]).filter(e=>e!==a.email);
+         g.members=[...new Set([...(g.members||[]),a.email])];g.updated=Date.now();r.status='approved';
+         notify('✅ تمت الموافقة على تسجيلك','وافقت الإدارة على تسجيلك في المسابقة، وأنت الآن في مجموعة «'+g.name+'».','registration-approved',a.email);
+       }else notify('👥 نُقل طلبك إلى مجموعة أخرى','نقلت الإدارة طلب تسجيلك إلى مجموعة «'+g.name+'» وهو بانتظار الموافقة.','registration-moved',a.email);
+     }else if(action==='reject'){
+       r.status='rejected';
+       for(const og of S.groups)og.members=(og.members||[]).filter(e=>e!==a.email);
+       if(S.autoTable)S.autoTable.selected=(S.autoTable.selected||[]).filter(x=>x.email!==a.email);
+       notify('❌ لم تتم الموافقة على التسجيل','لم توافق الإدارة على طلب تسجيلك في المسابقة هذه المرة. يمكنك التسجيل من جديد لاحقاً.','registration-rejected',a.email);
+     }else return send(res,400,{error:'إجراء غير معروف'});
+     r.decidedAt=Date.now();r.decidedBy=me.email;
+     audit(me,'registration.'+action,a.name+' ('+(a.publicId||'')+')'+(g?' -> '+g.name:''));
+     save();checkSelectedNotifications();
+     return send(res,200,{ok:true,registration:registrationView(r),registrations:registrationsView(),groups:groupsView(),autoTable:autoTableView()})}
    if(p==='/api/admin/group'){
      const name=clean(b.name,50);if(!name)return send(res,400,{error:'اكتب اسم المجموعة أولاً'});
      const dup=(S.groups||[]).find(g=>g.name.toLowerCase()===name.toLowerCase()&&g.id!==b.id);
@@ -520,7 +574,7 @@ const server=http.createServer(async(req,res)=>{
        participations:Object.values(S.accounts).reduce((s,a)=>s+(a.participations||0),0)},
      users:main?Object.values(S.accounts).map(a=>({publicId:a.publicId||'',name:a.name,email:a.email,photo:a.photo||'',points:a.points||0,wins:a.wins||0,participations:a.participations||0,suspended:!!a.suspended,lastSeen:a.lastSeen||0,isAdmin:isMainAdmin(a),isQuestionManager:isQuestionManager(a),role:roleOf(a)})):[],
      questions:S.questions,prizes:main?S.prizes:[],contests:main?S.contests:[],notifications:main?S.notifications:[],settings:S.settings,winners:main?S.winners:[],
-     questionManagers:main?S.questionManagers.map(managerView):[],groups:main?groupsView():[],autoTable:autoTableView(),contestRegistrations:main?S.contestRegistrations:[],
+     questionManagers:main?S.questionManagers.map(managerView):[],groups:main?groupsView():[],autoTable:autoTableView(),contestRegistrations:main?registrationsView():[],
      auditLog:main?S.auditLog.slice(0,100):S.auditLog.filter(x=>x.actorEmail===me.email).slice(0,50),
      live:live?roomState(live,me):null});
    if(p==='/api/admin/auto-table/regenerate'){
@@ -738,5 +792,5 @@ const server=http.createServer(async(req,res)=>{
  return send(res,404,{error:'not found'});
  }catch(e){console.error(e);return send(res,500,{error:String(e.message||e)})}
 });
-initDb().then(()=>server.listen(PORT,()=>console.log('ramadan-quiz 2.6 on',PORT,'db',pool?'postgres':'local','questions',S.questions.length)))
+initDb().then(()=>server.listen(PORT,()=>console.log('ramadan-quiz 2.7 on',PORT,'db',pool?'postgres':'local','questions',S.questions.length)))
  .catch(e=>{console.error('init failed',e);process.exit(1)});
