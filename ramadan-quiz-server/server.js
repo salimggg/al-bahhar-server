@@ -13,7 +13,7 @@ const DB_FILE=path.join(__dirname,'local-db.json');
 const seedQuestions=()=>require('./questions');
 let S={accounts:{},sessions:{},questions:seedQuestions(),rooms:{},schedule:null,seq:1000,
  settings:{timezone:'Asia/Muscat',registrationEnabled:true,contestsEnabled:true,logoUrl:'/logo.jpg',banner:'',colors:{cream:'#fff8ec',navy:'#071f4d',gold:'#c9971c'}},
- prizes:[],contests:[],notifications:[],winners:[],liveCode:null,seedVersion:0};
+ prizes:[],contests:[],notifications:[],winners:[],liveCode:null,seedVersion:0,nextPublicId:100001};
 if(!pool&&fs.existsSync(DB_FILE)){try{S=Object.assign(S,JSON.parse(fs.readFileSync(DB_FILE,'utf8')))}catch(e){}}
 let saveT=null,dirty=false;
 function save(){dirty=true;if(pool){clearTimeout(saveT);saveT=setTimeout(async()=>{try{await pool.query("INSERT INTO ramadan_state(id,data) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET data=$1",[JSON.stringify(S)]);dirty=false}catch(e){console.error('db save',e.message)}},120)}
@@ -25,7 +25,11 @@ function migrate(){
  const have=new Set((S.questions||[]).map(q=>q.q));
  for(const q of seedQuestions())if(!have.has(q.q))S.questions.push(q);
  for(const q of S.questions){if(q.cat==='prophets')q.cat='seerah';if(!CATS.includes(q.cat))q.cat='general';q.status=q.status||'approved'}
- for(const a of Object.values(S.accounts)){a.points=a.points||0;a.wins=a.wins||0;a.participations=a.participations||0;a.history=a.history||[];a.periods=a.periods||{};a.photo=a.photo||'';a.badges=a.badges||[]}
+ S.nextPublicId=S.nextPublicId||100001;
+ const used=new Set(Object.values(S.accounts).map(a=>a.publicId).filter(Boolean));
+ for(const a of Object.values(S.accounts).sort((x,y)=>(x.created||0)-(y.created||0)||x.email.localeCompare(y.email))){
+  if(!a.publicId){while(used.has('RQ-'+S.nextPublicId))S.nextPublicId++;a.publicId='RQ-'+(S.nextPublicId++);used.add(a.publicId)}
+  a.points=a.points||0;a.wins=a.wins||0;a.participations=a.participations||0;a.history=a.history||[];a.periods=a.periods||{};a.photo=a.photo||'';a.badges=a.badges||[]}
  // Drop only long-finished rooms to keep state bounded; never accounts/questions.
  const cut=Date.now()-7*864e5;for(const [c,r] of Object.entries(S.rooms))if((r.created||0)<cut&&roomPhase(r).phase==='done')delete S.rooms[c];
  S.seedVersion=2;save();
@@ -42,9 +46,9 @@ function body(req){return new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.l
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const email=S.sessions[t];return email?S.accounts[email]:null}
 function rankOf(a){const arr=Object.values(S.accounts).filter(x=>!x.email.endsWith('@guest.local')).sort((x,y)=>(y.points||0)-(x.points||0));const i=arr.findIndex(x=>x.email===a.email);return i<0?null:i+1}
 function badges(a){const b=[];if((a.wins||0)>=1)b.push('🏆 بطل مسابقة');if((a.participations||0)>=5)b.push('🌙 متسابق نشيط');if((a.points||0)>=1000)b.push('⭐ 1000 نقطة');if((a.points||0)>=5000)b.push('👑 نجم رمضان');return b}
-function pub(a){return{name:a.name,email:a.email,photo:a.photo||'',points:a.points||0,coins:a.coins||0,gems:a.gems||0,wins:a.wins||0,participations:a.participations||0,rank:rankOf(a),badges:badges(a),history:(a.history||[]).slice(-20).reverse(),isAdmin:a.email===ADMIN,isGuest:a.email.endsWith('@guest.local')}}
+function pub(a){return{publicId:a.publicId||'',name:a.name,email:a.email,photo:a.photo||'',points:a.points||0,coins:a.coins||0,gems:a.gems||0,wins:a.wins||0,participations:a.participations||0,rank:rankOf(a),badges:badges(a),history:(a.history||[]).slice(-20).reverse(),isAdmin:a.email===ADMIN,isGuest:a.email.endsWith('@guest.local')}}
 function newAccount(name,email,pass,photo){const salt=crypto.randomBytes(8).toString('hex');
- const a={name:clean(name,40)||'متسابق',email,photo:clean(photo,500),pass:pass?hash(pass,salt):'',salt,points:0,coins:0,gems:0,wins:0,participations:0,history:[],periods:{},suspended:false,lastSeen:Date.now(),created:Date.now()};
+ const a={publicId:'RQ-'+((S.nextPublicId=(S.nextPublicId||100001)+1)-1),name:clean(name,40)||'متسابق',email,photo:clean(photo,500),pass:pass?hash(pass,salt):'',salt,points:0,coins:0,gems:0,wins:0,participations:0,history:[],periods:{},suspended:false,lastSeen:Date.now(),created:Date.now()};
  S.accounts[email]=a;return a}
 function session(a){const t=tok();S.sessions[t]=a.email;save();return t}
 function onlineList(){const now=Date.now();return Object.values(S.accounts).filter(a=>now-(a.lastSeen||0)<120000)}
@@ -56,7 +60,7 @@ function periodKeys(at){const d=new Date(at||Date.now());const tz=S.settings.tim
 function addPoints(a,pts){a.points=(a.points||0)+pts;const k=periodKeys();a.periods=a.periods||{};
  for(const p of['day','week','month']){if(!a.periods[p]||a.periods[p].key!==k[p])a.periods[p]={key:k[p],points:0};a.periods[p].points+=pts}}
 function board(period,me){const k=periodKeys();return Object.values(S.accounts).filter(a=>!a.email.endsWith('@guest.local'))
- .map(a=>({name:a.name,photo:a.photo||'',wins:a.wins||0,me:!!me&&a.email===me.email,
+ .map(a=>({publicId:a.publicId||'',name:a.name,photo:a.photo||'',wins:a.wins||0,me:!!me&&a.email===me.email,
    points:period==='all'?(a.points||0):(a.periods&&a.periods[period]&&a.periods[period].key===k[period]?a.periods[period].points:0)}))
  .sort((x,y)=>y.points-x.points).slice(0,30)}
 const RTIME=+process.env.RTIME_MS||5000;
@@ -69,7 +73,7 @@ function pickQuestions(cat,seedStr,count){let qs=S.questions.filter(q=>q.status!
 function makeRoom(host,cat,kind,opts){opts=opts||{};let code;do{code=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(S.rooms[code]);
  const room={code,host:host.email,cat:cat||'all',kind:kind||'private',title:clean(opts.title,80),players:{},phase:'lobby',qIds:[],startAt:0,answers:{},prized:false,created:Date.now(),
   qSeconds:Math.max(5,Math.min(120,+opts.seconds||15)),qCount:Math.max(1,Math.min(30,+opts.count||10)),manual:!!opts.manual,current:null,contestId:opts.contestId||null};
- if(kind!=='adminlive')room.players[host.email]={name:host.name,photo:host.photo||'',score:0};S.rooms[code]=room;save();return room}
+ if(kind!=='adminlive')room.players[host.email]={publicId:host.publicId||'',name:host.name,photo:host.photo||'',score:0};S.rooms[code]=room;save();return room}
 function roomQuestions(room){return room.qIds.map(id=>S.questions.find(q=>q.id===id)).filter(Boolean)}
 function roomPhase(room){
  if(room.manual){ // admin-controlled live: lobby -> question -> reveal -> next/done, by admin taps
@@ -89,7 +93,7 @@ function roomPhase(room){
    :{phase:'reveal',qIndex:idx,phaseEndsAt:room.startAt+(idx+1)*(qMs+RTIME)}}
 function finishRoom(room){if(room.prized)return;room.prized=true;room.phase='done';room.finishedAt=Date.now();
  const ranked=Object.entries(room.players).sort((a,b)=>b[1].score-a[1].score);
- const winners=ranked.slice(0,3).map(([email,p],i)=>({rank:i+1,name:p.name,photo:p.photo||'',score:p.score,
+ const winners=ranked.slice(0,3).map(([email,p],i)=>({rank:i+1,publicId:p.publicId||(S.accounts[email]||{}).publicId||'',name:p.name,photo:p.photo||'',score:p.score,
    prize:(S.prizes.find(z=>+z.rank===i+1)||null)}));
  room.winners=winners;
  ranked.forEach(([email,p],i)=>{const a=S.accounts[email];if(!a)return;
@@ -118,8 +122,8 @@ function roomState(room,me){let ph=roomPhase(room);
    if(ph.phase==='reveal'){out.question.answer=q.answer;out.question.explain=q.explain||'';out.question.explainEn=q.explainEn||q.explain||''}}}
  if(ph.phase==='done'){out.winners=room.winners||[];if(me&&room.prizeFor&&room.prizeFor[me.email])out.prize=room.prizeFor[me.email]}
  return out}
-function joinRoom(room,me){if(room.kind==='adminlive'&&me.email===ADMIN)return;if(!room.players[me.email])room.players[me.email]={name:me.name,photo:me.photo||'',score:0};
- else{room.players[me.email].name=me.name;room.players[me.email].photo=me.photo||''}save()}
+function joinRoom(room,me){if(room.kind==='adminlive'&&me.email===ADMIN)return;if(!room.players[me.email])room.players[me.email]={publicId:me.publicId||'',name:me.name,photo:me.photo||'',score:0};
+ else{room.players[me.email].publicId=me.publicId||'';room.players[me.email].name=me.name;room.players[me.email].photo=me.photo||''}save()}
 function liveRoom(){if(S.liveCode&&S.rooms[S.liveCode]&&roomPhase(S.rooms[S.liveCode]).phase!=='done')return S.rooms[S.liveCode];
  // scheduled contest due now becomes the live room (host = admin account placeholder)
  const now=Date.now();const due=(S.contests||[]).filter(c=>c.at<=now&&!c.roomCode).sort((a,b)=>a.at-b.at)[0];
@@ -200,10 +204,13 @@ const server=http.createServer(async(req,res)=>{
  me.lastSeen=Date.now();
  if(p==='/api/me'){const pubd=publicData();
    return send(res,200,{me:pub(me),online:pubd.online,
-    onlineContestants:onlineList().sort((x,y)=>(y.points||0)-(x.points||0)).slice(0,12).map(a=>({name:a.name,photo:a.photo||'',points:a.points||0})),
+    onlineContestants:onlineList().sort((x,y)=>(y.points||0)-(x.points||0)).slice(0,12).map(a=>({publicId:a.publicId||'',name:a.name,photo:a.photo||'',points:a.points||0})),
     schedule:pubd.schedule,contests:pubd.contests,prizes:pubd.prizes,winners:pubd.winners,settings:S.settings,live:pubd.live,
     notifications:S.notifications.slice(0,20),unread:S.notifications.filter(n=>n.at>(me.notifSeen||0)).length,serverNow:Date.now()})}
  if(p==='/api/notifications/read'){me.notifSeen=Date.now();save();return send(res,200,{ok:true})}
+ if(p==='/api/me/photo'){const ph=String(b.photo||'');
+   if(ph&&(!/^data:image\/(jpeg|png|webp);base64,/.test(ph)||ph.length>400000))return send(res,400,{error:'صورة غير صالحة أو كبيرة'});
+   me.photo=ph;save();return send(res,200,{ok:true,me:pub(me)})}
  if(p==='/api/leaderboard'){const period=['day','week','month','all'].includes(u.searchParams.get('period'))?u.searchParams.get('period'):'all';
    return send(res,200,{period,board:board(period,me)})}
  if(p==='/api/room/live'||p==='/api/room/daily'){
@@ -250,7 +257,7 @@ const server=http.createServer(async(req,res)=>{
      stats:{users:Object.keys(S.accounts).length,online:onlineList().length,rooms:Object.keys(S.rooms).length,
        questions:S.questions.length,review:S.questions.filter(q=>q.status==='review').length,
        participations:Object.values(S.accounts).reduce((s,a)=>s+(a.participations||0),0)},
-     users:Object.values(S.accounts).map(a=>({name:a.name,email:a.email,photo:a.photo||'',points:a.points||0,wins:a.wins||0,participations:a.participations||0,suspended:!!a.suspended,lastSeen:a.lastSeen||0})),
+     users:Object.values(S.accounts).map(a=>({publicId:a.publicId||'',name:a.name,email:a.email,photo:a.photo||'',points:a.points||0,wins:a.wins||0,participations:a.participations||0,suspended:!!a.suspended,lastSeen:a.lastSeen||0})),
      questions:S.questions,prizes:S.prizes,contests:S.contests,notifications:S.notifications,settings:S.settings,winners:S.winners,
      live:live?roomState(live,me):null});
    if(p==='/api/admin/live/state')return send(res,200,{live:live?roomState(live,me):null});
@@ -332,7 +339,7 @@ const server=http.createServer(async(req,res)=>{
      if(!a)return send(res,404,{error:'غير موجود'});if(a.email===ADMIN)return send(res,400,{error:'لا يمكن إيقاف المدير'});
      a.suspended=!!b.suspend;save();return send(res,200,{ok:true})}
    if(p==='/api/admin/export'){const fmt=u.searchParams.get('format')||'json';
-     const data={exportedAt:new Date().toISOString(),users:Object.values(S.accounts).map(a=>({name:a.name,email:a.email,points:a.points,wins:a.wins,participations:a.participations})),
+     const data={exportedAt:new Date().toISOString(),users:Object.values(S.accounts).map(a=>({publicId:a.publicId||'',name:a.name,email:a.email,points:a.points,wins:a.wins,participations:a.participations})),
        winners:S.winners,questions:S.questions.map(q=>({cat:q.cat,q:q.q,options:q.options,answer:q.answer,status:q.status}))};
      if(fmt==='csv'){const esc=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
        const csv='name,email,points,wins,participations\n'+data.users.map(x=>[x.name,x.email,x.points,x.wins,x.participations].map(esc).join(',')).join('\n');

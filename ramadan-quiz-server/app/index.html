@@ -509,7 +509,8 @@ nav button.adminbtn.on{color:#4a3205}
  <div class="card center">
   <div class="avatar lg" id="profAvatar" style="margin:2px auto 10px">🌙</div>
   <h2 id="profName" style="font-size:1.45em">—</h2>
-  <div class="mut" id="profEmail" dir="ltr"></div>
+  <div class="mut" id="profEmail" dir="ltr"></div><div style="margin-top:7px"><span class="chip gold" id="profId" dir="ltr">RQ-…</span></div>
+  <div class="row" style="margin-top:12px"><label class="btn ghost" style="cursor:pointer">📷 صورة اختيارية<input type="file" id="photoFile" accept="image/*" class="hidden"></label><button class="btn ghost" id="btnRemovePhoto">حذف الصورة</button></div>
   <div id="profBadges" style="margin-top:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:center"></div>
   <div class="statgrid">
    <div class="stat"><b id="pPoints">0</b><span>نقاطي ⭐</span></div>
@@ -683,7 +684,7 @@ nav button.adminbtn.on{color:#4a3205}
  <details class="adm">
   <summary>👥 المتسابقون المسجلون</summary>
   <div class="body">
-   <input id="admUserSearch" placeholder="ابحث بالاسم أو البريد…">
+   <input id="admUserSearch" placeholder="ابحث بالاسم أو البريد أو الرقم RQ-…">
    <div id="admUsers" style="margin-top:8px"></div>
   </div>
  </details>
@@ -1045,7 +1046,7 @@ function renderUser(){if(!me)return;
  setAvatar($('homeAvatar'),me);setAvatar($('profAvatar'),me);
  $('homeName').textContent=me.name||'متسابق';
  $('homeMeta').textContent=(me.isAdmin?'🛠️ مدير المسابقة • ':'')+
-  (me.isGuest?'ضيف • ':'')+'⭐ '+num(me.points)+' نقطة'+
+  (me.isGuest?'ضيف • ':'')+(me.publicId?'🪪 '+me.publicId+' • ':'')+'⭐ '+num(me.points)+' نقطة'+
   (me.rank?' • الترتيب #'+me.rank:'');
  $('homeProg').style.width=((num(me.points)%1000)/10)+'%';
  $('homeWins').textContent=num(me.wins);
@@ -1055,7 +1056,7 @@ function renderUser(){if(!me)return;
  const on=onlineCount();$('stOnline').textContent=on==null?'–':on;
  /* profile */
  $('profName').textContent=me.name||'متسابق';
- $('profEmail').textContent=me.isGuest?'حساب ضيف':(me.email||'');
+ $('profEmail').textContent=me.isGuest?'حساب ضيف':(me.email||'');if($('profId'))$('profId').textContent='🪪 '+(me.publicId||'');
  $('guestNote').classList.toggle('hidden',!me.isGuest);
  $('pPoints').textContent=num(me.points);$('pWins').textContent=num(me.wins);
  $('pParts').textContent=num(me.participations);
@@ -1180,7 +1181,7 @@ function boardRows(board,from){
  return board.slice(from).map((p,i)=>
   '<div class="li'+(isMeRow(p)?' me':'')+'"><div class="rank">'+(i+from+1)+'</div>'+
   avatarHTML(p,'sm')+'<div class="who"><b>'+esc(p.name||'متسابق')+(isMeRow(p)?' ⭐ أنت':'')+'</b>'+
-  '<div class="sub">'+num(p.wins)+' 🏆 فوز</div></div>'+
+   '<div class="sub" dir="ltr" style="text-align:start">🪪 '+esc(p.publicId||'')+'</div><div class="sub">'+num(p.wins)+' 🏆 فوز</div></div>'+
   '<span class="val">'+num(p.points)+' ⭐</span></div>').join('');
 }
 async function loadBoard(){
@@ -1643,13 +1644,13 @@ function renderAdmin(){
 function renderAdmUsers(){
  const q=($('admUserSearch').value||'').trim().toLowerCase();
  const users=arr(adm&&adm.users).filter(u=>!q||
-  String(u.name||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q));
+  String(u.name||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.publicId||'').toLowerCase().includes(q));
  $('admUsers').innerHTML=users.length?users.slice(0,100).map(u=>{
   const suspended=!!(u.suspended||u.isSuspended||u.banned);
   return '<div class="li">'+avatarHTML(u,'sm')+
   '<div class="who"><b>'+esc(u.name||'متسابق')+(u.isAdmin?' 🛠️':'')+(u.isGuest?' (ضيف)':'')+
   (suspended?' <span class="chip" style="background:#fde3e1;color:var(--red)">موقوف</span>':'')+'</b>'+
-  '<div class="sub" dir="ltr" style="text-align:start">'+esc(u.email||'')+'</div>'+
+   '<div class="sub" dir="ltr" style="text-align:start">🪪 '+esc(u.publicId||'')+' • '+esc(u.email||'')+'</div>'+
   '<div class="sub">⭐ '+num(u.points)+' نقطة • 🏆 '+num(u.wins)+' فوز • '+num(u.participations)+' مشاركة</div></div>'+
   (u.email&&!u.isAdmin?'<button class="mini '+(suspended?'edit':'warn')+'" data-suspend="'+esc(u.email)+
    '" data-to="'+(suspended?'0':'1')+'">'+(suspended?'إلغاء الإيقاف':'إيقاف')+'</button>':'')+
@@ -1897,6 +1898,14 @@ $('btnSettingsSave').onclick=async e=>{
  if(location.protocol.startsWith('http')&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('/sw.js').catch(()=>{})}
 })();
+
+document.addEventListener('change',async e=>{if(e.target.id!=='photoFile')return;const f=e.target.files[0];if(!f)return;
+ try{const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+ const c=document.createElement('canvas');const sc=Math.min(1,256/Math.max(img.width,img.height));
+ c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const j=await api('/api/me/photo',{photo:c.toDataURL('image/jpeg',.82)});me=j.me;localStorage.setItem('rq_me',JSON.stringify(me));renderUser();toast('✅ تم حفظ صورتك')}catch(err){toast(err.message)}});
+document.addEventListener('click',async e=>{if(e.target.id!=='btnRemovePhoto')return;
+ try{const j=await api('/api/me/photo',{photo:''});me=j.me;localStorage.setItem('rq_me',JSON.stringify(me));renderUser();toast('تم حذف الصورة')}catch(err){toast(err.message)}});
 </script>
 </body>
 </html>
