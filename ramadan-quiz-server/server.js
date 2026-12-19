@@ -22,11 +22,11 @@ function body(req){return new Promise(r=>{let d='';req.on('data',c=>{d+=c;if(d.l
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const email=S.sessions[t];return email?S.accounts[email]:null}
 function pub(a){return{name:a.name,email:a.email,points:a.points||0,coins:a.coins||0,gems:a.gems||0,wins:a.wins||0,isAdmin:a.email===ADMIN}}
 function newAccount(name,email,pass){const salt=crypto.randomBytes(8).toString('hex');
- const a={name:clean(name,24)||'لاعب',email,pass:pass?hash(pass,salt):'',salt,points:0,coins:200,gems:5,wins:0,suspended:false,lastSeen:Date.now()};
+ const a={name:clean(name,24)||'متسابق',email,pass:pass?hash(pass,salt):'',salt,points:0,coins:200,gems:5,wins:0,suspended:false,lastSeen:Date.now()};
  S.accounts[email]=a;return a}
 function session(a){const t=tok();S.sessions[t]=a.email;save();return t}
 function onlineCount(){const now=Date.now();return Object.values(S.accounts).filter(a=>now-(a.lastSeen||0)<120000).length}
-const QTIME=15000,RTIME=5000;
+const QTIME=+process.env.QTIME_MS||15000,RTIME=+process.env.RTIME_MS||5000;
 function pickQuestions(cat,seedStr){let qs=S.questions.filter(q=>!cat||cat==='all'||q.cat===cat);
  if(qs.length<10)qs=S.questions.slice();
  let seed=0;for(const c of String(seedStr))seed=(seed*31+c.charCodeAt(0))>>>0;
@@ -37,7 +37,9 @@ function makeRoom(host,cat,kind){let code;do{code=Array.from({length:6},()=>'ABC
  const room={code,host:host.email,cat:cat||'all',kind:kind||'private',players:{},phase:'lobby',qIds:[],startAt:0,answers:{},prized:false,created:Date.now()};
  room.players[host.email]={name:host.name,score:0};S.rooms[code]=room;save();return room}
 function roomPhase(room){if(room.phase==='lobby')return{phase:'lobby'};
- const el=Date.now()-room.startAt,idx=Math.floor(el/(QTIME+RTIME));
+ const el=Date.now()-room.startAt;
+ if(el<0)return{phase:'starting',startsInMs:-el};
+ const idx=Math.floor(el/(QTIME+RTIME));
  if(idx>=room.qIds.length)return{phase:'done'};
  const inQ=el%(QTIME+RTIME);
  return inQ<QTIME?{phase:'question',qIndex:idx,phaseEndsAt:room.startAt+idx*(QTIME+RTIME)+QTIME}
@@ -53,11 +55,11 @@ function finishRoom(room){if(room.prized)return;room.prized=true;
 function roomState(room,me){const ph=roomPhase(room);
  if(ph.phase==='done')finishRoom(room);
  const players=Object.values(room.players).sort((a,b)=>b.score-a.score);
- const out={code:room.code,phase:ph.phase,players,isHost:me&&room.host===me.email,total:room.qIds.length};
+ const out={code:room.code,phase:ph.phase,players,isHost:me&&room.host===me.email,total:room.qIds.length,qTimeMs:QTIME,rTimeMs:RTIME,startsInMs:ph.startsInMs||0};
  if(ph.qIndex!=null){const q=S.questions.find(x=>x.id===room.qIds[ph.qIndex]);
   out.qIndex=ph.qIndex;out.phaseEndsAt=ph.phaseEndsAt;
   out.myAnswer=me&&room.answers[ph.qIndex]&&room.answers[ph.qIndex][me.email]!=null?room.answers[ph.qIndex][me.email].choice:null;
-  out.question={q:q.q,qEn:q.qEn,options:q.options,optionsEn:q.optionsEn};
+  out.question={q:q.q,qEn:q.qEn,options:q.options,optionsEn:q.optionsEn,cat:q.cat};
   if(ph.phase==='reveal'){out.question.answer=q.answer;out.question.explain=q.explain;out.question.explainEn=q.explainEn}}
  if(ph.phase==='done'&&me&&room.prizeFor&&room.prizeFor[me.email])out.prize=room.prizeFor[me.email];
  return out}
@@ -86,7 +88,7 @@ const server=http.createServer(async(req,res)=>{
    const ur=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+tj.access_token}});
    const ui=await ur.json(),email=clean(ui.email,80).toLowerCase();
    if(!email)return send(res,401,{error:'no email'});
-   let a=S.accounts[email]||newAccount(ui.name||'لاعب',email,'');
+   let a=S.accounts[email]||newAccount(ui.name||'متسابق',email,'');
    if(a.suspended)return send(res,403,{error:'account suspended'});
    const t=session(a);
    const dest=app==='android'?`ramadanquiz://auth?session=${t}`:`/app/?session=${t}`;
@@ -105,7 +107,10 @@ const server=http.createServer(async(req,res)=>{
  if(!me)return send(res,401,{error:'سجّل دخولك أولاً'});
  if(me.suspended)return send(res,403,{error:'الحساب موقوف'});
  me.lastSeen=Date.now();
- if(p==='/api/me')return send(res,200,{me:pub(me),online:onlineCount(),schedule:S.schedule});
+ if(p==='/api/me'){const now=Date.now();
+   const onlinePlayers=Object.values(S.accounts).filter(a=>now-(a.lastSeen||0)<120000)
+     .sort((x,y)=>(y.points||0)-(x.points||0)).slice(0,12).map(a=>({name:a.name,points:a.points||0}));
+   return send(res,200,{me:pub(me),online:onlineCount(),onlinePlayers,schedule:S.schedule})}
  if(p==='/api/leaderboard'){const board=Object.values(S.accounts).filter(a=>!a.email.endsWith('@guest.local'))
    .sort((x,y)=>(y.points||0)-(x.points||0)).slice(0,30).map(a=>({name:a.name,points:a.points||0,wins:a.wins||0}));
    return send(res,200,{board})}
