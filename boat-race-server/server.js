@@ -25,6 +25,8 @@ async function initDb() {
   if (!pool) return;
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   await pool.query(schema);
+  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS gems INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS wear JSONB NOT NULL DEFAULT '{}'");
 }
 function send(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -45,19 +47,21 @@ const clean = (v, max) => String(v == null ? '' : v).slice(0, max || 40);
 async function syncPlayer(p) {
   const row = { pid: clean(p.pid, 64), name: clean(p.name, 20),
     coins: Math.max(0, Math.min(1e9, +p.coins || 0)),
-    owned: Array.isArray(p.owned) ? p.owned.slice(0, 6) : [0],
+    owned: Array.isArray(p.owned) ? p.owned.slice(0, 10) : [0],
+    gems: Math.max(0, Math.min(1e6, +p.gems || 0)), wear: (p.wear&&typeof p.wear==='object')?p.wear:{},
     sel: +p.sel || 0, unlockedStage: Math.max(1, Math.min(24, +p.unlockedStage || 1)),
     stars: p.stars || {}, best: p.best || {}, up: p.up || {}, email: clean(p.email,80).toLowerCase(), xp:+p.xp||0, wins:+(p.stats&&p.stats.wins)||0, races:+(p.stats&&p.stats.races)||0, points:+p.points||(+p.xp||0), boat:+p.sel||0, isAdmin:false };
   if (!row.pid) throw new Error('pid required');
   if (pool) {
     await pool.query(
-      `INSERT INTO players(pid,name,coins,owned,sel,unlocked_stage,stars,best,upgrades,email,xp,wins,races,points,boat,is_admin)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+      `INSERT INTO players(pid,name,coins,owned,sel,unlocked_stage,stars,best,upgrades,email,xp,wins,races,points,boat,is_admin,gems,wear)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        ON CONFLICT(pid) DO UPDATE SET name=$2,coins=$3,owned=$4,sel=$5,
-         unlocked_stage=$6,stars=$7,best=$8,upgrades=$9,email=$10,xp=$11,wins=$12,races=$13,points=$14,boat=$15,is_admin=$16,updated_at=now()`,
+         unlocked_stage=$6,stars=$7,best=$8,upgrades=$9,email=$10,xp=$11,wins=$12,races=$13,points=$14,boat=$15,is_admin=$16,gems=$17,wear=$18,updated_at=now()`,
       [row.pid, row.name, row.coins, JSON.stringify(row.owned), row.sel,
        row.unlockedStage, JSON.stringify(row.stars), JSON.stringify(row.best),
-       JSON.stringify(row.up), row.email, row.xp, row.wins, row.races, row.points, row.boat, row.isAdmin]);
+       JSON.stringify(row.up), row.email, row.xp, row.wins, row.races, row.points, row.boat, row.isAdmin,
+       row.gems, JSON.stringify(row.wear)]);
     for (const [stage, time] of Object.entries(row.best)) {
       await pool.query(
         `INSERT INTO race_results(pid,stage,time_seconds)
@@ -99,6 +103,23 @@ function validateResult(b){
   if(coins<0||coins>Math.floor(len/90)*10+25*maxGates)return 'impossible coins';
   if(gates<0||gates>maxGates)return 'impossible gates';
   if(pos<1||pos>4)return 'bad position';
+  const boat=+b.boat||0;
+  if(!(boat>=0&&boat<=9))return 'bad boat';
+  // checkpoints (3.1+ clients always send 0/25/50/75/100%): monotonic,
+  // evenly spaced, and no segment faster than a legit turbo boat
+  if(b.checkpoints!=null){
+    const cp=b.checkpoints;
+    if(!Array.isArray(cp)||cp.length<3||cp.length>12)return 'bad checkpoints';
+    let pd=-1,pt=-1;
+    for(const c of cp){const d=+c.d,t=+c.t;
+      if(!(d>=0&&d<=len+2&&t>=0&&t<=time+1))return 'checkpoint out of range';
+      if(d<pd||t<pt)return 'checkpoint not monotonic';
+      if(pd>=0&&t>pt&&(d-pd)/(t-pt)>110)return 'checkpoint segment too fast';
+      if(pd>=0&&d-pd>len*0.45)return 'checkpoint gap too large';
+      pd=d;pt=t;}
+    if(Math.abs(pd-len)>2)return 'checkpoint finish mismatch';
+    if(Math.abs(pt-time)>Math.max(2,time*0.1))return 'checkpoint time mismatch';
+  }
   if(!b.nonce||String(b.nonce).length<8)return 'missing nonce';
   return null;
 }
@@ -109,6 +130,13 @@ async function isAdminAccount(email){
   if(pool){const q=await pool.query('SELECT role FROM accounts WHERE email=$1',[email]);
     return !!(q.rows[0]&&q.rows[0].role==='admin');}
   const a=local.accounts[email];return !!(a&&a.role==='admin');
+}
+async function flagSuspicious(pid,email,stage,reason,payload){
+  try{
+    if(pool)await pool.query('INSERT INTO suspicious_results(pid,email,stage,time_seconds,reason,payload) VALUES($1,$2,$3,$4,$5,$6)',
+      [pid||'',email||'',+stage||null,null,reason,JSON.stringify(payload||{})]);
+    else{local.suspicious.push({pid,email,stage:+stage,reason,at:Date.now()});saveLocal();}
+  }catch(e){}
 }
 async function submitResult(b,ip){
   const pid=clean(b.pid,64),email=clean(b.email,80).toLowerCase();
@@ -300,7 +328,7 @@ const oauthStates=new Map();
 function publicBase(req){return (process.env.PUBLIC_BASE_URL||('https://'+req.headers.host)).replace(/\/$/,'');}
 async function adminOverview(){
   if(pool){
-    const players=await pool.query(`SELECT p.pid,p.name,p.email,p.coins,p.unlocked_stage AS "unlockedStage",p.boat,p.points,p.wins,p.races,(a.role='admin' OR p.email=$1) AS "isAdmin"
+    const players=await pool.query(`SELECT p.pid,p.name,p.email,p.coins,COALESCE(p.gems,0) AS gems,COALESCE(p.wear,'{}'::jsonb) AS wear,p.unlocked_stage AS "unlockedStage",p.boat,p.points,p.wins,p.races,(a.role='admin' OR p.email=$1) AS "isAdmin"
       FROM players p LEFT JOIN accounts a ON a.email=p.email ORDER BY p.points DESC LIMIT 200`,[ADMIN_EMAIL]);
     const verified=await pool.query(`SELECT r.id,r.nonce,r.pid,r.stage,r.time_seconds AS time,r.verified,COALESCE(p.name,'') AS name
       FROM race_results r LEFT JOIN players p ON p.pid=r.pid WHERE r.verified=TRUE ORDER BY r.created_at DESC LIMIT 50`);
@@ -400,7 +428,7 @@ async function mmPersistRoom(race,status){
 function mmCreateRace(a,b,stage,code){
   code=code||('R'+crypto.randomBytes(3).toString('hex').toUpperCase());
   const now=Date.now();
-  const mk=q=>({pid:q.pid,name:q.name||'لاعب',boat:Math.max(0,Math.min(5,+q.boat||0)),
+  const mk=q=>({pid:q.pid,name:q.name||'لاعب',email:q.email||'',isAdmin:!!q.isAdmin,cheatFlags:0,boat:Math.max(0,Math.min(9,+q.boat||0)),
     dist:0,x:0,speed:0,finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
   const race={code,stage,startAt:now+6000,createdAt:now,tournament:!!(a.tournament||b.tournament),chat:[],chatSeq:0,blocks:new Map(),voiceReady:new Map(),
     players:new Map([[a.pid,mk(a)],[b.pid,mk(b)]])};
@@ -422,7 +450,7 @@ function mmFind(b){
       return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};}
   }
   const me={pid,name:clean(b.name,20)||'لاعب',stage:Math.max(1,Math.min(24,+b.stage||1)),
-    level:+b.level||1,boat:Math.max(0,Math.min(5,+b.boat||0)),tournament:!!b.tournament,
+    level:+b.level||1,boat:Math.max(0,Math.min(9,+b.boat||0)),tournament:!!b.tournament,email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,
     tournPoints:Math.max(0,Math.min(100000,+b.tournPoints||0)),at:Date.now(),lastSeen:Date.now()};
   if(me.tournament)me.stage=Math.max(me.stage,tournTier(me.tournPoints).minStage);
   // match ONLY a real player who is searching right now; prefer closest stage/level
@@ -467,15 +495,25 @@ function mmProgress(b){
   const now=Date.now(),len=stageLen(race.stage);
   me.lastSeen=now;
   // anti-cheat: distance is monotonic and cannot jump faster than a legit boat
-  const dt=Math.max(0.05,(now-me.lastDistAt)/1000);
+  const dt=Math.min(1.5,Math.max(0.05,(now-me.lastDistAt)/1000)); // cap: countdown/lag cannot bank distance
   let dist=Math.max(0,Math.min(len,+b.dist||0));
-  const maxGain=320*dt+30; // admin turbo ceiling + slack for poll interval
-  if(!race.startAt||now<race.startAt) dist=0;
-  else if(dist>me.dist+maxGain) dist=me.dist+maxGain;
+  // anti-cheat: legit ceiling ~95 (jet turbo), admin ceiling 320.
+  // Admin identity comes from the verified session flag set at match time,
+  // never from a client-claimed speed. Impossible jumps are clamped AND
+  // counted; repeated jumps flag the player suspicious and void tournament.
+  const ceiling=me.isAdmin?320:100;
+  const maxGain=ceiling*dt+25; // slack for poll interval
+  if(!race.startAt||now<race.startAt){dist=0;me.lastDistAt=now;}
+  else if(dist>me.dist+maxGain){
+    me.cheatFlags=(me.cheatFlags||0)+1;
+    if(me.cheatFlags===3||me.cheatFlags===8)flagSuspicious(me.pid,me.email||'',race.stage,
+      'impossible distance jump x'+me.cheatFlags,{code:race.code,claimed:dist,allowed:Math.round(me.dist+maxGain)});
+    dist=me.dist+maxGain;
+  }
   if(dist<me.dist) dist=me.dist;
   me.dist=dist;me.lastDistAt=now;
   me.x=Math.max(-1.2,Math.min(1.2,+b.x||0));
-  me.speed=Math.max(0,Math.min(320,+b.speed||0));
+  me.speed=Math.max(0,Math.min(me.isAdmin?320:100,+b.speed||0));
   if(b.finished&&dist>=len-2&&!me.finished){
     me.finished=true;
     me.finishTime=Math.max(1,(now-race.startAt)/1000);
@@ -842,6 +880,9 @@ async function tournFinalizeRace(race){
     try{
       const entry=await tournEntry(w.key,p.pid);
       if(!entry||entry.disqualified)continue;
+      if((p.cheatFlags||0)>=3){ // unverified: no tournament points, flagged for admin
+        await flagSuspicious(p.pid,p.email||'',race.stage,'tournament void: cheat flags '+p.cheatFlags,{code:race.code});
+        p.tournPoints=0;p.tournCounted=false;continue;}
       const opp=players.find(x=>x.pid!==p.pid);
       const pos=(p===winner)?1:2;
       let pts=p.finished?(pos===1?60:25)+Math.min(24,race.stage):0;
@@ -950,7 +991,7 @@ function homePage() {
 <p>الدعم والتواصل: ${supportLine}</p>
 <p><a href="/privacy">سياسة الخصوصية</a></p></div>
 <div class="card" dir="ltr"><h2>Boat Race</h2>
-<p>A bright online boat racing game in Arabic and English: 6 boats, 24 stages across 4 sunny sea maps, direct races against real players, leaderboards, daily missions, and boat upgrades with coins you earn by playing. Free to download; optional coin purchases only, and no ads at all.</p>
+<p>A bright online boat racing game in Arabic and English: 10 boats, 24 stages across 4 sunny sea maps, direct races against real players, leaderboards, daily missions, and boat upgrades with coins you earn by playing. Free to download; optional coin purchases only, and no ads at all.</p>
 <p>Sign in with Google or email to keep your progress, coins and boats synced across devices.</p>
 <p>Support &amp; contact: ${supportLine}</p>
 <p><a href="/privacy">Privacy Policy</a></p></div>
@@ -1110,6 +1151,8 @@ const server = http.createServer(async (req, res) => {
       const b=await readBody(req);
       if(await suspendedCheck(req,b.pid,b.email))return send(res,403,{ok:false,error:'account suspended'});
       if(rateLimited('match:'+clean(b.pid,64),60,60000))return send(res,429,{error:'rate limited'});
+      const su=await sessionUser(req).catch(()=>null);
+      b._email=su?su.email:'';b._admin=!!(su&&su.role==='admin');
       try{ return send(res,200,mmFind(b)); }
       catch(e){ return send(res,e.code||400,{error:String(e.message||e)}); }
     }
@@ -1225,11 +1268,25 @@ const server = http.createServer(async (req, res) => {
         else if(local.players[pid]){local.players[pid].coins=Math.max(0,(local.players[pid].coins||0)+delta);saveLocal();}
         return send(res,200,{ok:true});
       }
+      const gemM=url.pathname.match(/^\/api\/admin\/players\/([^/]+)\/gems$/);
+      if(gemM&&req.method==='POST'){
+        const pid=decodeURIComponent(gemM[1]),delta=Math.max(-100000,Math.min(100000,+b.delta||0));
+        if(pool)await pool.query('UPDATE players SET gems=GREATEST(0,COALESCE(gems,0)+$1),updated_at=now() WHERE pid=$2',[delta,pid]);
+        else if(local.players[pid]){local.players[pid].gems=Math.max(0,(local.players[pid].gems||0)+delta);saveLocal();}
+        return send(res,200,{ok:true});
+      }
+      const repM=url.pathname.match(/^\/api\/admin\/players\/([^/]+)\/repair$/);
+      if(repM&&req.method==='POST'){
+        const pid=decodeURIComponent(repM[1]);
+        if(pool)await pool.query("UPDATE players SET wear='{}'::jsonb,updated_at=now() WHERE pid=$1",[pid]);
+        else if(local.players[pid]){local.players[pid].wear={};saveLocal();}
+        return send(res,200,{ok:true});
+      }
       const unlockM=url.pathname.match(/^\/api\/admin\/players\/([^/]+)\/unlock$/);
       if(unlockM&&req.method==='POST'){
         const pid=decodeURIComponent(unlockM[1]);
-        if(pool)await pool.query('UPDATE players SET owned=$1,unlocked_stage=24,updated_at=now() WHERE pid=$2',[JSON.stringify([0,1,2,3,4,5]),pid]);
-        else if(local.players[pid]){local.players[pid].owned=[0,1,2,3,4,5];local.players[pid].unlockedStage=24;saveLocal();}
+        if(pool)await pool.query('UPDATE players SET owned=$1,unlocked_stage=24,updated_at=now() WHERE pid=$2',[JSON.stringify([0,1,2,3,4,5,6,7,8,9]),pid]);
+        else if(local.players[pid]){local.players[pid].owned=[0,1,2,3,4,5,6,7,8,9];local.players[pid].unlockedStage=24;saveLocal();}
         return send(res,200,{ok:true});
       }
       if(url.pathname==='/api/admin/results/remove'&&req.method==='POST'){
@@ -1330,6 +1387,7 @@ const server = http.createServer(async (req, res) => {
       // Invite room: host waits (presence heartbeat) until a real friend joins
       // with the code, then both enter the race together. No computer opponent.
       const b = await readBody(req); const code = clean(b.code, 12).trim().toUpperCase();
+      const su2=await sessionUser(req).catch(()=>null);b._email=su2?su2.email:'';b._admin=!!(su2&&su2.role==='admin');
       const pid=clean(b.host||b.pid,64);
       if(await suspendedCheck(req,pid,b.email))return send(res,403,{ok:false,error:'account suspended'});
       if (!/^[A-Z0-9]{4,12}$/.test(code)) return send(res, 400, { error: 'code required' });
@@ -1347,7 +1405,7 @@ const server = http.createServer(async (req, res) => {
         const now=Date.now();
         race={code,stage,startAt:0,createdAt:now,waiting:true,tournament:!!b.tournament,chat:[],chatSeq:0,blocks:new Map(),voiceReady:new Map(),
           players:new Map([[pid,{pid,name:clean(b.name,20)||'لاعب',
-            boat:Math.max(0,Math.min(5,+b.boat||0)),dist:0,x:0,speed:0,
+            boat:Math.max(0,Math.min(9,+b.boat||0)),email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,cheatFlags:0,dist:0,x:0,speed:0,
             finished:false,finishTime:null,lastSeen:now,lastDistAt:now}]])};
         mmRaces.set(code,race);mmByPid.set(pid,code);mmQueue.delete(pid);
         mmPersistRoom(race,'waiting');
@@ -1363,13 +1421,14 @@ const server = http.createServer(async (req, res) => {
       let race=mmRaces.get(code);
       if (roomM[2]) {
         const b = await readBody(req),pid=clean(b.pid,64);
+        const su3=await sessionUser(req).catch(()=>null);b._email=su3?su3.email:'';b._admin=!!(su3&&su3.role==='admin');
         if (!pid) return send(res, 400, { error: 'pid required' });
         if (!race) return send(res, 404, { error: 'room not found' });
         if (!race.players.has(pid)) {
           if (race.players.size>=2) return send(res, 409, { error: 'room full' });
           const now=Date.now();
           race.players.set(pid,{pid,name:clean(b.name,20)||'لاعب',
-            boat:Math.max(0,Math.min(5,+b.boat||0)),dist:0,x:0,speed:0,
+            boat:Math.max(0,Math.min(9,+b.boat||0)),email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,cheatFlags:0,dist:0,x:0,speed:0,
             finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
           mmByPid.set(pid,code);mmQueue.delete(pid);
           race.waiting=false;race.startAt=now+6000; // synchronized start for both

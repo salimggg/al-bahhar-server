@@ -248,7 +248,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
  #adminPlayers{display:grid;grid-template-columns:1fr 1fr;gap:calc(9px*var(--u))}#adminPlayers .adminCard{margin-bottom:0}
 }
 
-/* v3.0 opponent voice/text chat */
+/* v3.1 opponent voice/text chat */
 #chatBtns{position:absolute;bottom:calc(var(--sab) + 34px*var(--u));left:50%;transform:translateX(-50%);z-index:9;display:none;gap:calc(7px*var(--u));direction:ltr}
 #chatBtns.on{display:flex}
 #chatBtns button{background:#ffffffee;border:2px solid #7fd4f2;border-radius:999px;padding:calc(7px*var(--u)) calc(13px*var(--u));font-weight:900;color:#0673b8;font-size:calc(13px*var(--u));box-shadow:0 4px 12px #0673b833;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -271,7 +271,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 .chatTools button{flex:1;background:#eef9ff;color:#0673b8}.chatTools button.danger{background:#ffe9e4;color:#c24a1e}
 #micState{font-size:calc(12px*var(--u));color:#386d8a;font-weight:800;margin:calc(4px*var(--u)) 0}
 
-/* v3.0 Salem screenshot fix: no clipped controls on any phone */
+/* v3.1 Salem screenshot fix: no clipped controls on any phone */
 :root{--sar:max(calc(30px*var(--u)),env(safe-area-inset-right));--sal:max(calc(30px*var(--u)),env(safe-area-inset-left));--sab:max(calc(18px*var(--u)),env(safe-area-inset-bottom))}
 .hud{top:calc(var(--sat) + 2px);left:calc(var(--sal) + 4px*var(--u));right:calc(var(--sar) + 4px*var(--u));overflow:hidden}
 .hud .pill{max-width:26vw;overflow:hidden;text-overflow:ellipsis}
@@ -286,7 +286,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 #chatBtns{bottom:calc(var(--sab) + 84px*var(--u))}
 @media (max-width:760px){#hudAdmin{display:none!important}.hud .pill{font-size:calc(11.5px*var(--u));padding:calc(3px*var(--u)) calc(7px*var(--u))}}
 
-/* v3.0 tournament + garage preview + engines */
+/* v3.1 tournament + garage preview + engines */
 .champBanner{background:linear-gradient(135deg,#fff3c4,#ffd84d 45%,#bdeaff);border:3px solid #f59e0b;border-radius:calc(20px*var(--u));padding:calc(14px*var(--u));text-align:center;box-shadow:0 10px 24px #f59e0b44;margin-bottom:calc(12px*var(--u))}
 .champBanner h2{margin:0;color:#7c4a00;font-size:calc(25px*var(--u))}
 .champNames{font-size:calc(17px*var(--u));font-weight:900;color:#075d92;line-height:1.9}
@@ -314,7 +314,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <div class="topbar">
   <img src="logo.jpg" alt="">
   <div class="ttl"><b id="appName">سباق البحار</b><span id="appSub">سباق قوارب أونلاين</span></div>
-  <div class="coins">🪙 <span id="coinN">0</span></div>
+  <div class="coins">🪙 <span id="coinN">0</span> &nbsp;💎 <span id="gemN">0</span></div>
 </div>
 
 <section id="scr-home" class="screen on">
@@ -325,7 +325,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
     <button class="bigbtn" style="background:linear-gradient(180deg,#22c3ee,#0891d8);box-shadow:0 6px 0 #0673b8" onclick="startRace(state.unlockedStage>24?24:state.unlockedStage,false)" id="btnQuick">⚡ سباق سريع</button></div>
   </div>
   <div class="grid2">
-    <button class="card" onclick="go('garage')"><span class="ic">🚤</span><b data-i="garage">الكراج</b><span data-i="garageD">6 قوارب وتطوير</span></button>
+    <button class="card" onclick="go('garage')"><span class="ic">🚤</span><b data-i="garage">الكراج</b><span data-i="garageD">10 قوارب وتطوير</span></button>
     <button class="card" onclick="go('online')"><span class="ic">🌐</span><b data-i="online">أونلاين</b><span data-i="onlineD">أشباح وصدارة وغرف</span></button>
     <button class="card" onclick="go('tournament')"><span class="ic">🏆</span><b data-i="tourn">البطولة الأسبوعية</b><span data-i="tournD">نقاط وجوائز عملات</span></button>
     <button class="card" onclick="go('shop')"><span class="ic">🪙</span><b data-i="shop">متجر العملات</b><span data-i="shopD">حزم العملات</span></button>
@@ -335,7 +335,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
   <div class="profileStrip"><div class="avatar">🧭</div><div style="flex:1"><b id="profName"></b> <span id="profLevel"></span><div class="xpbar"><i id="xpFill"></i></div><small id="profStats" style="color:#5b8aa5"></small></div><div style="font-size:30px">🏆</div></div>
   <h2 class="secT" style="margin-top:14px" data-i="missionsT">🎯 مهام اليوم</h2><div id="missionList"></div>
   <div class="note" style="margin-top:12px" id="homeNote"></div>
-  <div class="ver" id="verTap">سباق البحار • إصدار 3.0</div>
+  <div class="ver" id="verTap">سباق البحار • إصدار 3.1</div>
 </section>
 
 <section id="scr-garage" class="screen">
@@ -356,6 +356,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <section id="scr-online" class="screen">
   <h2 class="secT" data-i="onlineT">🌐 اللعب أونلاين</h2>
   <div class="note" id="onlineNote"></div>
+  <div class="note" id="antiCheatNote" style="margin-top:10px"></div>
   <button class="bigbtn" onclick="findRace()" id="btnFindRace">🔎 ابحث عن سباق</button>
   <button class="bigbtn" style="background:linear-gradient(180deg,#ffd84d,#f59e0b);box-shadow:0 6px 0 #b45309;color:#5c3d00" onclick="go('tournament')" data-i="tournBtn">🏆 البطولة الأسبوعية — ادخل واجمع النقاط</button>
   <div class="searchBox" id="searchBox"><div class="radar"></div><b id="searchTitle"></b><p id="searchSub" style="color:#5b8aa5"></p><p id="searchOnline" style="color:#0891d8;font-weight:800"></p><button class="act" style="background:linear-gradient(180deg,#ff9a7a,#f26d3d);box-shadow:0 4px 0 #c24a1e" onclick="cancelSearch()" id="btnCancelSearch">✕ إلغاء البحث</button></div>
@@ -403,7 +404,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
   <div id="accountBox"></div>
   <h2 class="secT" style="margin-top:18px" data-i="achT">🏅 الإنجازات</h2><div id="achList"></div>
   <button class="act" style="background:linear-gradient(180deg,#ff9a7a,#f26d3d);box-shadow:0 4px 0 #c24a1e;margin-top:22px" onclick="resetProgress()" data-i="reset">تصفير التقدم</button>
-  <div class="ver" id="verTap2">سباق البحار • إصدار 3.0</div>
+  <div class="ver" id="verTap2">سباق البحار • إصدار 3.1</div>
 </section>
 
 <section id="scr-admin" class="screen">
@@ -467,17 +468,21 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
-/* ===== سباق البحار 3.0 — bright boat racing. No ads. ===== */
+/* ===== سباق البحار 3.1 — bright boat racing. No ads. ===== */
 const API_BASE = 'https://boat-race-server.onrender.com'; // يُضبط عند ربط خادم اللعبة (Render) — انظر boat-race-server/README
 const GOOGLE_WEB_CLIENT_ID = ''; // public OAuth web client id only; secret stays on server
 const $ = id => document.getElementById(id);
 const BOATS = [
  {ar:'قارب صيد سريع',en:'Fast Fishing Boat',spd:3,ctl:3,stab:4,cost:0, c1:'#f7fcff',c2:'#1593cf',deep:'#034e7d',deck:'#e8f4f8',glass:'#155e7a',acc:'#ff8a00',kind:'fish'},
- {ar:'قارب رياضي أبيض',en:'White Sport Boat',spd:4,ctl:4,stab:3,cost:1500,c1:'#ffffff',c2:'#1288c9',deep:'#033d6e',deck:'#eef7fb',glass:'#0d4d6e',acc:'#00a9ce',kind:'sport'},
- {ar:'قارب سباق أحمر',en:'Red Race Boat',spd:5,ctl:3,stab:3,cost:4000,c1:'#ff6a3d',c2:'#b51f0d',deep:'#6e0f04',deck:'#fff1e8',glass:'#17384a',acc:'#ffd84d',kind:'race'},
- {ar:'قارب كاتاماران',en:'Catamaran',spd:4,ctl:5,stab:5,cost:8000,c1:'#f2fffc',c2:'#0aa893',deep:'#04594f',deck:'#e6f7f2',glass:'#0d5468',acc:'#0877b8',kind:'cat'},
- {ar:'يخت سباق فاخر',en:'Luxury Racing Yacht',spd:3,ctl:3,stab:5,cost:15000,c1:'#ffffff',c2:'#3d6fb4',deep:'#122c5c',deck:'#f4f1e8',glass:'#123d5c',acc:'#c99700',kind:'yacht'},
- {ar:'قارب ذهبي أسطوري',en:'Golden Legend',spd:5,ctl:4,stab:4,cost:30000,c1:'#ffcf3f',c2:'#b96a00',deep:'#7a3d00',deck:'#fff3cf',glass:'#17384a',acc:'#00a9ce',kind:'gold'}
+ {ar:'قارب رياضي أبيض',en:'White Sport Boat',spd:4,ctl:4,stab:3,cost:900,c1:'#ffffff',c2:'#1288c9',deep:'#033d6e',deck:'#eef7fb',glass:'#0d4d6e',acc:'#00a9ce',kind:'sport'},
+ {ar:'قارب سباق أحمر',en:'Red Race Boat',spd:5,ctl:3,stab:3,cost:2400,c1:'#ff6a3d',c2:'#b51f0d',deep:'#6e0f04',deck:'#fff1e8',glass:'#17384a',acc:'#ffd84d',kind:'race'},
+ {ar:'قارب كاتاماران',en:'Catamaran',spd:4,ctl:5,stab:5,cost:4800,c1:'#f2fffc',c2:'#0aa893',deep:'#04594f',deck:'#e6f7f2',glass:'#0d5468',acc:'#0877b8',kind:'cat'},
+ {ar:'يخت سباق فاخر',en:'Luxury Racing Yacht',spd:3,ctl:3,stab:5,cost:9000,c1:'#ffffff',c2:'#3d6fb4',deep:'#122c5c',deck:'#f4f1e8',glass:'#123d5c',acc:'#c99700',kind:'yacht'},
+ {ar:'قارب ذهبي أسطوري',en:'Golden Legend',spd:5,ctl:4,stab:4,cost:18000,c1:'#ffcf3f',c2:'#b96a00',deep:'#7a3d00',deck:'#fff3cf',glass:'#17384a',acc:'#00a9ce',kind:'gold'},
+ {ar:'قارب صيد عماني سريع',en:'Fast Omani Fishing Boat',spd:4,ctl:4,stab:5,cost:3600,pow:1.04,wake:1.1,snd:0.92,c1:'#fffaf0',c2:'#0e9aa7',deep:'#075e63',deck:'#fdf3dd',glass:'#155e7a',acc:'#ff7a1a',kind:'oman'},
+ {ar:'قارب دورية',en:'Patrol Boat',spd:5,ctl:4,stab:4,cost:7200,pow:1.08,wake:1.0,snd:1.05,c1:'#ffffff',c2:'#1668b4',deep:'#0a3560',deck:'#eef5fa',glass:'#0d3a5c',acc:'#e63946',kind:'patrol'},
+ {ar:'قارب شراعي سباق',en:'Racing Sailboat',spd:4,ctl:5,stab:3,cost:6000,pow:0.98,wake:0.55,snd:0.72,c1:'#ffffff',c2:'#12b5a5',deep:'#076b63',deck:'#f2fbf8',glass:'#0d5468',acc:'#ff9f1c',kind:'sail'},
+ {ar:'قارب نفاث Jet',en:'Jet Boat',spd:5,ctl:5,stab:3,cost:27000,pow:1.20,wake:1.45,snd:1.35,c1:'#eafcff',c2:'#7c3aed',deep:'#3b1470',deck:'#f4efff',glass:'#12283a',acc:'#00e5ff',kind:'jet'}
 ];
 const MAPS = [
  {ar:'شاطئ مشمس',en:'Sunny Beach',col:'#ffb62e',sea:['#8fe0f7','#0b84c6'],sand:'#ffe9b0'},
@@ -486,15 +491,15 @@ const MAPS = [
  {ar:'الخليج الذهبي',en:'Golden Gulf',col:'#e89b00',sea:['#8fd8f2','#0877b8'],sand:'#fff7dd'}
 ];
 const ENGINES=[ // changeable outboard engines: HP, coin cost, visible size
- {hp:150,cost:0},{hp:200,cost:400},{hp:250,cost:800},
- {hp:300,cost:1400},{hp:350,cost:2200},{hp:450,cost:3500}];
+ {hp:150,cost:0},{hp:200,cost:250},{hp:250,cost:500},
+ {hp:300,cost:850},{hp:350,cost:1350},{hp:450,cost:2100}];
 const PACKS = [
  {coins:1000,price:'$0.99'},{coins:5500,price:'$4.99'},
  {coins:12000,price:'$9.99'},{coins:30000,price:'$19.99'}
 ];
 const I18N = {
  ar:{dir:'rtl',appSub:'سباق قوارب أونلاين',homeTag:'قُد قاربك في بحر مشمس، تجاوز العوامات، واجمع العملات!',btnRace:'🏁 ابدأ السباق',btnQuick:'⚡ سباق سريع',
-  garage:'الكراج',garageD:'6 قوارب وتطوير',online:'أونلاين',onlineD:'لاعبون حقيقيون وصدارة',shop:'المتجر',shopD:'حزم العملات',settings:'الإعدادات',settingsD:'تحكم ولغة وصوت',
+  garage:'الكراج',garageD:'10 قوارب وتطوير',online:'أونلاين',onlineD:'لاعبون حقيقيون وصدارة',shop:'المتجر',shopD:'حزم العملات',settings:'الإعدادات',settingsD:'تحكم ولغة وصوت',
   home:'الرئيسية',stages:'المراحل',garageT:'🚤 كراج القوارب',upT:'🔧 تطوير قاربك',stagesT:'🏁 المراحل — 24 مرحلة في 4 خرائط',
   onlineT:'🌐 اللعب أونلاين',shopT:'🪙 متجر العملات',settingsT:'⚙️ الإعدادات',createRoom:'إنشاء غرفة',createRoomD:'رمز تدعو به أصدقاءك',
   joinRoom:'دخول غرفة',joinRoomD:'برمز من صديقك',join:'دخول',lbT:'🏆 الصدارة',lang:'اللغة',langD:'العربية / English',
@@ -502,7 +507,7 @@ const I18N = {
   sound:'الصوت الرئيسي',soundD:'الموسيقى والمحرك والماء وأصوات السباق',volume:'مستوى الصوت',volumeD:'الموسيقى والمحرك والماء والمؤثرات',testSound:'🔊 جرّب الصوت',playerName:'اسم المستخدم',playerNameD:'محجوز لك وحدك ويظهر في الصدارة',save:'حفظ',reset:'تصفير التقدم',
   speed:'السرعة',control:'التحكم',stability:'الثبات',selected:'✓ قاربك الحالي',select:'اختيار هذا القارب',buy:'فتح بـ',
   stage:'مرحلة',locked:'🔒',btnGhost:'👻 سباق ضد الأشباح',coins:'عملة',gas:'سرعة',brake:'فرامل',turbo:'⚡ تيربو',
-  ver:'سباق البحار • إصدار 3.0',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
+  ver:'سباق البحار • إصدار 3.1',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
   onlineNote:'🌐 أونلاين حقيقي: «ابحث عن سباق» يطابقك مع لاعب حقيقي متصل الآن فقط — لا كمبيوتر ولا أشباح. إن لم يوجد لاعب، نبقى نبحث حتى يتصل واحد.',
   shopNote:'الشراء الحقيقي يُفعَّل بعد نشر اللعبة في Google Play وإنشاء منتجات العملات هناك. الآن تكسب العملات من السباقات والمراحل.',
   notLive:'الشراء لم يُفعَّل بعد',notLiveD:'حزم العملات تُشترى عبر Google Play بعد نشر اللعبة. لا دفع الآن — اجمع العملات من السباقات!',
@@ -515,7 +520,7 @@ const I18N = {
   resetQ:'تصفير كل التقدم والعملات والقوارب؟',yes:'نعم، صفّر',no:'إلغاء',saved:'حُفظ ✓',adminT:'الإدارة',
   grantCoins:'+10000 عملة',unlockAll:'فتح كل القوارب والمراحل',gate:'بوابة!',crash:'اصطدمت بعوامة!',missionsT:'🎯 مهام اليوم',achT:'🏅 الإنجازات',level:'المستوى',races:'سباقات',wins:'انتصارات',claim:'استلم',claimed:'تم الاستلام ✓',color:'لون القارب',reward:'المكافأة',target:'الهدف',breakdown:'تفاصيل الجائزة',stageReward:'مكافأة المرحلة',posBonus:'مكافأة المركز',timeBonus:'مكافأة الوقت',collected:'جمعتها في الطريق',xp:'نقاط خبرة',accountT:'👤 الحساب والتسجيل بالإيميل',email:'الإيميل',password:'كلمة السر',register:'إنشاء حساب',login:'تسجيل الدخول',logout:'تسجيل الخروج',guest:'اللعب كضيف',guestMode:'أنت تلعب كضيف — تقدمك محفوظ في هذا الهاتف',loggedAs:'مسجل باسم',badEmail:'اكتب إيميلاً صحيحاً',shortPw:'كلمة السر 6 أحرف على الأقل',authOk:'تم تسجيل الدخول ✓',authErr:'تعذر تسجيل الدخول، تحقق من البيانات',points:'نقطة',boat:'القارب',map:'الخريطة',verified:'موثقة ✓'},
  en:{dir:'ltr',appSub:'Online Boat Racing',homeTag:'Drive your boat on a sunny sea, dodge the buoys, collect coins!',btnRace:'🏁 Start Racing',btnQuick:'⚡ Quick Race',
-  garage:'Garage',garageD:'6 boats & upgrades',online:'Online',onlineD:'Real players & leaderboard',shop:'Shop',shopD:'Coin packs',settings:'Settings',settingsD:'Controls, language, sound',
+  garage:'Garage',garageD:'10 boats & upgrades',online:'Online',onlineD:'Real players & leaderboard',shop:'Shop',shopD:'Coin packs',settings:'Settings',settingsD:'Controls, language, sound',
   home:'Home',stages:'Stages',garageT:'🚤 Boat Garage',upT:'🔧 Upgrade Your Boat',stagesT:'🏁 Stages — 24 stages in 4 maps',
   onlineT:'🌐 Online Play',shopT:'🪙 Coin Shop',settingsT:'⚙️ Settings',createRoom:'Create Room',createRoomD:'A code to invite friends',
   joinRoom:'Join Room',joinRoomD:'With a friend code',join:'Join',lbT:'🏆 Leaderboard',lang:'Language',langD:'Arabic / English',
@@ -523,7 +528,7 @@ const I18N = {
   sound:'Main sound',soundD:'Music, engine, water and race sounds',volume:'Volume',volumeD:'Music, engine, water and effects',testSound:'🔊 Test sound',playerName:'Username',playerNameD:'Reserved for you, shown on the leaderboard',save:'Save',reset:'Reset progress',
   speed:'Speed',control:'Control',stability:'Stability',selected:'✓ Your boat',select:'Select this boat',buy:'Unlock for',
   stage:'Stage',locked:'🔒',btnGhost:'👻 Race the Ghosts',coins:'coins',gas:'GAS',brake:'BRAKE',turbo:'⚡ TURBO',
-  ver:'Sailor Boat Race • Version 3.0',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
+  ver:'Sailor Boat Race • Version 3.1',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
   onlineNote:'🌐 True online: Find Race matches you only with a real player connected right now — no computer, no ghosts. If nobody is online, we keep searching until someone connects.',
   shopNote:'Real purchases activate after the game is published on Google Play and coin products are created there. For now, earn coins by racing.',
   notLive:'Purchases not live yet',notLiveD:'Coin packs will be bought through Google Play after publishing. No payment now — earn coins by racing!',
@@ -546,6 +551,10 @@ Object.assign(I18N.ar,{tourn:'البطولة الأسبوعية',tournShort:'ب�
 Object.assign(I18N.en,{tourn:'Weekly Tournament',tournShort:'Cup',tournD:'Points & coin prizes',tournBtn:'🏆 Weekly Tournament — enter & earn points',tournT:'🏆 Weekly Online Tournament',tournWeek:'Monday to Sunday — Oman time',tournEnds:'Ends in',tournEnter:'Enter tournament',tournEntered:'You are in ✓',tournRace:'🏁 Tournament online race',tournHow:'Enter, then race real players online: win = 100 pts + stage number, finishing = 40 pts + stage number. Points are counted by the server from real races only — no computer.',tournMy:'My points',tournRank:'My rank',tournPrizes:'🎁 Top prizes (coins)',tournLb:'🏆 This week leaderboard',tournPrev:'🏅 Last week champions',tournClaim:'Auto-deliver prizes',tournClaimed:'Prize auto-delivered, rank',tournEmpty:'No entrants yet — be the first!',tournPts:'pts',tournWon:'Tournament race won',tournEarned:'tournament points',days:'d',hours:'h',mins:'m',secs:'s',engineT:'⚙️ Change Engine',hp:'HP',topSpeed:'Top speed',turboSpeed:'Turbo speed',accelWord:'Acceleration',knots:'kn',installed:'✓ Installed',install:'Install this engine',buyEngine:'Buy & install',engineNow:'Your engine now',speedBeforeAfter:'Speed before → after',yourBoatSpeed:'Your boat speed now',freeWord:'Free'});
 Object.assign(I18N.ar,{fourStroke:'فور ستروك',engineT:'⚙️ محركات فور ستروك — غيّر المحرك',engineDesc:'محرك خارجي فور ستروك: صوت أعمق وأنعم، وكلما زاد الحصان زادت السرعة بوضوح',tournHow:'بطولة أصعب: ادخل ثم تسابق أونلاين مع لاعبين حقيقيين في مراحل أصعب وعوامات وموج أكثر. الفوز 60 نقطة + رقم المرحلة، وإنهاء السباق 25 + رقم المرحلة. حدّك 12 سباقاً محسوباً يومياً و3 ضد نفس الخصم، والجوائز لمن أكمل 5 سباقات على الأقل. النقاط من الخادم فقط — لا كمبيوتر.',tournAuto:'🎁 الجوائز تُسلَّم تلقائياً في حسابك عند انتهاء الأسبوع — بدون زر استلام',tournPrizeAuto:'وصلتك جائزة البطولة تلقائياً',tournChampT:'🏆 أبطال الأسبوع الماضي',tournChampFixed:'أسماء الفائزين ثابتة هنا لمدة ساعتين',tournChampLeft:'تظهر صدارة الأسبوع الجديد بعد',tournNewWeekNote:'سباقات الأسبوع الجديد تُحسب من الآن، وصدارته تظهر بعد انتهاء الساعتين',tournTier:'مستواك',tournQualify:'التأهل للجوائز',tournQualified:'متأهل ✓',tournNotQualified:'أكمل 5 سباقات للتأهل',tier_bronze:'برونزي',tier_silver:'فضي',tier_gold:'ذهبي',tier_champion:'بطل',boatSpec:'ميزة القارب'});
 Object.assign(I18N.en,{fourStroke:'4-Stroke',engineT:'⚙️ 4-Stroke Engines — Change Engine',engineDesc:'4-stroke outboard: deeper, smoother sound; more HP = clearly more speed',tournHow:'Harder tournament: race real players online on harder stages with more buoys and waves. Win = 60 pts + stage, finishing = 25 + stage. Max 12 counted races/day and 3 vs the same opponent; prizes need 5+ counted races. Server-counted points only — no computer.',tournAuto:'🎁 Prizes are delivered automatically to your account at week end — no claim button',tournPrizeAuto:'Tournament prize delivered automatically',tournChampT:'🏆 Last Week Champions',tournChampFixed:'Winner names stay fixed here for 2 hours',tournChampLeft:'New-week leaderboard appears in',tournNewWeekNote:'New-week races already count; its leaderboard appears after the 2 hours',tournTier:'Your tier',tournQualify:'Prize qualification',tournQualified:'Qualified ✓',tournNotQualified:'Finish 5 races to qualify',tier_bronze:'Bronze',tier_silver:'Silver',tier_gold:'Gold',tier_champion:'Champion',boatSpec:'Boat specialty'});
+Object.assign(I18N.ar,{gems:'جوهرة',gemsWord:'الجواهر',buyGems:'افتح بالجواهر',needGems:'جواهرك لا تكفي — اربحها من البطولة والمهام والفوز',condition:'حالة القارب',maintenance:'الصيانة',repair:'إصلاح',repairCoins:'إصلاح بالعملات',repairGems:'إصلاح بالجواهر',repaired:'تم إصلاح القارب ✓ حالته 100%',wearWarn:'⚠️ حالة قاربك منخفضة — أصلحه في الكراج حتى لا تقل سرعته',pricesDown:'🎉 خفّضنا الأسعار: القوارب والمحركات والتطوير أرخص، وتقدر تفتح بالجواهر 💎',earnGems:'💎 اربح الجواهر من البطولة والمهام اليومية والفوز',addGems:'+10 جواهر',removeGems:'-10 جواهر',repairAll:'إصلاح كل القوارب'});
+Object.assign(I18N.en,{gems:'gems',gemsWord:'Gems',buyGems:'Unlock with gems',needGems:'Not enough gems — earn them from tournament, missions and wins',condition:'Boat condition',maintenance:'Maintenance',repair:'Repair',repairCoins:'Repair with coins',repairGems:'Repair with gems',repaired:'Boat repaired ✓ condition 100%',wearWarn:'⚠️ Your boat condition is low — repair it in the garage so it stays fast',pricesDown:'🎉 Prices reduced: boats, engines and upgrades are cheaper, and you can unlock with gems 💎',earnGems:'💎 Earn gems from the tournament, daily missions and wins',addGems:'+10 gems',removeGems:'-10 gems',repairAll:'Repair all boats'});
+Object.assign(I18N.ar,{antiCheat:'🛡️ ضد الغش: الخادم يتحقق من سرعتك ومسافتك ووقتك ونقاط التفتيش في كل سباق. القفزات المستحيلة تُرفض، ونقاط البطولة للنتائج الموثقة فقط، والمحاولات المشبوهة تظهر للإدارة وقد يُوقف الحساب.',newBoats:'جديد: 4 قوارب — صيد عماني سريع، دورية، شراعي سباق، ونفاث Jet'});
+Object.assign(I18N.en,{antiCheat:'🛡️ Anti-cheat: the server verifies your speed, distance, time and checkpoints in every race. Impossible jumps are rejected, tournament points count verified results only, and suspicious attempts are flagged to admin and may suspend the account.',newBoats:'New: 4 boats — Fast Omani Fishing, Patrol, Racing Sailboat and Jet Boat'});
 Object.assign(I18N.ar,{chatT:'الكلام مع الخصم',micOff:'المايك مطفأ',micReady:'المايك جاهز — اضغط مطولاً وتكلم',micRec:'يسجل… اترك الزر للإرسال',micPermT:'🎤 إذن المايك',micPermD:'المايك مطفأ الآن ولا يفتح إلا بإذنك. إذا وافقت، اضغط زر المايك مطولاً وتكلم، وخصمك يسمعك فقط إذا وافق هو أيضاً. تقدر ترفض وتكمل السباق عادياً، وتقدر تكتم أو توقف المايك أي وقت.',micAllow:'أوافق، افتح المايك',micDeny:'ليس الآن',micDenied:'المايك مطفأ — تقدر تتسابق عادياً',micNoOpp:'خصمك لم يوافق على الصوت بعد',micSent:'أُرسل صوتك 🎤',voiceMsg:'رسالة صوتية',playVoice:'▶ اسمع',muteOpp:'كتم الخصم',unmuteOpp:'إلغاء الكتم',blockOpp:'حظر',blockedMsg:'حظرت الخصم — لن تصلك رسائله',reportOpp:'بلاغ',reportedMsg:'أُرسل البلاغ للإدارة ✓',chatPh:'اكتب رسالة قصيرة…',quick:['سلام 👋','سباق جميل 🚤','أنا قادم! 💨','أحسنت 👏','مرة أخرى؟ 🔁'],chatReports:'بلاغات الدردشة',oppVoiceReady:'خصمك وافق على الصوت ✓',oppVoiceWait:'خصمك لم يوافق على الصوت بعد'});
 Object.assign(I18N.en,{chatT:'Talk with opponent',micOff:'Mic off',micReady:'Mic ready — hold & talk',micRec:'Recording… release to send',micPermT:'🎤 Microphone permission',micPermD:'Your mic is off and only opens with your permission. If you allow it, hold the mic button and talk; your opponent hears you only if they also allowed voice. You can decline and still race, and mute or stop the mic anytime.',micAllow:'Allow microphone',micDeny:'Not now',micDenied:'Mic off — you can still race',micNoOpp:'Opponent has not allowed voice yet',micSent:'Voice sent 🎤',voiceMsg:'Voice message',playVoice:'▶ Play',muteOpp:'Mute opponent',unmuteOpp:'Unmute',blockOpp:'Block',blockedMsg:'Opponent blocked — no more messages',reportOpp:'Report',reportedMsg:'Report sent to admin ✓',chatPh:'Type a short message…',quick:['Hello 👋','Nice race 🚤','I am coming! 💨','Well done 👏','Again? 🔁'],chatReports:'Chat reports',oppVoiceReady:'Opponent allowed voice ✓',oppVoiceWait:'Opponent has not allowed voice yet'});
 function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
@@ -556,25 +565,36 @@ function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
           reward: Math.round((120 + n*25)*1.3/5)*5, ghost: 0.52 + n*0.012};
 }
 let state;
-function defState(){return {coins:500,owned:[0],sel:0,unlockedStage:1,stars:{},best:{},
+function defState(){return {coins:500,gems:25,wear:{},owned:[0],sel:0,unlockedStage:1,stars:{},best:{},
   up:{engine:0,turbo:0,stab:0},engineMax:0,lang:'ar',sens:100,tilt:false,sound:true,volume:80,adminUnlocked:false,adminPower:true,
   name:'',xp:0,stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},tournPrizeSeen:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
 function load(){try{state=Object.assign(defState(),JSON.parse(localStorage.getItem('br_state_v1')||'{}'));}catch(e){state=defState();}
   if(state.adminUnlocked&&state.adminPower==null)state.adminPower=true;
   if(!state.distanceV25){state.best=state.best||{};for(const k in state.best)state.best[k]=Math.round(state.best[k]*1.5*10)/10;state.distanceV25=true;}
-  state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.tournPrizeSeen=state.tournPrizeSeen||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
-function save(){localStorage.setItem('br_state_v1',JSON.stringify(state));$('coinN').textContent=state.coins.toLocaleString();}
+  state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.wear=state.wear||{};state.gems=Math.max(0,+state.gems||0);if(!state.gemsV31){state.gems+=25;state.gemsV31=true;}state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.tournPrizeSeen=state.tournPrizeSeen||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
+function save(){localStorage.setItem('br_state_v1',JSON.stringify(state));$('coinN').textContent=state.coins.toLocaleString();const gn=$('gemN');if(gn)gn.textContent=(state.gems||0).toLocaleString();}
 const T=()=>I18N[state.lang]||I18N.ar;
 /* Hidden manager power: only after hidden admin activation. */
 const ADMIN_BOOST={topSpeed:2.40,accel:3.00,turboFactor:2.00,turboDuration:2.00,turboRegen:2.00,stability:3.00,steering:1.60};
 function adminPowerOn(){return !!(state.adminUnlocked&&state.adminPower);}
 function engineTier(){return Math.max(0,Math.min(5,state.up.engine||0));}
 function speedKn(v){return Math.round(v*1.94);} // same knots shown on race HUD
+function boatCondition(i){const v=(state.wear||{})[i==null?state.sel:i];return v==null?100:Math.max(0,Math.min(100,v));}
+function conditionFactor(i){if(adminPowerOn())return 1;const c=boatCondition(i);
+  return c>=70?1:(c>=40?0.94:(c>=20?0.87:0.78));}
+function repairCost(i){const missing=100-boatCondition(i);
+  return {coins:missing*8,gems:Math.ceil(missing/10)};}
+function repairBoat(i,useGems){i=i==null?state.sel:i;const c=repairCost(i);if(c.coins<=0)return;
+  if(useGems){if(state.gems<c.gems){toast(T().needGems);beep(200,.2,'square');return;}state.gems-=c.gems;}
+  else{if(state.coins<c.coins){toast(T().needCoins);beep(200,.2,'square');return;}state.coins-=c.coins;}
+  state.wear[i]=100;save();renderGarage();toast(T().repaired);sfx('buy');syncSoon();}
+function gemPriceBoat(b){return Math.max(1,Math.ceil(b.cost/600));}
+function gemPriceEngine(e){return Math.max(1,Math.ceil(e.cost/150));}
 function boatTopKn(i,tier){const boat=BOATS[i==null?state.sel:i];
-  return speedKn((26+boat.spd*3.2)*(1+(tier==null?engineTier():tier)*0.07));}
+  return speedKn((26+boat.spd*3.2)*(boat.pow||1)*(1+(tier==null?engineTier():tier)*0.07));}
 function powerProfile(i){const boat=BOATS[i==null?state.sel:i],on=adminPowerOn();
   const tier=engineTier();
-  const normalMax=(26+boat.spd*3.2)*(1+tier*0.07); // bigger engine = clearly faster
+  const normalMax=(26+boat.spd*3.2)*(boat.pow||1)*(1+tier*0.07)*conditionFactor(i); // bigger engine = clearly faster
   const normalTurbo=1.55+state.up.turbo*0.06; // clear speed boost for every player
   const normalAccel=1+tier*0.14; // bigger engine accelerates faster too
   return {admin:on,engineTier:tier,hp:ENGINES[tier].hp,
@@ -709,14 +729,15 @@ function testSound(){if(!state.sound){state.sound=true;save();renderSettings();}
 function updateRaceAudio(speedRatio,throttle,braking,turboOn,steering){
   if(!AC||!engineGain)return;const t=AC.currentTime,r=Math.max(0,Math.min(1.35,speedRatio||0));
   const on=state.sound&&(+state.volume||0)>0;
-  const freq=30+r*34+(throttle?5:0)+(turboOn?7:0); // four-stroke: deep & smooth
+  const bk=BOATS[state.sel]||{},sndF=bk.snd||1,wakeF=bk.wake||1;
+  const freq=(30+r*34+(throttle?5:0)+(turboOn?7:0))*sndF; // four-stroke, pitch varies per boat (jet higher, sail softer)
   engineOsc.frequency.setTargetAtTime(freq,t,0.12);
   engineOsc2.frequency.setTargetAtTime(freq*2,t,0.12);
   if(chugLfo)chugLfo.frequency.setTargetAtTime(6+r*10+(turboOn?3:0),t,0.12);
   engineFilter.frequency.setTargetAtTime(170+r*240+(turboOn?110:0),t,0.12);
   engineGain.gain.setTargetAtTime(on?0.05+r*0.11+(throttle?0.03:0):0,t,0.09);
   if(exhaustGain)exhaustGain.gain.setTargetAtTime(on?0.02+r*0.075:0,t,0.1);
-  waterGain.gain.setTargetAtTime(on?0.02+r*0.16+Math.abs(steering||0)*0.04:0,t,0.09);
+  waterGain.gain.setTargetAtTime(on?(0.02+r*0.16)*wakeF+Math.abs(steering||0)*0.04:0,t,0.09);
   waterFilter.frequency.setTargetAtTime(520+r*760,t,0.1);
   turboGain.gain.setTargetAtTime(on&&turboOn?0.09:0,t,0.05); // spray hiss
   if(ambGain)ambGain.gain.setTargetAtTime(on?0.028:0,t,0.3);}
@@ -729,7 +750,7 @@ function stopRaceAudio(){if(!AC)return;const t=AC.currentTime;
 function audioInfo(){return {started:audioStarted,contextState:AC?AC.state:'none',
   sampleRate:AC?AC.sampleRate:0,masterGain:masterGain?masterGain.gain.value:0,
   engineFreq:engineOsc?engineOsc.frequency.value:0,engineGain:engineGain?engineGain.gain.value:0,
-  waterGain:waterGain?waterGain.gain.value:0,exhaustGain:exhaustGain?exhaustGain.gain.value:0,engineType:engineOsc?engineOsc.type:'none',chugHz:chugLfo?chugLfo.frequency.value:0,soundProfile:'four-stroke-outboard+water-spray',turboGain:turboGain?turboGain.gain.value:0,
+  waterGain:waterGain?waterGain.gain.value:0,exhaustGain:exhaustGain?exhaustGain.gain.value:0,engineType:engineOsc?engineOsc.type:'none',chugHz:chugLfo?chugLfo.frequency.value:0,soundProfile:'four-stroke-'+((BOATS[state.sel]||{}).kind||'boat')+'+water-spray',boatKind:(BOATS[state.sel]||{}).kind||'',turboGain:turboGain?turboGain.gain.value:0,
   musicNotes:audioStats.musicNotes,engineStarts:audioStats.engineStarts,counts:Object.assign({},audioStats.counts),
   sound:state.sound,volume:state.volume};}
 document.addEventListener('pointerdown',e=>{ensureAudio();
@@ -756,7 +777,8 @@ const ACHS=[
  {id:'gates25',icon:'⛩️',ar:'عبور 25 بوابة',en:'Pass 25 gates',test:()=>state.stats.gates>=25},
  {id:'fleet',icon:'⚓',ar:'امتلاك 3 قوارب',en:'Own 3 boats',test:()=>state.owned.length>=3},
  {id:'stage12',icon:'🗺️',ar:'فتح المرحلة 12',en:'Unlock stage 12',test:()=>state.unlockedStage>=12},
- {id:'legend',icon:'👑',ar:'القارب الذهبي الأسطوري',en:'Golden Legend boat',test:()=>state.owned.includes(5)}];
+ {id:'legend',icon:'👑',ar:'القارب الذهبي الأسطوري',en:'Golden Legend boat',test:()=>state.owned.includes(5)},
+ {id:'fleet10',icon:'🚤',ar:'امتلاك 10 قوارب',en:'Own all 10 boats',test:()=>state.owned.length>=10}];
 function levelOf(){return Math.floor((state.xp||0)/500)+1;}
 function renderProfile(){const t=T();ensureMissions();
   $('profName').textContent=state.name||t.you;
@@ -767,7 +789,7 @@ function renderProfile(){const t=T();ensureMissions();
     return `<div class="mission"><span style="font-size:28px">${m.icon}</span><div style="flex:1"><b>${state.lang==='ar'?m.ar:m.en}</b><small>${prog}/${m.goal} • 🪙 ${m.reward}</small><div class="xpbar"><i style="width:${prog/m.goal*100}%"></i></div></div><button ${done&&!cl?'':'disabled'} onclick="claimMission('${m.id}')">${cl?t.claimed:t.claim}</button></div>`;}).join('');}
 function claimMission(id){ensureMissions();const m=MISSIONS.find(x=>x.id===id);
   if(!m||state.missionClaimed[id]||(state.missionProg[id]||0)<m.goal)return;
-  state.missionClaimed[id]=true;state.coins+=m.reward;state.xp+=60;save();renderProfile();sfx('win');toast(T().bought+' 🪙 '+m.reward);syncSoon();}
+  state.missionClaimed[id]=true;state.coins+=m.reward;state.gems=(state.gems||0)+3;state.xp+=60;save();renderProfile();sfx('win');toast(T().bought+' 🪙 '+m.reward+' + 💎 3');syncSoon();}
 function renderAch(){const el=$('achList');if(!el)return;
   el.innerHTML=ACHS.map(a=>{const got=a.test();if(got&&!state.ach[a.id])state.ach[a.id]=true;
     return `<div class="ach ${got?'':'lock'}"><span style="font-size:28px">${a.icon}</span><div><b>${state.lang==='ar'?a.ar:a.en}</b><small>${got?'✓':'🔒'}</small></div></div>`;}).join('');}
@@ -783,7 +805,7 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function isAdmin(){return !!(state.adminUnlocked||(state.account&&state.account.role==='admin'));}
 function authHeaders(){const h={'Content-Type':'application/json'};
   if(state.account&&state.account.session)h.Authorization='Bearer '+state.account.session;return h;}
-const GOOGLE_G=`<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 33.0 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-3.0-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-3.0-.4-3.9z"/></svg>`;
+const GOOGLE_G=`<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 33.1 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-3.1-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-3.1-.4-3.9z"/></svg>`;
 function renderAccount(){const el=$('accountBox');if(!el)return;const t=T();
   if(state.account&&state.account.email){
     el.innerHTML=`<div class="note">👤 ${t.loggedAs}: <b>${esc(state.name||t.you)}</b> ${isAdmin()?'👑':''}<br><span dir="ltr">${esc(state.account.email)}</span><br><small>${state.account.provider==='google'?t.viaGoogle:t.viaEmail}</small></div>
@@ -857,7 +879,7 @@ async function loadAdminData(){adminData=null;
     try{const r=await fetch(API_BASE+'/api/admin/overview',{headers:authHeaders()});
       const d=await r.json();if(r.ok&&d.ok)adminData=d;}catch(e){}}
   if(!adminData){let accs={};try{accs=JSON.parse(localStorage.getItem('br_accounts_v2')||'{}');}catch(e){}
-    const players=[{pid:state.pid,name:state.name||T().you,email:state.account?state.account.email:'',coins:state.coins,unlockedStage:state.unlockedStage,boat:state.sel,points:state.xp,wins:state.stats.wins,isAdmin:isAdmin()}];
+    const players=[{pid:state.pid,name:state.name||T().you,email:state.account?state.account.email:'',coins:state.coins,gems:state.gems,wear:state.wear,unlockedStage:state.unlockedStage,boat:state.sel,points:state.xp,wins:state.stats.wins,isAdmin:isAdmin()}];
     Object.values(accs).forEach(a=>{if(a.pid!==state.pid)players.push({pid:a.pid,name:a.name||'',email:Object.keys(accs).find(k=>accs[k]===a)||'',coins:0,unlockedStage:1,boat:0,points:0,wins:0});});
     adminData={local:true,players,verified:Object.keys(state.best).map(n=>({stage:+n,time:state.best[n],name:state.name||T().you,verified:false})),
       suspicious:[],rooms:[],purchases:[],announcement:localStorage.getItem('br_announcement')||'',status:{db:'local'}};}
@@ -865,10 +887,13 @@ async function loadAdminData(){adminData=null;
 function adminPlayerRow(p){const t=T(),boat=BOATS[p.boat||0]||BOATS[0];
   return `<div class="adminCard"><b>${p.isAdmin?'👑 ':''}${esc(p.name||t.you)}</b>
   <small dir="ltr">${esc(p.email||p.pid||'')}</small>
-  <small>🪙 ${(p.coins||0).toLocaleString()} • ${t.stageWord} ${p.unlockedStage||1} • 🚤 ${state.lang==='ar'?boat.ar:boat.en} • ⭐ ${p.points||0} • 🏆 ${p.wins||0}</small>
+  <small>🪙 ${(p.coins||0).toLocaleString()} • 💎 ${(p.gems||0).toLocaleString()} • 🔧 ${p.wear&&p.wear[p.boat||0]!=null?p.wear[p.boat||0]:100}% • ${t.stageWord} ${p.unlockedStage||1} • 🚤 ${state.lang==='ar'?boat.ar:boat.en} • ⭐ ${p.points||0} • 🏆 ${p.wins||0}</small>
   <div class="adminActions"><button class="gold" onclick="adminCoins('${esc(p.pid)}',1000)">${t.addCoins}</button>
   <button onclick="adminCoins('${esc(p.pid)}',-1000)">${t.removeCoins}</button>
-  <button onclick="adminUnlock('${esc(p.pid)}')">${t.unlockPlayer}</button></div></div>`;}
+  <button onclick="adminUnlock('${esc(p.pid)}')">${t.unlockPlayer}</button>
+  <button class="gold" onclick="adminGems('${esc(p.pid)}',10)">${t.addGems}</button>
+  <button onclick="adminGems('${esc(p.pid)}',-10)">${t.removeGems}</button>
+  <button onclick="adminRepair('${esc(p.pid)}')">🔧 ${t.repairAll}</button></div></div>`;}
 function renderAdminPanel(){const el=$('adminPanelBox');if(!el)return;const t=T();
   if(!isAdmin()){el.innerHTML=`<div class="note">🔒 ${t.adminOnly}</div>`;return;}
   if(!adminData){el.innerHTML=`<div class="note">…</div>`;loadAdminData();return;}
@@ -886,7 +911,9 @@ function renderAdminPanel(){const el=$('adminPanelBox');if(!el)return;const t=T(
   <div class="adminCard" style="margin-top:10px"><b>👑 ${ap?t.adminPowerOn:t.adminPowerOff}</b><small>${t.adminPowerDesc}</small>
     <div class="adminActions"><button class="gold" onclick="toggleAdminPower()">${ap?t.adminPowerToggleOff:t.adminPowerToggleOn}</button>
     <button onclick="adminCoins('${esc(state.pid)}',10000)">${t.grantCoins}</button>
-    <button onclick="adminUnlock('${esc(state.pid)}')">${t.unlockAll}</button></div></div>
+    <button onclick="adminUnlock('${esc(state.pid)}')">${t.unlockAll}</button>
+    <button class="gold" onclick="adminGems('${esc(state.pid)}',50)">💎 +50</button>
+    <button onclick="adminRepair('${esc(state.pid)}')">🔧 ${t.repairAll}</button></div></div>
   <h2 class="secT">${t.accounts}</h2>
   ${(d.accounts||[]).length?(d.accounts||[]).filter(a=>!q||String(a.email||'').toLowerCase().includes(q)||String(a.name||'').toLowerCase().includes(q)).map(a=>`<div class="adminCard"><b>${a.role==='admin'?'👑 ':''}${esc(a.username||a.name||'')} ${a.suspended?t.suspendedWord:''}</b><small dir="ltr">${esc(a.email||'')}</small><div class="adminActions">${a.suspended?`<button class="gold" onclick="adminSuspend('${esc(a.email)}',false)">${t.unsuspend}</button>`:`<button class="danger" onclick="adminSuspend('${esc(a.email)}',true)">${t.suspend}</button>`}</div></div>`).join(''):`<div class="note">${t.noData}</div>`}
   <h2 class="secT">${t.players}</h2>
@@ -920,8 +947,16 @@ async function adminCoins(pid,delta){if(!isAdmin())return;
   if(pid===state.pid){state.coins=Math.max(0,state.coins+delta);save();}
   await adminPost('/api/admin/players/'+encodeURIComponent(pid)+'/coins',{delta});
   toast(T().bought);loadAdminData();}
+async function adminGems(pid,delta){if(!isAdmin())return;
+  if(pid===state.pid){state.gems=Math.max(0,(state.gems||0)+delta);save();}
+  await adminPost('/api/admin/players/'+encodeURIComponent(pid)+'/gems',{delta});
+  toast(T().bought+' 💎');loadAdminData();}
+async function adminRepair(pid){if(!isAdmin())return;
+  if(pid===state.pid){state.wear={};save();}
+  await adminPost('/api/admin/players/'+encodeURIComponent(pid)+'/repair',{});
+  toast(T().repaired);loadAdminData();}
 async function adminUnlock(pid){if(!isAdmin())return;
-  if(pid===state.pid){state.owned=[0,1,2,3,4,5];state.unlockedStage=24;save();}
+  if(pid===state.pid){state.owned=BOATS.map((_,i)=>i);state.unlockedStage=24;save();}
   await adminPost('/api/admin/players/'+encodeURIComponent(pid)+'/unlock',{});
   toast(T().bought);loadAdminData();}
 async function adminRemoveResult(id,nonce){if(!isAdmin())return;
@@ -954,7 +989,7 @@ function go(s){if(s==='admin'&&!isAdmin())s='home';document.querySelectorAll('.s
 function applyLang(){const t=T();document.documentElement.lang=state.lang;document.documentElement.dir=t.dir;
   $('appSub').textContent=t.appSub;$('homeTag').textContent=t.homeTag;
   $('btnRace').textContent=t.btnRace;$('btnQuick').textContent=t.btnQuick;
-  $('homeNote').textContent=t.homeNote;$('verTap').textContent=t.ver;$('verTap2').textContent=t.ver;$('onlineNote').textContent=t.onlineNote;$('shopNote').textContent=t.shopNote;
+  $('homeNote').textContent=t.homeNote;$('verTap').textContent=t.ver;$('verTap2').textContent=t.ver;$('onlineNote').textContent=t.onlineNote;const acn=$('antiCheatNote');if(acn)acn.textContent=t.antiCheat;$('shopNote').textContent=t.shopNote;
   $('btnGas').textContent=t.gas;$('btnBrake').textContent=t.brake;$('btnTurbo').textContent=t.turbo;updateAdminHud();
   document.querySelectorAll('[data-i]').forEach(e=>{const k=e.dataset.i;if(t[k])e.textContent=t[k];});
   $('langAr').classList.toggle('on',state.lang==='ar');$('langEn').classList.toggle('on',state.lang==='en');
@@ -1000,7 +1035,7 @@ function doReset(){const lang=state.lang,pid=state.pid,au=state.adminUnlocked,ap
   save();closeModal();applyLang();go('home');}
 
 /* ---------- garage ---------- */
-function boatSVG(b,i,tier){const u='g'+i+'_'+Math.random().toString(36).slice(2,7),cat=b.kind==='cat',yacht=b.kind==='yacht',race=b.kind==='race',gold=b.kind==='gold',fish=b.kind==='fish';
+function boatSVG(b,i,tier){const u='g'+i+'_'+Math.random().toString(36).slice(2,7),cat=b.kind==='cat',yacht=b.kind==='yacht',race=b.kind==='race',gold=b.kind==='gold',fish=b.kind==='fish',oman=b.kind==='oman',patrol=b.kind==='patrol',sail=b.kind==='sail',jet=b.kind==='jet';
   tier=tier==null?engineTier():tier;const hp=ENGINES[tier].hp,es=0.78+tier*0.13;
   const hull=cat
    ?`<path d="M14 66 L46 34 L58 66 Q36 72 14 66Z" fill="url(#${u}h)" stroke="${b.deep}" stroke-width="2.4"/>
@@ -1016,16 +1051,22 @@ function boatSVG(b,i,tier){const u='g'+i+'_'+Math.random().toString(36).slice(2,
        <path d="M66 26 L86 26 L90 32 L63 32Z" fill="url(#${u}g)"/><path d="M42 54 L112 48" stroke="${b.acc}" stroke-width="2.4"/>`
       :`<path d="M42 57 L62 34 Q82 27 102 41 L88 57Z" fill="url(#${u}d)" stroke="${b.deep}" stroke-width="2"/>
         <path d="M62 40 L74 33 Q87 32 95 40 L85 47 L66 47Z" fill="url(#${u}g)"/>
-        <path d="M63 39 L76 33" stroke="#e8fbff" stroke-width="3.0" stroke-linecap="round"/>
+        <path d="M63 39 L76 33" stroke="#e8fbff" stroke-width="3.1" stroke-linecap="round"/>
         <ellipse cx="58" cy="52" rx="9" ry="4" fill="${b.deep}" opacity=".75"/><ellipse cx="82" cy="52" rx="9" ry="4" fill="${b.deep}" opacity=".75"/>`}
      ${race?`<path d="M18 48 L38 34 L46 38 L30 52Z" fill="${b.deep}"/><rect x="8" y="29" width="38" height="7" rx="3" fill="${b.deep}" transform="rotate(-12 27 32)"/><text x="76" y="64" font-size="15" font-weight="900" fill="#ffffff">07</text>`:''}
      ${gold?`<path d="M34 54 Q76 48 118 40" stroke="#fff3b0" stroke-width="3" fill="none"/><circle cx="104" cy="47" r="4" fill="${b.acc}"/>`:''}
      ${fish?`<path d="M30 54 L22 24 M38 54 L36 20" stroke="#5b4632" stroke-width="2.2"/><circle cx="22" cy="23" r="2.4" fill="${b.acc}"/><circle cx="36" cy="19" r="2.4" fill="${b.acc}"/><rect x="92" y="50" width="18" height="9" rx="2" fill="#ffffff" stroke="${b.deep}"/>`:''}
+     ${oman?`<path d="M118 44 Q132 30 130 18 Q122 34 108 42Z" fill="${b.acc}"/><path d="M34 56 L48 38 L84 38 L96 52 L84 57Z" fill="#fff7e6" stroke="${b.deep}" stroke-width="2"/><path d="M40 42 L92 42" stroke="${b.acc}" stroke-width="3"/><rect x="24" y="50" width="16" height="10" rx="2" fill="#ffb62e" stroke="${b.deep}"/><path d="M28 50 L28 60 M34 50 L34 60" stroke="${b.deep}"/>`:''}
+     ${patrol?`<rect x="44" y="30" width="48" height="24" rx="6" fill="#ffffff" stroke="${b.deep}" stroke-width="2"/><path d="M50 36 L86 36 L90 46 L46 46Z" fill="url(#${u}g)"/><rect x="56" y="22" width="26" height="7" rx="3" fill="#22313a"/><circle cx="62" cy="25.5" r="3" fill="#e63946"/><circle cx="76" cy="25.5" r="3" fill="#1d6fe0"/><path d="M69 22 L69 10 M60 12 L78 12" stroke="${b.deep}" stroke-width="2.4"/><ellipse cx="69" cy="9" rx="9" ry="3" fill="#ffffff" stroke="${b.deep}"/><path d="M16 60 Q66 66 126 46" stroke="#e63946" stroke-width="4" fill="none"/>`:''}
+     ${sail?`<path d="M70 54 L70 4" stroke="#5b4632" stroke-width="3"/><path d="M72 6 L72 50 L112 50Z" fill="#ffffff" stroke="${b.deep}" stroke-width="2"/><path d="M72 14 L100 48 L72 48Z" fill="${b.c2}" opacity=".35"/><path d="M68 10 L68 50 L34 50Z" fill="#e8fbff" stroke="${b.deep}" stroke-width="2"/><path d="M70 4 L86 8 L70 13Z" fill="${b.acc}"/>`:''}
+     ${jet?`<path d="M30 56 L58 40 Q88 34 110 46 L96 57Z" fill="#1c1033"/><path d="M60 44 L82 40 L94 46 L72 50Z" fill="url(#${u}g)"/><path d="M18 62 Q70 68 128 46" stroke="${b.acc}" stroke-width="4" fill="none"/><g stroke="#ffffff" stroke-width="2.4" opacity=".9"><path d="M14 66 Q2 58 0 46"/><path d="M18 70 Q4 66 0 56"/></g><text x="78" y="64" font-size="13" font-weight="900" fill="#ffffff">JET</text>`:''}
      <path d="M104 50 L124 43 M98 54 L120 47" stroke="#d9eef7" stroke-width="1.7"/>`;
   const eng=(cx,cy,w,h)=>`<g><path d="M${cx-w/2} ${cy+h*0.18} Q${cx-w/2} ${cy} ${cx} ${cy} Q${cx+w/2} ${cy} ${cx+w/2} ${cy+h*0.18} L${cx+w*0.42} ${cy+h} L${cx-w*0.42} ${cy+h}Z" fill="#22313a"/><path d="M${cx-w*0.30} ${cy+h*0.10} Q${cx} ${cy+h*0.02} ${cx+w*0.30} ${cy+h*0.10}" stroke="#ffffff" stroke-width="1.6" fill="none" opacity=".65"/><rect x="${cx-w*0.34}" y="${cy+h*0.20}" width="${w*0.68}" height="${h*0.16}" rx="2" fill="${b.acc}"/><text x="${cx}" y="${cy+h*0.58}" font-size="${Math.max(6,w*0.50)}" font-weight="900" fill="#ffffff" text-anchor="middle">${hp}</text><text x="${cx}" y="${cy+h*0.78}" font-size="${Math.max(3.4,w*0.24)}" font-weight="900" fill="#ffd84d" text-anchor="middle">4-STROKE</text><g stroke="#0b141a" stroke-width="1.1"><path d="M${cx-w*0.25} ${cy+h*0.86} L${cx+w*0.25} ${cy+h*0.86}"/><path d="M${cx-w*0.25} ${cy+h*0.93} L${cx+w*0.25} ${cy+h*0.93}"/></g><rect x="${cx-1.6}" y="${cy+h}" width="3.2" height="${h*0.42}" fill="#22313a"/><ellipse cx="${cx}" cy="${cy+h*1.42}" rx="${w*0.30}" ry="2.2" fill="#8aa5b1"/></g>`;
-  const engines=cat?eng(30,52,15*es,20*es)+eng(110,52,15*es,20*es)
-    :(fish&&tier<3)?eng(14,46,16*es,24*es)
-    :eng(13,44,16*es,25*es)+eng(30,47,14*es,22*es)+(tier>=4&&(race||gold)?eng(45,50,12*es,19*es):'');
+  const engines=jet?`<g><rect x="2" y="54" width="18" height="11" rx="5" fill="#22313a"/><ellipse cx="5" cy="59.5" rx="4" ry="4.5" fill="${b.acc}"/><text x="11" y="50" direction="ltr" font-size="6.5" font-weight="900" fill="${b.deep}" text-anchor="middle">${hp} 4-STROKE JET</text></g>`
+    :cat?eng(30,52,15*es,20*es)+eng(110,52,15*es,20*es)
+    :sail?eng(14,50,12*es,18*es)
+    :((fish||oman)&&tier<3)?eng(14,46,16*es,24*es)
+    :eng(13,44,16*es,25*es)+eng(30,47,14*es,22*es)+(tier>=4&&(race||gold||jet)?eng(45,50,12*es,19*es):'');
   const turboStripes=state.up.turbo>0?`<g stroke="#22c3ee" stroke-width="2.6" stroke-linecap="round">${Array.from({length:state.up.turbo},(_,k)=>`<path d="M${34+k*7} 62 L${48+k*7} 56"/>`).join('')}</g>`:'';
   const stabFins=state.up.stab>0?`<g fill="${b.deep}" opacity=".85"><path d="M22 70 L${22-state.up.stab*2.4} 78 L34 72Z"/><path d="M118 70 L${118+state.up.stab*2.4} 78 L106 72Z"/></g>`:'';
   return `<svg viewBox="0 0 140 88" role="img"><defs>
@@ -1043,7 +1084,11 @@ function boatSVG(b,i,tier){const u='g'+i+'_'+Math.random().toString(36).slice(2,
    <path d="M46 52 L58 39 M78 50 L92 40" stroke="#ffffff" stroke-width="2" opacity=".7"/>
    <g stroke="#22313a" stroke-width="1.6"><path d="M58 47 L58 36 M82 47 L82 36"/></g>
    <circle cx="126" cy="45" r="2.2" fill="#22c55e"/><circle cx="18" cy="58" r="2.2" fill="#ef4444"/></svg>`;}
-const BOAT_SPEC=[{ar:'صيد وثبات في الموج',en:'Fishing & wave stability'},{ar:'توازن وسرعة',en:'Balanced speed'},{ar:'أسرع قارب سباق',en:'Fastest racer'},{ar:'ثبات ممتاز ببدنين',en:'Twin-hull stability'},{ar:'فخامة وتحكم ناعم',en:'Luxury smooth control'},{ar:'قوة أسطورية قصوى',en:'Legendary max power'}];
+const BOAT_SPEC=[{ar:'صيد وثبات في الموج',en:'Fishing & wave stability'},{ar:'توازن وسرعة',en:'Balanced speed'},{ar:'أسرع قارب سباق',en:'Fastest racer'},{ar:'ثبات ممتاز ببدنين',en:'Twin-hull stability'},{ar:'فخامة وتحكم ناعم',en:'Luxury smooth control'},{ar:'قوة أسطورية قصوى',en:'Legendary max power'},
+ {ar:'صيد عماني سريع وثبات عالٍ',en:'Fast Omani fishing, high stability'},
+ {ar:'دورية سريعة بأضواء ورادار',en:'Fast patrol with lights & radar'},
+ {ar:'شراع وتحكم ممتاز وموجة هادئة',en:'Sail power, great control, calm wake'},
+ {ar:'دفع نفاث وأسرع انطلاق',en:'Jet drive, fastest launch'}];
 function statRow(label,v){return `<div class="stat"><label>${label}</label><div class="bar"><i style="width:${v*20}%"></i></div><b>${v}</b></div>`;}
 function renderGarage(){const t=T(),ap=adminPowerOn();
   const selBoat=boatColored(BOATS[state.sel],state.sel),pp=powerProfile(state.sel);
@@ -1057,7 +1102,14 @@ function renderGarage(){const t=T(),ap=adminPowerOn();
       <span class="chip">💨 ${t.accelWord}: <b>${Math.round(pp.normalAccel*100)}%</b></span>
       <span class="chip">🎯 ${t.control}: ${selBoat.ctl}/5</span>
       <span class="chip">🌊 ${t.stability}: ${selBoat.stab+state.up.stab}/10</span>
-    </div></div>`;
+      <span class="chip ${boatCondition(state.sel)<40?'gold':''}">🔧 ${t.condition}: <b>${boatCondition(state.sel)}%</b></span>
+      <span class="chip">💎 ${t.gemsWord}: <b>${(state.gems||0).toLocaleString()}</b></span>
+    </div>
+    <div class="note" style="margin-top:8px">${t.pricesDown}<br>${t.earnGems}</div>
+    ${boatCondition(state.sel)<100?`<div class="adminActions" style="justify-content:center">
+      <button class="gold" onclick="repairBoat(${state.sel},false)">🔧 ${t.repairCoins} 🪙 ${repairCost(state.sel).coins.toLocaleString()}</button>
+      <button onclick="repairBoat(${state.sel},true)">💎 ${t.repairGems} ${repairCost(state.sel).gems}</button></div>`:''}
+    </div>`;
   const el2=$('engineList');
   if(el2)el2.innerHTML=ENGINES.map((e,tier)=>{const owned=tier<=(state.engineMax||0),sel=tier===engineTier();
     const before=boatTopKn(state.sel),after=boatTopKn(state.sel,tier);
@@ -1070,7 +1122,8 @@ function renderGarage(){const t=T(),ap=adminPowerOn();
       <small class="beforeAfter">${before} ← <span class="${after>before?'up':''}">${after} ${t.knots}</span></small>
       <small>${t.accelWord}: ${Math.round((1+tier*0.14)*100)}%</small>
       <button class="act ${owned?'':'gold'}" ${sel?'disabled':''} onclick="pickEngine(${tier})">
-      ${sel?t.installed:(owned?t.install:(t.buyEngine+' 🪙 '+e.cost.toLocaleString()))}</button></div>`;}).join('');
+      ${sel?t.installed:(owned?t.install:(t.buyEngine+' 🪙 '+e.cost.toLocaleString()))}</button>
+      ${!owned&&!sel?`<button class="act" onclick="pickEngineGem(${tier})">💎 ${gemPriceEngine(e)} ${t.gems}</button>`:''}</div>`;}).join('');
   const banner=state.adminUnlocked?`<div class="boat adminBanner" style="text-align:center"><span class="adminBadge ${ap?'':'off'}">${ap?t.adminPowerOn:t.adminPowerOff}</span><div class="price" style="margin-top:7px">${t.adminPowerDesc}</div></div>`:'';
   $('boatList').innerHTML=banner+BOATS.map((b,i)=>{const owned=state.owned.includes(i),sel=state.sel===i;
     const spd=sel&&ap?Math.min(5,b.spd*ADMIN_BOOST.topSpeed):b.spd;
@@ -1079,15 +1132,17 @@ function renderGarage(){const t=T(),ap=adminPowerOn();
     return `<div class="boat ${sel?'sel':''}"><div class="row">${boatSVG(boatColored(b,i),i)}
       <div style="flex:1"><h3>${state.lang==='ar'?b.ar:b.en} ${sel&&ap?'<span class="adminBadge">👑 '+t.adminPower+'</span>':''}</h3>
       <div class="price">⭐ ${t.boatSpec}: <b>${state.lang==='ar'?BOAT_SPEC[i].ar:BOAT_SPEC[i].en}</b></div>
-      <div class="price">${owned?'':('🪙 '+b.cost.toLocaleString())} 🚤 ${t.topSpeed}: <b>${boatTopKn(i)} ${t.knots}</b> • ⚡ ${speedKn((26+b.spd*3.2)*(1+engineTier()*0.07)*(1.55+state.up.turbo*0.06))} ${t.knots}</div>
+      <div class="price">${owned?'':('🪙 '+b.cost.toLocaleString())} 🚤 ${t.topSpeed}: <b>${boatTopKn(i)} ${t.knots}</b> • ⚡ ${speedKn((26+b.spd*3.2)*(b.pow||1)*(1+engineTier()*0.07)*(1.55+state.up.turbo*0.06))} ${t.knots}</div>
       ${statRow(t.speed,Math.round(spd*10)/10)}${statRow(t.control,Math.round(ctl*10)/10)}${statRow(t.stability,Math.round(stab*10)/10)}</div></div>
       ${owned?`<div style="font-size:12.5px;color:#5b8aa5;margin-top:8px">🎨 ${t.color}</div><div class="swatches">${BOAT_COLORS.map((c,ci)=>`<button class="sw ${(state.colors[i]||0)===ci?'on':''}" style="background:${c||b.c2}" onclick="setBoatColor(${i},${ci})" aria-label="color ${ci}"></button>`).join('')}</div>`:''}
+      ${owned?`<div class="price">🔧 ${t.condition}: <b>${boatCondition(i)}%</b>${boatCondition(i)<100?` <button class="sw" style="width:auto;height:auto;padding:4px 10px;border-radius:10px" onclick="repairBoat(${i},false)">${t.repair} 🪙 ${repairCost(i).coins.toLocaleString()}</button>`:''}</div>`:''}
       <button class="act ${owned?'':'gold'}" ${sel?'disabled':''} onclick="pickBoat(${i})">
-      ${sel?t.selected:(owned?t.select:(t.buy+' 🪙 '+b.cost.toLocaleString()))}</button></div>`;}).join('');
+      ${sel?t.selected:(owned?t.select:(t.buy+' 🪙 '+b.cost.toLocaleString()))}</button>
+      ${!owned?`<button class="act" onclick="pickBoatGem(${i})">💎 ${t.buyGems}: ${gemPriceBoat(b)} ${t.gems}</button>`:''}</div>`;}).join('');
   const turboKnLv=lv=>speedKn(powerProfile(state.sel).normalMaxSpeed*(1.55+lv*0.06));
   const ups=[['turbo',t.upTurbo,t.upTurboD,lv=>`⚡ ${t.turboSpeed}: ${turboKnLv(lv)} ← ${turboKnLv(Math.min(5,lv+1))} ${t.knots}`],
              ['stab',t.upStab,t.upStabD,lv=>`🌊 ${t.stability}: ${BOATS[state.sel].stab+lv} ← ${BOATS[state.sel].stab+Math.min(5,lv+1)} /10`]];
-  $('upList').innerHTML=ups.map(([k,nm,d,ba])=>{const lv=state.up[k],cost=300*(lv+1);
+  $('upList').innerHTML=ups.map(([k,nm,d,ba])=>{const lv=state.up[k],cost=180*(lv+1);
     return `<div class="boat"><div class="row"><div style="flex:1"><h3>${nm} — ${t.lv} ${lv}/5</h3>
       <div class="price" style="color:#5b8aa5">${d}</div>
       <div class="beforeAfter">${t.speedBeforeAfter}: <b>${ba(lv)}</b></div>
@@ -1103,7 +1158,14 @@ function pickBoat(i){const b=BOATS[i];
   if(state.owned.includes(i)){state.sel=i;save();renderGarage();beep(700,.12);return;}
   if(state.coins<b.cost){toast(T().needCoins);beep(200,.2,'square');return;}
   state.coins-=b.cost;state.owned.push(i);state.sel=i;save();renderGarage();toast(T().bought);beep(880,.2);syncSoon();}
-function buyUp(k){const lv=state.up[k];if(lv>=5)return;const cost=300*(lv+1);
+function pickBoatGem(i){const b=BOATS[i];if(state.owned.includes(i)){state.sel=i;save();renderGarage();return;}
+  const gp=gemPriceBoat(b);if(state.gems<gp){toast(T().needGems);beep(200,.2,'square');return;}
+  state.gems-=gp;state.owned.push(i);state.sel=i;save();renderGarage();toast(T().bought+' 💎');sfx('buy');syncSoon();}
+function pickEngineGem(tier){const e=ENGINES[tier];if(!e||tier<=(state.engineMax||0)){pickEngine(tier);return;}
+  const gp=gemPriceEngine(e);if(state.gems<gp){toast(T().needGems);beep(200,.2,'square');return;}
+  state.gems-=gp;state.engineMax=tier;state.up.engine=tier;save();renderGarage();
+  toast(T().bought+' ⚙️ '+e.hp+' '+T().hp+' '+T().fourStroke);sfx('buy');syncSoon();}
+function buyUp(k){const lv=state.up[k];if(lv>=5)return;const cost=180*(lv+1);
   if(state.coins<cost){toast(T().needCoins);return;}
   state.coins-=cost;state.up[k]++;save();renderGarage();toast(T().bought);beep(880,.2);syncSoon();}
 
@@ -1210,7 +1272,7 @@ async function joinRoom(){const t=T(),code=($('roomCode').value||'').trim().toUp
   }catch(e){toast(t.connErr);}}
 
 
-/* ---------- v3.0 weekly tournament: auto prizes + champions fixed 2h ---------- */
+/* ---------- v3.1 weekly tournament: auto prizes + champions fixed 2h ---------- */
 let tournData=null,tournTimer=null;
 function tournCountdown(ms){const t=T();let x=Math.max(0,Math.floor(ms/1000));
   const d=Math.floor(x/86400);x%=86400;const h=Math.floor(x/3600);x%=3600;const m=Math.floor(x/60),sec=x%60;
@@ -1226,12 +1288,12 @@ function applyAutoPrizes(d){ // coins auto-delivered server-side; add once + not
   const fresh=d.myPrizes.filter(x=>x.delivered&&!x.notified&&!state.tournPrizeSeen[x.id]);
   const ackIds=d.myPrizes.filter(x=>x.delivered&&!x.notified).map(x=>x.id);
   if(fresh.length){
-    let total=0;for(const x of fresh){total+=+x.coins||0;state.tournPrizeSeen[x.id]=1;}
-    state.coins+=total;save();sfx('win');
+    let total=0,totalGems=0;for(const x of fresh){total+=+x.coins||0;totalGems+=Math.max(2,32-(+x.rank||10)*3);state.tournPrizeSeen[x.id]=1;}
+    state.coins+=total;state.gems=(state.gems||0)+totalGems;save();sfx('win');
     const f=fresh[0];
-    toast('🎁 '+T().tournPrizeAuto+': 🪙 '+total.toLocaleString()+' ('+T().tournRank+' '+f.rank+')');
+    toast('🎁 '+T().tournPrizeAuto+': 🪙 '+total.toLocaleString()+' + 💎 '+totalGems+' ('+T().tournRank+' '+f.rank+')');
     modal(`<h2>🎁 ${T().tournPrizeAuto}</h2>
-      <p style="font-size:20px"><b>🪙 ${total.toLocaleString()}</b></p>
+      <p style="font-size:20px"><b>🪙 ${total.toLocaleString()} + 💎 ${totalGems}</b></p>
       <p>${T().tournRank} ${f.rank} • ${T().tournAuto}</p>
       <button class="act gold" onclick="closeModal()">${T().ok}</button>`);
   }
@@ -1270,7 +1332,7 @@ async function renderTournament(){const t=T(),box=$('tournBox');if(!box)return;
       <span class="chip gold">🎚️ ${t.tournTier}: ${esc(t['tier_'+(me.tier||'bronze')]||me.tier||'')}</span>
       <span class="chip">${me.qualified?'✅ '+t.tournQualified:'⏳ '+t.tournNotQualified+' ('+me.races+'/'+(d.qualifyRaces||5)+')'}</span>
     </div>
-    <p style="color:#386d8a">${t.tournHow}</p>
+    <p style="color:#386d8a">${t.tournHow}</p><div class="note">${t.antiCheat}</div>
     <p><b>${t.tournAuto}</b></p>
     ${me.entered
       ?`<div class="chip gold" style="margin-top:8px">${t.tournEntered}</div>
@@ -1298,11 +1360,11 @@ async function enterTournament(){const t=T();ensureAudio();
     if(d&&d.ok){tournData=d;sfx('gate');toast(t.tournEntered);renderTournament();return;}
     toast(t.connErr);
   }catch(e){toast(t.connErr);}}
-async function claimTournPrize(){checkTournAuto();} // v3.0 auto-delivery, no claim button
+async function claimTournPrize(){checkTournAuto();} // v3.1 auto-delivery, no claim button
 
 /* ---------- server sync (queue until API_BASE is set) ---------- */
 function syncSoon(){const payload={pid:state.pid,name:state.name,coins:state.coins,owned:state.owned,
-  sel:state.sel,unlockedStage:state.unlockedStage,stars:state.stars,best:state.best,up:state.up,engineMax:state.engineMax,xp:state.xp,points:state.xp,stats:state.stats,colors:state.colors,email:state.account?state.account.email:'',isAdmin:adminPowerOn()};
+  sel:state.sel,gems:state.gems,wear:state.wear,unlockedStage:state.unlockedStage,stars:state.stars,best:state.best,up:state.up,engineMax:state.engineMax,xp:state.xp,points:state.xp,stats:state.stats,colors:state.colors,email:state.account?state.account.email:'',isAdmin:adminPowerOn()};
   if(!API_BASE){state.queue=[payload];save();return;}
   fetch(API_BASE+'/api/players/sync',{method:'POST',headers:authHeaders(),
     body:JSON.stringify(payload)}).catch(()=>{state.queue=[payload];save();});}
@@ -1335,16 +1397,16 @@ function startRace(stageN,ghostMode,online){ensureAudio();sfx('rev');
   for(let i=0;i<Math.floor(cfg.len/90);i++)coinsA.push({d:80+i*90+rnd()*30,x:rnd()*1.6-0.8,got:false});
   for(let i=1;i<=cfg.gates;i++)gates.push({d:cfg.len*i/(cfg.gates+1),x:rnd()*0.9-0.45,passed:false,missed:false});
   const boat=BOATS[state.sel],power=powerProfile(state.sel);
-  const oppBoat=online?BOATS[Math.max(0,Math.min(5,(online.opponent&&online.opponent.boat)||0))]:null;
+  const oppBoat=online?BOATS[Math.max(0,Math.min(BOATS.length-1,(online.opponent&&online.opponent.boat)||0))]:null;
   R={cfg,ghostMode,online:online||null,t:0,dist:0,x:0,vx:0,speed:0,coins:0,turbo:1,
      cd:online?Math.max(0.3,((online.startAt||0)-((online.serverNow||Date.now())+0))/1000):3.999,
      running:false,done:false,oppPoll:0,
-     buoys,coinsA,gates,tournHard,shake:0,spray:[],gateCount:0,coinCount:0,crashCount:0,camera:0,steerSmooth:0,posNow:4,adminPower:power.admin,power,prevKeys:{},splashCd:0,lastCd:4,
+     buoys,coinsA,gates,tournHard,checkpoints:[{d:0,t:0}],cpNext:0.25,shake:0,spray:[],gateCount:0,coinCount:0,crashCount:0,camera:0,steerSmooth:0,posNow:4,adminPower:power.admin,power,prevKeys:{},splashCd:0,lastCd:4,
      maxSpeed:power.maxSpeed,ghostMaxSpeed:power.normalMaxSpeed,
      ghosts:online?[{dist:0,x:0.55,targetDist:0,targetX:0.55,base:0,ph:0,boat:oppBoat,
        name:'🌐 '+((online.opponent&&online.opponent.name)||'لاعب'),finished:false}]
        :[0,1,2].map(i=>({dist:-8-i*10,x:(i-1)*0.55,base:cfg.ghost*(0.94+i*0.05),
-       ph:rnd()*6.28,boat:BOATS[(state.sel+i+1)%6],name:'👻 '+(i+1)}))};
+       ph:rnd()*6.28,boat:BOATS[(state.sel+i+1)%BOATS.length],name:'👻 '+(i+1)}))};
   $('raceWrap').classList.add('on');updateAdminHud();resizeCv();
   $('count').style.display='flex';
   requestAnimationFrame(loop);
@@ -1409,6 +1471,7 @@ function update(dt){
   const accel=keys.brake?26:((turboOn?27:13)*(R.power?R.power.accel:1));
   R.speed+=Math.max(-accel*dt,Math.min(accel*dt,target-R.speed));
   R.dist+=R.speed*dt;
+  if(R.cpNext<=1&&R.dist>=R.cfg.len*R.cpNext){R.checkpoints.push({d:Math.round(R.dist),t:Math.round(R.t*10)/10});R.cpNext+=0.25;}
   updateRaceAudio(R.speed/R.maxSpeed,!!keys.gas,!!keys.brake,turboOn,steer);
   // waves push (stability resists)
   const wave=Math.sin(R.t*1.7+R.dist*0.02)*(R.tournHard?0.30:0.16)/((boat.stab*0.55+state.up.stab*0.35)*(R.adminPower?ADMIN_BOOST.stability:1));
@@ -1462,6 +1525,9 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
   const timeBonus=Math.max(0,Math.round((cfg.target-R.t)*4));
   const earned=cfg.reward+R.coins+posBonus+timeBonus;
   state.coins+=earned;ensureMissions();
+  const wearLoss=Math.round(3+cfg.n/8+R.crashCount*2);
+  state.wear=state.wear||{};state.wear[state.sel]=Math.max(0,boatCondition(state.sel)-wearLoss);
+
   state.stats.races++;if(pos===1)state.stats.wins++;
   state.stats.coins+=R.coinCount;state.stats.gates+=R.gateCount;state.stats.crashes+=R.crashCount;
   state.missionProg.races=(state.missionProg.races||0)+1;
@@ -1469,6 +1535,8 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
   state.missionProg.gates=(state.missionProg.gates||0)+R.gateCount;
   const xpGain=80+(R.t<=cfg.target?90:(R.t<=cfg.target*1.25?60:30))+(pos===1?70:0);state.xp+=xpGain;
   const stars=R.t<=cfg.target?3:(R.t<=cfg.target*1.25?2:1);
+  const gemsEarned=(pos===1?(R.online?2:1):0)+(stars===3?1:0);
+  if(gemsEarned)state.gems=(state.gems||0)+gemsEarned;
   state.stars[cfg.n]=Math.max(state.stars[cfg.n]||0,stars);
   if(!state.best[cfg.n]||R.t<state.best[cfg.n])state.best[cfg.n]=Math.round(R.t*10)/10;
   if(cfg.n>=state.unlockedStage&&state.unlockedStage<24)state.unlockedStage=cfg.n+1;
@@ -1478,7 +1546,7 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
       body:JSON.stringify({pid:state.pid,email:state.account?state.account.email:'',stage:cfg.n,
         time:R.t,position:pos,dist:cfg.len,avgSpeed:cfg.len/Math.max(1,R.t),
         maxSpeed:R.maxSpeed*(R.power?R.power.turboFactor:1),coins:R.coins,gates:R.gateCount,
-        boat:state.sel,nonce})}).catch(()=>{});}
+        boat:state.sel,checkpoints:R.checkpoints.concat([{d:cfg.len,t:Math.round(R.t*10)/10}]),nonce})}).catch(()=>{});}
   stopRaceAudio();sfx('win');
   if(R.online&&API_BASE){let tries=0;const before=tournData&&tournData.me?tournData.me.points:null;
     const poll=async()=>{tries++;try{const d=await (await fetch(API_BASE+'/api/tournament?pid='+encodeURIComponent(state.pid))).json();
@@ -1488,7 +1556,7 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
   modal(`<h2>${t.finish}</h2><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
     <p>${t.pos}: <b>${pos}/${total}</b> • ${t.time}: <b>${fmtTime(R.t)}</b></p>
     <div class="resultGrid"><div>${t.stageReward}<b>🪙 ${cfg.reward}</b></div><div>${t.posBonus}<b>🪙 ${posBonus}</b></div><div>${t.timeBonus}<b>🪙 ${timeBonus}</b></div><div>${t.collected}<b>🪙 ${R.coins}</b></div></div>
-    <p>${t.earned}: <b>🪙 ${earned}</b> • +${xpGain} ${t.xp}</p>
+    <p>${t.earned}: <b>🪙 ${earned}</b>${gemsEarned?' + <b>💎 '+gemsEarned+'</b>':''} • +${xpGain} ${t.xp}<br>🔧 ${t.condition}: <b>${boatCondition(state.sel)}%</b>${boatCondition(state.sel)<40?' — '+t.wearWarn:''}</p>
     <div class="resultBtns">${onlineRace?`<button class="act gold" onclick="closeModal();quitRace();go('online');findRace()">${t.findRace}</button>`
       :(stageN<24?`<button class="act gold" onclick="closeModal();startRace(${stageN+1},${ghost})">${t.next} ▶</button>`:'')}
     ${onlineRace?'':`<button class="act" onclick="closeModal();startRace(${stageN},${ghost})">${t.again}</button>`}
@@ -1497,7 +1565,7 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
 }
 function drawBoatShape(x,y,w,boat,tilt,alpha,speedF,opts){opts=opts||{};const eTier=opts.engineTier==null?2:opts.engineTier,eHp=ENGINES[eTier].hp,turboLv=opts.turboLv||0,stabLv=opts.stabLv||0;const sf=Math.max(0.25,Math.min(1.6,speedF==null?0.8:speedF));
   ctx.save();ctx.translate(x,y);ctx.rotate(tilt||0);ctx.globalAlpha=alpha==null?1:alpha;
-  const L=w*2.12,W=w*0.94,u=Math.max(1,w/58);
+  const L=w*2.12,W=w*0.94,u=Math.max(1,w/58),wakeF=boat.wake||1;
   const pathHull=(cx,ww,ll)=>{ctx.beginPath();ctx.moveTo(cx,-ll/2);
     ctx.bezierCurveTo(cx+ww*.46,-ll*.30,cx+ww*.50,ll*.05,cx+ww*.40,ll*.40);
     ctx.quadraticCurveTo(cx,ll*.52,cx-ww*.40,ll*.40);
@@ -1513,7 +1581,7 @@ function drawBoatShape(x,y,w,boat,tilt,alpha,speedF,opts){opts=opts||{};const eT
     ctx.quadraticCurveTo(0,L*(.68+i*.16),W*(.42-i*.05),L*(.62+i*.16));ctx.stroke();}
   // big visible wake: bright foam V + churned water, grows with speed
   for(let i=0;i<5;i++){ctx.fillStyle=`rgba(255,255,255,${(.66-i*.11)*Math.min(1,sf+0.2)})`;ctx.beginPath();
-    const spread=W*(.32+i*.18)*(0.75+sf*0.35),len=L*(.85+i*.26)*(0.65+sf*0.45);
+    const spread=W*(.32+i*.18)*(0.75+sf*0.35)*wakeF,len=L*(.85+i*.26)*(0.65+sf*0.45)*wakeF;
     ctx.moveTo(-W*.30,L*.34);ctx.quadraticCurveTo(-spread,L*.62,-spread*.72,L*.34+len);
     ctx.quadraticCurveTo(0,L*.52+len,spread*.72,L*.34+len);
     ctx.quadraticCurveTo(spread,L*.62,W*.30,L*.34);ctx.quadraticCurveTo(0,L*.58,-W*.30,L*.34);ctx.fill();}
@@ -1626,6 +1694,31 @@ function drawBoatShape(x,y,w,boat,tilt,alpha,speedF,opts){opts=opts||{};const eT
   if(boat.kind==='fish'){ctx.strokeStyle='#5b4632';ctx.lineWidth=2*u;
     for(const sd of[-1,1]){ctx.beginPath();ctx.moveTo(sd*W*.22,L*.28);ctx.lineTo(sd*W*.38,-L*.05);ctx.stroke();}
     ctx.fillStyle='#ffffff';roundRect(W*.13,L*.18,W*.24,L*.13,3*u);ctx.fill();ctx.strokeStyle=boat.deep;ctx.stroke();}
+  if(boat.kind==='oman'){ctx.fillStyle='#fff7e6';roundRect(-cabW*.55,cabY-cabH*.06,cabW*1.1,cabH*.16,W*.05);ctx.fill();
+    ctx.strokeStyle=boat.acc;ctx.lineWidth=3*u;ctx.stroke();
+    ctx.fillStyle='#ffb62e';roundRect(-W*.34,L*.20,W*.24,L*.13,3*u);ctx.fill();ctx.strokeStyle=boat.deep;ctx.lineWidth=1.6*u;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-W*.22,L*.20);ctx.lineTo(-W*.22,L*.33);ctx.stroke();
+    ctx.strokeStyle=boat.acc;ctx.lineWidth=3.4*u;ctx.beginPath();ctx.moveTo(0,-L*.50);ctx.quadraticCurveTo(W*.16,-L*.40,W*.10,-L*.28);ctx.stroke();}
+  if(boat.kind==='patrol'){ctx.fillStyle='#22313a';roundRect(-cabW*.42,cabY-cabH*.14,cabW*.84,cabH*.13,W*.05);ctx.fill();
+    ctx.fillStyle='#e63946';ctx.beginPath();ctx.arc(-cabW*.20,cabY-cabH*.075,4.4*u,0,7);ctx.fill();
+    ctx.fillStyle='#1d6fe0';ctx.beginPath();ctx.arc(cabW*.20,cabY-cabH*.075,4.4*u,0,7);ctx.fill();
+    ctx.strokeStyle=boat.deep;ctx.lineWidth=2.6*u;ctx.beginPath();ctx.moveTo(0,cabY-cabH*.14);ctx.lineTo(0,cabY-cabH*.34);ctx.stroke();
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(0,cabY-cabH*.37,W*.20,L*.035,0,0,7);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#e63946';ctx.lineWidth=3.4*u;for(const sd of[-1,1]){ctx.beginPath();ctx.moveTo(sd*W*.20,-L*.40);ctx.quadraticCurveTo(sd*W*.42,-L*.05,sd*W*.34,L*.36);ctx.stroke();}}
+  if(boat.kind==='sail'){ctx.fillStyle='rgba(255,255,255,.96)';ctx.beginPath();
+    ctx.moveTo(0,-L*.52);ctx.lineTo(W*.46,L*.16);ctx.lineTo(0,L*.16);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=boat.deep;ctx.lineWidth=2.2*u;ctx.stroke();
+    ctx.fillStyle='rgba(18,181,165,.30)';ctx.beginPath();ctx.moveTo(0,-L*.34);ctx.lineTo(W*.32,L*.14);ctx.lineTo(0,L*.14);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(232,251,255,.95)';ctx.beginPath();ctx.moveTo(0,-L*.46);ctx.lineTo(-W*.40,L*.14);ctx.lineTo(0,L*.14);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#5b4632';ctx.lineWidth=3.2*u;ctx.beginPath();ctx.moveTo(0,-L*.54);ctx.lineTo(0,L*.24);ctx.stroke();
+    ctx.fillStyle=boat.acc;ctx.beginPath();ctx.moveTo(0,-L*.54);ctx.lineTo(W*.20,-L*.49);ctx.lineTo(0,-L*.44);ctx.closePath();ctx.fill();}
+  if(boat.kind==='jet'){ctx.fillStyle='#1c1033';roundRect(-cabW*.46,cabY+cabH*.02,cabW*.92,cabH*.34,W*.14);ctx.fill();
+    ctx.strokeStyle=boat.acc;ctx.lineWidth=2.6*u;ctx.stroke();
+    ctx.fillStyle='rgba(0,229,255,.85)';for(let i=0;i<4;i++)ctx.fillRect(-W*.24+i*W*.13,L*.24,W*.08,3*u);
+    ctx.fillStyle='#ffffff';ctx.font='900 '+(13*u)+'px Cairo';ctx.textAlign='center';ctx.fillText('JET',0,-L*.26);
+    ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineCap='round';
+    for(let i=0;i<3;i++){ctx.lineWidth=(4-i)*u*(0.6+sf);ctx.beginPath();
+      ctx.moveTo(0,L*.48);ctx.quadraticCurveTo((i-1)*W*.22,L*.85,(i-1)*W*.42,L*(1.15+sf*.5));ctx.stroke();}}
   if(boat.kind==='gold'){ctx.strokeStyle='#fff3b0';ctx.lineWidth=3*u;ctx.beginPath();
     ctx.moveTo(0,-L*.46);ctx.lineTo(0,L*.34);ctx.stroke();}
   // realistic details: rub rail, deck seams, windshield frame, vents
@@ -1656,9 +1749,15 @@ function drawBoatShape(x,y,w,boat,tilt,alpha,speedF,opts){opts=opts||{};const eT
     for(let k=0;k<turboLv;k++){ctx.lineWidth=Math.max(1.4,2.6*u);ctx.beginPath();
       ctx.moveTo(-W*.20+k*W*.09,L*.30);ctx.lineTo(-W*.13+k*W*.09,L*.20);ctx.stroke();}}
   const es=0.78+eTier*0.13; // bigger engine = visibly bigger outboard
-  const engines=boat.kind==='cat'?[-W*.34,W*.34]
-    :(boat.kind==='fish'&&eTier<3)?[0]
+  const engines=boat.kind==='jet'?[]
+    :boat.kind==='cat'?[-W*.34,W*.34]
+    :boat.kind==='sail'?[0]
+    :((boat.kind==='fish'||boat.kind==='oman')&&eTier<3)?[0]
     :(eTier>=4&&(boat.kind==='race'||boat.kind==='gold'))?[-W*.30,0,W*.30]:[-W*.20,W*.20];
+  if(boat.kind==='jet'){ctx.fillStyle='#22313a';roundRect(-W*.20,L*.38,W*.40,L*.10,W*.06);ctx.fill();
+    ctx.fillStyle=boat.acc;ctx.beginPath();ctx.ellipse(0,L*.50,W*.11,L*.035,0,0,7);ctx.fill();
+    ctx.fillStyle='#ffffff';ctx.font='900 '+(7.5*u)+'px Cairo';ctx.textAlign='center';
+    ctx.fillText(eHp+' 4-STROKE JET',0,L*.455);}
   for(const ex of engines){ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();
     ctx.ellipse(ex,L*.58,W*.16*es,W*.07*es,0,0,7);ctx.fill();
     const ew=W*.22*es,eh=L*.20*es,ey=L*.36-(eh-L*.20)/2;
@@ -1848,7 +1947,7 @@ function draw(){
   ctx.fillStyle='#ffb62e';roundRect(cx-tw/2,H-(SAFE.b+8)*dpr,tw*R.turbo,10*dpr,5*dpr);ctx.fill();
 }
 
-/* ===== v3.0 opponent voice/text chat: mic OFF by default, opt-in only ===== */
+/* ===== v3.1 opponent voice/text chat: mic OFF by default, opt-in only ===== */
 const CH={code:'',after:0,msgs:[],muted:false,blocked:false,micAllowed:false,stream:null,
   rec:null,chunks:[],recStart:0,recording:false,oppReady:false,oppName:'',poll:null,played:new Set()};
 function chatStart(code,opp){chatStop(true);
@@ -1974,7 +2073,7 @@ function micUp(e){if(e)e.preventDefault();
 
 /* test hooks (used by automated checks; harmless in production) */
 window.__br={get state(){return state},get race(){return R},get safe(){return SAFE},get fitU(){return FIT_U},autoFit,stageCfg,startRace,go,powerProfile,adminPowerOn,toggleAdminPower,showAdminPanel,ADMIN_BOOST,isAdmin,findRace,cancelSearch,startOnlineRace,googleLogin,handleGoogleSession,renderAdminPanel,loadAdminData,
-  press(k,v){keys[k]=v},renderTournament,enterTournament,claimTournPrize,checkTournAuto,applyAutoPrizes,pickEngine,boatTopKn,ENGINES,get tournData(){return tournData},chat:CH,chatStart,sendQuick,sendChatText,toggleChatPanel,askMicPermission,allowMic,micDown,micUp,toggleMuteOpp,blockOpp,reportOpp,claimMission,renderProfile,renderAch,levelOf,ensureAudio,sfx,testSound,audioInfo,finishNow(){if(R){R.dist=R.cfg.len;}}};
+  press(k,v){keys[k]=v},renderTournament,enterTournament,claimTournPrize,checkTournAuto,applyAutoPrizes,pickEngine,boatTopKn,ENGINES,BOATS,renderGarage,boatCondition,repairBoat,repairCost,conditionFactor,gemPriceBoat,gemPriceEngine,pickBoatGem,pickEngineGem,get tournData(){return tournData},chat:CH,chatStart,sendQuick,sendChatText,toggleChatPanel,askMicPermission,allowMic,micDown,micUp,toggleMuteOpp,blockOpp,reportOpp,claimMission,renderProfile,renderAch,levelOf,ensureAudio,sfx,testSound,audioInfo,finishNow(){if(R){R.dist=R.cfg.len;}}};
 load();save();applyLang();renderSettings();checkTournAuto();
 </script>
 </body>

@@ -114,12 +114,14 @@ function render(){
   const online=data.online||{},status=data.status||{};
   const stats=[['اللاعبون',data.players.length],['الحسابات',data.accounts.length],['متصلون الآن',online.online||0],
     ['يبحثون',online.queue||0],['سباقات جارية',online.races||0],['مشبوهة',data.suspicious.length],
-    ['المشتريات',data.purchases.length],['قاعدة البيانات',status.db||'—']];
+    ['المشتريات',data.purchases.length],['💎 جواهر اللاعبين',data.players.reduce((a,p)=>a+(+p.gems||0),0)],['قاعدة البيانات',status.db||'—']];
   $('stats').innerHTML=stats.map(s=>'<div class="stat"><span>'+esc(s[0])+'</span><b>'+esc(s[1])+'</b></div>').join('');
   $('players').innerHTML=data.players.filter(match).map(p=>'<tr><td><b>'+esc(p.name||'لاعب')+'</b>'+(p.isAdmin?' 👑':'')+
-    '<br><span class="muted">'+esc(p.email||p.pid)+'</span></td><td>'+esc(p.coins)+'</td><td>'+esc(p.unlockedStage||p.unlocked_stage||1)+
+    '<br><span class="muted">'+esc(p.email||p.pid)+'</span></td><td>🪙'+esc(p.coins)+'<br>💎'+esc(p.gems||0)+'<br>🔧'+esc(p.wear&&p.wear[p.boat||0]!=null?p.wear[p.boat||0]:100)+'%</td><td>'+esc(p.unlockedStage||p.unlocked_stage||1)+
     ' / 24</td><td>'+esc(p.points||0)+' · '+esc(p.wins||0)+'/'+esc(p.races||0)+'</td><td>'+
     '<button data-act="coins" data-pid="'+esc(p.pid)+'">عملات ±</button>'+
+    '<button data-act="gems" data-pid="'+esc(p.pid)+'">💎 جواهر ±</button>'+
+    '<button data-act="repair" data-pid="'+esc(p.pid)+'">🔧 إصلاح الكل</button>'+
     '<button class="good" data-act="unlock" data-pid="'+esc(p.pid)+'">فتح الكل</button></td></tr>').join('')||empty(5);
   $('accounts').innerHTML=data.accounts.filter(match).map(a=>'<tr><td><b>'+esc(a.name||'—')+'</b>'+(a.role==='admin'?' 👑':'')+
     '<br><span class="muted">'+esc(a.email)+'</span></td><td>'+esc(a.username||'—')+'</td><td>'+
@@ -178,6 +180,13 @@ document.addEventListener('click',async e=>{
       const v=prompt('كم عملة؟ موجب للمنح وسالب للخصم، مثال 1000 أو -500');if(v===null)return;
       const delta=parseInt(v,10);if(!delta)return toast('اكتب رقماً صحيحاً');
       await api('/api/admin/players/'+encodeURIComponent(b.dataset.pid)+'/coins',{delta});
+    }else if(b.dataset.act==='gems'){
+      const v=prompt('كم جوهرة؟ موجب للمنح وسالب للخصم، مثال 50 أو -10');if(v===null)return;
+      const delta=parseInt(v,10);if(!delta)return toast('اكتب رقماً صحيحاً');
+      await api('/api/admin/players/'+encodeURIComponent(b.dataset.pid)+'/gems',{delta});
+    }else if(b.dataset.act==='repair'){
+      if(!confirm('إصلاح كل قوارب هذا اللاعب إلى 100%؟'))return;
+      await api('/api/admin/players/'+encodeURIComponent(b.dataset.pid)+'/repair',{});
     }else if(b.dataset.act==='unlock'){
       if(!confirm('فتح كل القوارب والمراحل لهذا اللاعب؟'))return;
       await api('/api/admin/players/'+encodeURIComponent(b.dataset.pid)+'/unlock',{});
