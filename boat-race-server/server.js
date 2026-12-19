@@ -82,7 +82,7 @@ const rateMap=new Map();
 function rateLimited(key,limit,windowMs){const now=Date.now();
   const arr=(rateMap.get(key)||[]).filter(t=>now-t<windowMs);arr.push(now);rateMap.set(key,arr);
   return arr.length>limit;}
-function stageLen(n){return 900+n*70;}
+function stageLen(n){return Math.round((900+n*70)*1.5);} // 2.5: +50% race distance
 function validateResult(b){
   const stage=+b.stage,time=+b.time,dist=+b.dist,avg=+b.avgSpeed,max=+b.maxSpeed;
   const coins=+b.coins||0,gates=+b.gates||0,pos=+b.position||0;
@@ -95,8 +95,9 @@ function validateResult(b){
   // fastest legit: admin golden boat turbo ceiling ~220; normal ~90
   if(!(max>0&&max<=320))return 'impossible max speed';
   if(realAvg>200)return 'impossible average speed';
-  if(coins<0||coins>Math.floor(len/90)*10+25*8)return 'impossible coins';
-  if(gates<0||gates>3+Math.floor(stage/3))return 'impossible gates';
+  const maxGates=4+Math.floor(stage*0.45);
+  if(coins<0||coins>Math.floor(len/90)*10+25*maxGates)return 'impossible coins';
+  if(gates<0||gates>maxGates)return 'impossible gates';
   if(pos<1||pos>4)return 'bad position';
   if(!b.nonce||String(b.nonce).length<8)return 'missing nonce';
   return null;
