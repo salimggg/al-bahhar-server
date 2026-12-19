@@ -302,6 +302,43 @@ nav button.adminbtn.on{color:#4a3205}
 .teambox .member{background:#ffffff26;border-radius:12px;padding:7px 9px;margin-top:7px;font-weight:800}
 .teamscore{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:12px 0;text-align:center}
 .teamscore .ts{border-radius:16px;color:#fff;padding:11px 6px;font-weight:900}.teamscore .ts b{display:block;font-size:1.7em}
+
+/* ===== 2.2 reference polish: cream / navy / gold ===== */
+body{background:radial-gradient(620px 340px at 85% -90px,rgba(246,212,124,.42),transparent 62%),linear-gradient(180deg,#061a42,#071f4d 42%,#0a2a63)}
+body:before{opacity:.28}
+.wrap{max-width:560px;padding:10px 12px 112px}
+.topbar{background:rgba(6,26,66,.9);border-color:rgba(246,212,124,.55);color:#fff}
+.topbar .tt b{color:#fff}.topbar .tt span{color:#f6d47c}
+.iconbtn{background:#ffffff14;color:#ffe9a8;border-color:rgba(246,212,124,.5)}
+.card{border-radius:26px;padding:17px}
+.btn{min-height:54px;border-radius:999px}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #f6d47c;outline-offset:2px}
+#scr-auth .card{display:flex;flex-direction:column;background:linear-gradient(180deg,#fffdf7,#fff3da)}
+#scr-auth .authlogo{width:min(210px,58vw);height:auto;aspect-ratio:1;border-radius:38px}
+#btnGoogle{order:5}#btnAuth{order:6;background:linear-gradient(135deg,#c98f2b,#f6d47c);color:#4a3205}
+#googleNote{order:7}#btnGuest{order:8}
+.hero{padding:16px;border-radius:28px}
+.hero-in{flex-direction:row!important;text-align:start!important;gap:13px}
+.hero img.logo{width:clamp(88px,25vw,122px);height:clamp(88px,25vw,122px);border-radius:24px}
+.hero h1{font-size:clamp(1.55em,6.4vw,2.05em)}
+.statgrid{grid-template-columns:repeat(4,1fr)!important;gap:7px}
+.stat{padding:10px 2px;border-radius:15px}.stat b{font-size:1.08em}.stat span{font-size:.68em}
+.tabs button.on{background:linear-gradient(135deg,#c98f2b,#f6d47c);color:#4a3205}
+#roomQuiz{background:linear-gradient(180deg,#071f4d,#0a2a63);color:#fff;border-color:rgba(246,212,124,.65)}
+#roomQuiz h3{color:#ffe9a8}#qNum{color:#fff!important}
+.qcard{background:#fff;color:var(--navy);box-shadow:0 14px 30px rgba(0,0,0,.3)}
+.opt{background:linear-gradient(135deg,#102f66,#173f82);border-color:rgba(246,212,124,.35);color:#fff;border-radius:999px;min-height:58px}
+.opt:disabled{color:#fff}.opt.sel{background:linear-gradient(135deg,#c98f2b,#f6d47c);color:#4a3205}
+.opt.right{background:linear-gradient(135deg,#0d8a4d,#22b573);border-color:#22b573;color:#fff}
+.opt.wrong{background:linear-gradient(135deg,#b42318,#e63946);border-color:#e63946;color:#fff}
+#roomQuiz .li{border-color:rgba(255,255,255,.16)}#roomQuiz .li .who b{color:#fff}#roomQuiz .li .sub{color:#cfdcf5}
+nav{background:rgba(255,253,247,.97);border-top:1.5px solid #ecd9ac;box-shadow:0 -8px 26px rgba(0,0,0,.28)}
+nav button{color:#66779b;min-height:56px}nav button.on{color:#071f4d;background:linear-gradient(135deg,#f6d47c,#ffe9a8)}
+nav button.adminbtn{color:#9a6d14}nav button.adminbtn.on{color:#071f4d}
+.ver{color:#cfdcf5}
+@media(max-width:360px){.wrap{padding-inline:9px}.card{padding:14px}.hero img.logo{width:82px;height:82px}.stat span{font-size:.62em}nav button{font-size:.68em}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.ring b{color:#ffe9a8}.ring .bg{stroke:rgba(255,255,255,.22)}
 </style>
 </head>
 <body>
@@ -413,6 +450,12 @@ nav button.adminbtn.on{color:#4a3205}
  </div>
 
  <div class="card">
+  <h2>📋 جدول مسابقة الفرق التلقائي</h2>
+  <div id="autoTableHome"></div>
+  <button class="btn ghost sm" data-goto="contests" style="margin-top:12px">التسجيل في مسابقة الفرق</button>
+ </div>
+
+ <div class="card">
   <h2>🎁 جوائز المسابقة</h2>
   <div id="homePrizes"></div>
   <button class="btn ghost sm" data-goto="prizes" style="margin-top:13px">عرض كل الجوائز وشروطها</button>
@@ -439,6 +482,7 @@ nav button.adminbtn.on{color:#4a3205}
   <h2 style="margin-top:11px;font-size:1.45em">المسابقة المباشرة</h2>
   <div class="mut" id="contestLiveInfo" style="line-height:1.75">كل المتسابقين يجيبون على نفس السؤال في نفس اللحظة — الأسرع والأصح يكسب.</div>
   <button class="btn" id="btnLive" style="margin-top:14px;font-size:1.16em;padding:17px">▶ ادخل المسابقة المباشرة</button>
+  <button class="btn ghost" id="btnWatchLive" style="margin-top:11px">👁️ شاهد المسابقة فقط</button>
  </div>
 
  <div class="card">
@@ -458,6 +502,14 @@ nav button.adminbtn.on{color:#4a3205}
    <div class="mut small" style="line-height:1.7">غرفة برمز خاص لأهلك وأصدقائك، وأنت من يبدأها.</div>
    <button class="btn" id="btnCreate" style="margin-top:12px">أنشئ غرفتي</button>
   </div>
+ </div>
+
+ <div class="card" id="autoCard">
+  <h2>📋 التسجيل في مسابقة الفرق 4 ضد 4</h2>
+  <div class="mut" style="line-height:1.75">سجّل اسمك، والنظام يفرز المسجلين تلقائياً بالنقاط ثم وقت التسجيل، ويختار 8 متسابقين ويقسّمهم فريقين متوازنين 4 ضد 4، ويظهر الجدول تلقائياً. الباقون مشاهدون فقط.</div>
+  <div id="autoTableView" style="margin-top:10px"></div>
+  <button class="btn" id="btnTeamRegister" style="margin-top:13px;font-size:1.1em;padding:15px">✅ سجّلني في مسابقة الفرق</button>
+  <button class="btn ghost hidden" id="btnTeamUnregister" style="margin-top:10px">إلغاء تسجيلي</button>
  </div>
 
  <div class="card navy">
@@ -577,7 +629,7 @@ nav button.adminbtn.on{color:#4a3205}
     <div class="u"><b data-rcd="s">0</b><span>ثانية للبدء</span></div>
    </div>
   </div>
-  <div id="roomTeams"></div>
+  <div id="roomSpectator"></div><div id="roomTeams"></div>
   <h3>👥 المتسابقون في الغرفة (<span id="roomCountN">0</span>)</h3>
   <div id="roomPlayers"></div>
   <button class="btn green hidden" id="btnStart" style="margin-top:15px;font-size:1.16em;padding:17px">▶ ابدأ المسابقة الآن</button>
@@ -605,11 +657,11 @@ nav button.adminbtn.on{color:#4a3205}
    <span class="chip hidden" id="qMyRank"></span>
    <span class="chip hidden" id="qAnswered"></span>
   </div>
-  <div id="qTeams"></div>
+  <div id="qSpectator"></div><div id="qTeams"></div>
   <div class="qcard"><div class="qtext" id="qText"></div></div>
   <div id="qOpts"></div>
   <div class="explain hidden" id="qExplain"></div>
-  <h3>📊 ترتيب المتسابقين مباشرة</h3>
+  <h3>📊 جدول من أجاب الآن</h3>
   <div id="qScores"></div>
   <button class="btn ghost sm" id="btnLeaveQuiz" style="margin-top:14px">مغادرة المسابقة</button>
  </div>
@@ -651,6 +703,42 @@ nav button.adminbtn.on{color:#4a3205}
   <div id="admManagers"></div>
   <h3>📜 سجل التدقيق</h3>
   <div id="admAudit"></div>
+ </div>
+
+ <!-- auto table edit: main admin only -->
+ <div class="card full-admin-only" id="autoAdminCard">
+  <h2>📋 تعديل الجدول التلقائي والفرق والموعد والأسئلة</h2>
+  <div class="mut" style="line-height:1.8">الجدول يتولّد تلقائياً من تسجيل المتسابقين. عدّل هنا بعد التوليد: العنوان والموعد والقسم وعدد الأسئلة ووقتها وأسماء الفرق والمتسابقين والأسئلة المحددة، ثم احفظ. من لم يُختر مشاهد فقط.</div>
+  <div id="admAutoStatus" class="note" style="margin-top:10px">جارٍ جلب الجدول…</div>
+  <label class="f">عنوان المسابقة<input id="atTitle" placeholder="مسابقة الفرق 4 ضد 4"></label>
+  <label class="f">موعد البدء (اتركه فارغاً للبدء اليدوي)<input id="atAt" type="datetime-local"></label>
+  <div class="row">
+   <label class="f">القسم<select id="atCat">
+     <option value="all">🌙 الكل</option><option value="ramadan">🏮 رمضان</option><option value="quran">📖 القرآن الكريم</option>
+     <option value="seerah">🕌 السيرة النبوية</option><option value="islamic">☪️ معلومات إسلامية</option><option value="history">🏛️ التاريخ</option>
+     <option value="riddles">🧩 ألغاز وذكاء</option><option value="general">⭐ معلومات عامة</option></select></label>
+   <label class="f">عدد الأسئلة<input id="atCount" type="number" min="1" max="30" value="10" inputmode="numeric"></label>
+   <label class="f">ثوانٍ للسؤال<input id="atSeconds" type="number" min="5" max="120" value="20" inputmode="numeric"></label>
+  </div>
+  <div class="row">
+   <label class="f">اسم الفريق الأول<input id="atTeam0" value="فريق الهلال"></label>
+   <label class="f">اسم الفريق الثاني<input id="atTeam1" value="فريق النجوم"></label>
+  </div>
+  <h3>👥 المتسابقون والفرق (4 ضد 4)</h3>
+  <input id="atUserSearch" placeholder="ابحث بالاسم أو RQ-…">
+  <div id="atPicker" style="margin-top:8px"></div>
+  <div class="note" id="atPickCount">الفريق الأول: 0/4 • الفريق الثاني: 0/4</div>
+  <h3>❓ أسئلة محددة لهذه المسابقة (اختياري)</h3>
+  <div class="mut small" style="line-height:1.7">علّم على أسئلة بعينها لتكون هي أسئلة المسابقة بالترتيب. إن لم تعلّم شيئاً اختار النظام من القسم المحدد. تعديل نص أي سؤال من «بنك الأسئلة» بالأسفل.</div>
+  <input id="atQSearch" placeholder="ابحث في الأسئلة…" style="margin-top:8px">
+  <div id="atQuestions" style="margin-top:8px;max-height:320px;overflow:auto"></div>
+  <div class="note" id="atQCount">لا أسئلة محددة — الاختيار من القسم</div>
+  <button class="btn" id="btnAutoSave" style="margin-top:14px;font-size:1.12em;padding:16px">💾 حفظ تعديل الجدول والفرق والموعد والأسئلة</button>
+  <button class="btn green" id="btnAutoStart" style="margin-top:11px">▶ بدء المسابقة الآن من هذا الجدول</button>
+  <div class="row" style="margin-top:11px">
+   <button class="btn ghost" id="btnAutoRegen">🔄 إعادة الفرز التلقائي</button>
+   <button class="btn ghost" id="btnAutoClear" style="color:var(--red)">🗑️ مسح التسجيل والجدول</button>
+  </div>
  </div>
 
  <!-- FIRST: live questions now -->
@@ -789,7 +877,7 @@ nav button.adminbtn.on{color:#4a3205}
  <details class="adm full-admin-only">
   <summary>🗓️ جدولة مسابقات قادمة</summary>
   <div class="body">
-   <label class="f">عنوان المسابقة<input id="acTitle" placeholder="مثال: مسابقة ليلة الجمعة"></label>
+   <input type="hidden" id="acEditId"><label class="f">عنوان المسابقة<input id="acTitle" placeholder="مثال: مسابقة ليلة الجمعة"></label>
    <label class="f">الموعد<input id="acAt" type="datetime-local"></label>
    <div class="row">
     <label class="f">القسم
@@ -804,7 +892,22 @@ nav button.adminbtn.on{color:#4a3205}
     <label class="f">عدد الأسئلة<input id="acCount" type="number" min="1" max="100" value="10" inputmode="numeric"></label>
     <label class="f">ثوانٍ للسؤال<input id="acSeconds" type="number" min="5" max="300" value="20" inputmode="numeric"></label>
    </div>
+   <label class="f">نوع الجدول
+    <select id="acMode"><option value="solo">فردية</option><option value="team4v4">⚔️ فرق 4 ضد 4 — اختيار 8 متسابقين</option></select>
+   </label>
+   <div class="row">
+    <label class="f">اسم الفريق الأول<input id="acTeam0" value="فريق الهلال"></label>
+    <label class="f">اسم الفريق الثاني<input id="acTeam1" value="فريق النجوم"></label>
+   </div>
+   <div id="acPickerWrap" class="hidden">
+    <h3>اختر 8 متسابقين وقسّمهم 4 ضد 4</h3>
+    <div class="mut small" style="line-height:1.7">اختر لكل متسابق فريقه. من لم يُختر يدخل مشاهداً فقط ولا يجيب.</div>
+    <input id="acUserSearch" placeholder="ابحث بالاسم أو RQ-…">
+    <div id="acPicker" style="margin-top:8px"></div>
+    <div class="note" id="acPickCount">الفريق الأول: 0/4 • الفريق الثاني: 0/4</div>
+   </div>
    <button class="btn navy" id="btnContestSave" style="margin-top:14px">إضافة المسابقة للجدول</button>
+   <button class="btn ghost sm hidden" id="btnContestCancel" style="margin-top:10px">إلغاء التعديل — مسابقة جديدة</button>
    <h3>المسابقات المجدولة</h3>
    <div id="admContests"></div>
   </div>
@@ -885,7 +988,7 @@ nav button.adminbtn.on{color:#4a3205}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.2</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -957,14 +1060,14 @@ function toast(m,ms){const d=document.createElement('div');d.className='toast';d
  document.body.appendChild(d);setTimeout(()=>d.remove(),ms||3400)}
 let AC=null;
 function tone(f,d,type,vol,delay){if(!soundOn)return;try{
- AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
  const t0=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();
  o.frequency.value=f;o.type=type||'sine';g.gain.setValueAtTime(vol||.1,t0);
  g.gain.exponentialRampToValueAtTime(.001,t0+(d||.18));
  o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+(d||.18))}catch(e){}}
 const sndClick=()=>tone(660,.09,'sine',.06);
-const sndCorrect=()=>{tone(784,.16,'sine',.11);tone(988,.18,'sine',.11,.1);tone(1319,.3,'sine',.11,.2)};
-const sndWrong=()=>{tone(311,.22,'triangle',.1);tone(233,.3,'triangle',.1,.14)};
+const sndCorrect=()=>{if(navigator.vibrate)navigator.vibrate(35);tone(784,.16,'sine',.11);tone(988,.18,'sine',.11,.1);tone(1319,.3,'sine',.11,.2)};
+const sndWrong=()=>{if(navigator.vibrate)navigator.vibrate([45,40,45]);tone(311,.22,'triangle',.1);tone(233,.3,'triangle',.1,.14)};
 const sndWin=()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.32,'sine',.12,i*.13));
 const sndTick=()=>tone(1047,.07,'square',.04);
 function confetti(n){const cols=['#f6d47c','#0b2f6b','#e63946','#d9a441','#12805c','#fff'];
@@ -1054,14 +1157,14 @@ document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{sndClick();sh
 
 /* ================= data loading ================= */
 async function loadPublic(){try{pub=await api('/api/public');noteServer(pub);
- applySettings(pub.settings);renderGoogleState();renderSchedule();renderPrizes();
+ applySettings(pub.settings);renderGoogleState();renderSchedule();renderPrizes();renderAutoTable();
  if(pub.online!=null)$('stOnline').textContent=pub.online;
 }catch(e){/* offline / asset mode: auth screen still works */}}
 async function refreshMe(rerender){if(!token)return;
  try{const j=await api('/api/me');noteServer(j);data=j;
   if(j.me){me=j.me;localStorage.setItem('rq_me',JSON.stringify(me))}
   applySettings(j.settings);
-  renderUser();renderSchedule();renderPrizes();renderNotifications();renderLiveHints();
+  renderUser();renderSchedule();renderPrizes();renderNotifications();renderLiveHints();renderAutoTable();
   if(currentScr==='home')loadLeadersPreview();
  }catch(e){if(/401|unauthor|غير مصرح|انتهت/i.test(e.message))logout(false)}}
 function scheduleItems(){
@@ -1140,6 +1243,41 @@ function renderLiveHints(){
   :'كل المتسابقين يجيبون على نفس السؤال في نفس اللحظة — الأسرع والأصح يكسب.'+
    (n!=null?'<br>👥 '+n+' متسابق متصل الآن.':'');
 }
+function autoTableData(){return (data&&data.autoTable)||(pub&&pub.autoTable)||null}
+function autoTableHTML(t,compact){
+ if(!t)return '<div class="empty small">جارٍ جلب جدول الفرق…</div>';
+ const cfg=t.config||{};
+ const head='<div class="note" style="margin-top:0">'+(t.status==='ready'?'✅ الجدول جاهز: 8 متسابقين 4 ضد 4':'⏳ بانتظار اكتمال 8 متسابقين')+
+  ' • المسجلون: '+num(t.registered)+(cfg.at?' • الموعد: '+fmtWhen(cfg.at):' • الموعد يحدده المدير')+
+  '<br>'+esc(cfg.title||'مسابقة الفرق')+' • '+catIcon(cfg.cat)+' '+catName(cfg.cat)+' • '+num(cfg.count||10)+' سؤال • '+num(cfg.seconds||20)+' ثانية للسؤال</div>';
+ const teams=arr(t.teams).map(team=>'<h3 style="color:'+esc(team.color||'#071f4d')+'">⚔️ '+esc(team.name)+' ('+arr(team.members).length+'/4)</h3>'+
+  (arr(team.members).length?arr(team.members).map((m,i)=>'<div class="li"><span class="rank">'+(i+1)+'</span>'+avatarHTML(m,'sm')+
+   '<div class="who"><b>'+esc(m.name)+'</b><div class="sub">🪪 '+esc(m.publicId||'')+' • ⭐ '+num(m.points)+' نقطة</div></div></div>').join('')
+   :'<div class="empty small">لا متسابقين في هذا الفريق بعد.</div>')).join('');
+ const wait=arr(t.waitlist);
+ const waitHtml=wait.length?'<h3>👁️ قائمة الانتظار — مشاهدون فقط ('+wait.length+')</h3>'+
+  (compact?wait.slice(0,5):wait).map(m=>'<div class="li">'+avatarHTML(m,'sm')+'<div class="who"><b>'+esc(m.name)+'</b><div class="sub">🪪 '+esc(m.publicId||'')+' • ⭐ '+num(m.points)+' نقطة • مشاهد فقط</div></div></div>').join(''):'';
+ return head+teams+waitHtml}
+function renderAutoTable(){
+ const t=autoTableData();
+ if($('autoTableView'))$('autoTableView').innerHTML=autoTableHTML(t,false);
+ if($('autoTableHome'))$('autoTableHome').innerHTML=autoTableHTML(t,true);
+ const reg=!!(data&&data.teamRegistered);
+ if($('btnTeamRegister')){$('btnTeamRegister').classList.toggle('hidden',reg);
+  $('btnTeamRegister').textContent=me&&me.isGuest?'سجّل حساباً أولاً للمشاركة في الفرق':'✅ سجّلني في مسابقة الفرق'}
+ if($('btnTeamUnregister'))$('btnTeamUnregister').classList.toggle('hidden',!reg)}
+document.addEventListener('click',async e=>{
+ if(e.target.id==='btnTeamRegister'){
+  if(me&&me.isGuest){toast('سجّل حساباً أولاً للمشاركة في الفرق — الضيف يشاهد فقط');return}
+  e.target.disabled=true;
+  try{const j=await api('/api/team/register',{});if(data){data.autoTable=j.autoTable;data.teamRegistered=true}
+   renderAutoTable();toast('✅ تم تسجيلك — ظهر اسمك في الجدول التلقائي أو قائمة الانتظار',4500);sndCorrect();refreshMe()}
+  catch(err){toast(err.message)}finally{e.target.disabled=false}}
+ if(e.target.id==='btnTeamUnregister'){
+  e.target.disabled=true;
+  try{const j=await api('/api/team/unregister',{});if(data){data.autoTable=j.autoTable;data.teamRegistered=false}
+   renderAutoTable();toast('أُلغي تسجيلك في مسابقة الفرق');refreshMe()}
+  catch(err){toast(err.message)}finally{e.target.disabled=false}}});
 function renderSchedule(){
  const items=scheduleItems();const now=serverNowMs();
  const upcoming=items.filter(c=>c.at>now-60000);
@@ -1304,6 +1442,7 @@ async function enterVia(path,body,btn){
  finally{if(btn){btn.disabled=false;btn.textContent=old}}
 }
 $('btnLive').onclick=e=>enterVia('/api/room/live',{cat:cat},e.currentTarget);
+$('btnWatchLive').onclick=e=>enterVia('/api/room/watch',{},e.currentTarget);
 $('btnLiveHero').onclick=e=>enterVia('/api/room/live',{cat:cat},e.currentTarget);
 $('btnDaily').onclick=e=>enterVia('/api/room/daily',{cat:cat},e.currentTarget);
 $('btnDailyHome').onclick=e=>enterVia('/api/room/daily',{cat:cat},e.currentTarget);
@@ -1504,6 +1643,8 @@ function renderRoom(r){
   $('btnCopyCode').classList.toggle('hidden',!showCode);
   $('roomCount').classList.toggle('hidden',phase!=='starting');
   $('roomCountN').textContent=list.length;
+  $('roomSpectator').innerHTML=(r.isSpectator?'<div class="note">👁️ أنت تشاهد فقط — لا يمكنك الإجابة. المتسابقون 8: 4 ضد 4.</div>':'')+
+   '<div class="note">👁️ المشاهدون الآن: <b>'+num(r.viewerCount)+'</b> • المتسابقون: <b>'+list.length+'</b></div>';
   $('roomTeams').innerHTML=teamLobbyHTML(r,list);bindTeamButtons();
   $('roomPlayers').innerHTML=playerRows(list,false);
   $('btnStart').classList.toggle('hidden',!r.isHost||phase==='starting');
@@ -1541,6 +1682,8 @@ function renderRoom(r){
  /* question / reveal */
  const q=r.question||{};
  const myAnswer=r.myAnswer!=null?r.myAnswer:answeredLocal;
+ $('qSpectator').innerHTML=(r.isSpectator?'<div class="note">👁️ وضع المشاهدة — تشاهد السؤال والجدول فقط، والإجابة للمتسابقين الثمانية.</div>':'')+
+  '<div class="note">👁️ المشاهدون: <b>'+num(r.viewerCount)+'</b> • المتسابقون: <b>'+list.length+'</b></div>';
  $('qTeams').innerHTML=teamScoreHTML(r);
  $('qNum').textContent='السؤال '+(qIndex+1)+(total?' من '+total:'');
  $('qSegs').innerHTML=total?Array.from({length:total},(_,i)=>
@@ -1568,7 +1711,7 @@ function renderRoom(r){
     if(i===num(q.answer))cls+=' right';
     else if(myAnswer===i)cls+=' wrong';
     else cls+=' dim'}
-   const dis=phase!=='question'||myAnswer!=null;
+   const dis=phase!=='question'||myAnswer!=null||r.isSpectator;
    return '<button class="'+cls+'" data-choice="'+i+'" '+(dis?'disabled':'')+'>'+
     '<span class="letter">'+(letters[i]||i+1)+'</span><span>'+esc(o)+'</span></button>'}).join('');
   document.querySelectorAll('#qOpts .opt').forEach(b=>b.onclick=()=>answer(+b.dataset.choice,qIndex));
@@ -1583,7 +1726,15 @@ function renderRoom(r){
    if(ok)confetti(24);
   }else{ex.className='explain hidden';ex.innerHTML=''}
  }
- $('qScores').innerHTML=playerRows(list,true);
+ const answered=arr(r.answeredContestants);
+ $('qScores').innerHTML=answered.length?answered.map((a,i)=>{
+  const team=a.team===0?arr(r.teams)[0]:a.team===1?arr(r.teams)[1]:null;
+  return '<div class="li'+(isMeRow(a)?' me':'')+'">'+avatarHTML(a,'sm')+
+  '<div class="who"><b>'+(i+1)+'. '+esc(a.name||'متسابق')+(isMeRow(a)?' ⭐ أنت':'')+'</b>'+
+  '<div class="sub">'+(team?'⚔️ '+esc(team.name)+' • ':'')+'✅ أجاب في '+num(a.answerSeconds)+' ثانية'+
+  (phase==='reveal'?(a.correct?' • إجابة صحيحة':' • إجابة خاطئة'):'')+'</div></div>'+
+  '<span class="val">'+(phase==='reveal'?'+'+num(a.points)+' ⭐':'أجاب ✓')+'</span></div>'}).join('')
+  :'<div class="empty small">لا أحد أجاب بعد — أول من يجيب يظهر هنا.</div>';
  updateRing();
 }
 async function answer(choice,qIndex){
@@ -1736,7 +1887,7 @@ function renderAdmin(){
    '<div class="li">'+avatarHTML(w,'sm')+'<div class="who"><b>'+esc(w.name||'فائز')+'</b>'+
    '<div class="sub">'+esc(w.contest||w.title||'')+(w.at?' • '+fmtDay(parseAt(w.at)):'')+'</div></div>'+
    '<span class="val">'+(w.points!=null?num(w.points)+' ⭐':'🏆')+'</span></div>').join(''):'');
- renderAdmUsers();renderAdmQuestions();renderAdmContests();
+ renderAdmUsers();renderAdmQuestions();renderAdmContests();renderAcPicker();renderAdmAuto();
  renderAdmPrizes();renderAdmNotifs();renderAdmSettings();
 }
 function renderAdmManagers(){
@@ -1753,7 +1904,7 @@ function renderAdmManagers(){
    toast('تمت إزالة مدير الأسئلة');loadAdmin()}
   catch(e){toast(e.message);b.disabled=false}});
  const log=arr(adm&&adm.auditLog);
- const ACT={'manager.add':'➕ إضافة مدير أسئلة','manager.remove':'➖ إزالة مدير أسئلة','question.add':'❓ إضافة سؤال','question.edit':'✏️ تعديل سؤال','question.delete':'🗑️ حذف سؤال','question.import':'📥 استيراد أسئلة','live.question.publish':'🔴 نشر سؤال مباشر','live.start':'▶ بدء مسابقة','live.next':'⏭️ السؤال التالي','live.reveal':'👁️ إظهار الإجابة','live.end':'⏹ إنهاء مسابقة'};
+ const ACT={'manager.add':'➕ إضافة مدير أسئلة','manager.remove':'➖ إزالة مدير أسئلة','question.add':'❓ إضافة سؤال','question.edit':'✏️ تعديل سؤال','question.delete':'🗑️ حذف سؤال','question.import':'📥 استيراد أسئلة','live.question.publish':'🔴 نشر سؤال مباشر','live.start':'▶ بدء مسابقة','live.next':'⏭️ السؤال التالي','live.reveal':'👁️ إظهار الإجابة','live.end':'⏹ إنهاء مسابقة','auto-table.edit':'📋 تعديل الجدول التلقائي','auto-table.adjust':'📋 تعديل فريق','auto-table.regenerate':'🔄 إعادة فرز تلقائي','auto-table.clear':'🗑️ مسح الجدول','contest.schedule':'🗓️ جدولة مسابقة','contest.edit':'✏️ تعديل مسابقة مجدولة','team.assign':'⚔️ نقل فريق','live.team.assign':'⚔️ نقل فريق مباشر','live.team.lobby':'⚔️ غرفة انتظار فرق'};
  $('admAudit').innerHTML=log.length?log.slice(0,30).map(x=>'<div class="li"><div class="who"><b>'+esc(ACT[x.action]||x.action||'')+'</b>'+
   '<div class="sub">'+esc(x.actorName||'')+(x.actorPublicId?' • '+esc(x.actorPublicId):'')+' • '+fmtWhen(parseAt(x.at))+
   (x.details?'<br>'+esc(x.details):'')+'</div></div></div>').join('')
@@ -1864,6 +2015,99 @@ $('btnImport').onclick=async e=>{
   sndCorrect();$('impText').value='';$('impFile').value='';loadAdmin()}
  catch(err){toast(err.message)}finally{done()}};
 
+/* auto table admin edit */
+let atPicks={},atQPicks=[],atDirty=false;
+function toLocalInput(ts){if(!ts)return'';const d=new Date(ts),p=n=>String(n).padStart(2,'0');
+ return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
+function renderAdmAuto(){
+ const t=adm&&adm.autoTable;if(!t||!$('atPicker'))return;
+ const cfg=t.config||{};
+ $('admAutoStatus').innerHTML=(t.status==='ready'?'✅ الجدول جاهز 4 ضد 4':'⏳ الجدول غير مكتمل')+
+  ' • المسجلون: '+num(t.registered)+' • الانتظار/المشاهدون: '+arr(t.waitlist).length+
+  (cfg.at?' • الموعد: '+fmtWhen(cfg.at):' • بدون موعد (بدء يدوي)')+(t.manual?' • معدّل يدوياً من الإدارة':' • مولّد تلقائياً');
+ if(!atDirty){
+  $('atTitle').value=cfg.title||'';$('atAt').value=toLocalInput(cfg.at);$('atCat').value=cfg.cat||'all';
+  $('atCount').value=cfg.count||10;$('atSeconds').value=cfg.seconds||20;
+  $('atTeam0').value=arr(cfg.teamNames)[0]||'فريق الهلال';$('atTeam1').value=arr(cfg.teamNames)[1]||'فريق النجوم';
+  atPicks={};arr(t.teams).forEach(team=>arr(team.members).forEach(m=>{if(m.email)atPicks[m.email]=team.id}));
+  atQPicks=arr(cfg.questionIds).slice()}
+ renderAtPicker();renderAtQuestions()}
+function renderAtPicker(){
+ const q=($('atUserSearch').value||'').trim().toLowerCase();
+ const users=arr(adm&&adm.users).filter(u=>!u.isGuest&&!u.suspended&&(!q||String(u.name||'').toLowerCase().includes(q)||String(u.publicId||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)));
+ $('atPicker').innerHTML=users.length?users.slice(0,100).map(u=>{
+  const v=atPicks[u.email];
+  return '<div class="li">'+avatarHTML(u,'sm')+'<div class="who"><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.publicId||'')+' • ⭐ '+num(u.points)+' • '+esc(u.email||'')+'</div></div>'+
+  '<select data-at-pick="'+esc(u.email)+'" style="width:auto;margin:0;padding:9px">'+
+  '<option value=""'+(v==null?' selected':'')+'>مشاهد/انتظار</option>'+
+  '<option value="0"'+(v===0?' selected':'')+'>'+esc($('atTeam0').value||'الفريق الأول')+'</option>'+
+  '<option value="1"'+(v===1?' selected':'')+'>'+esc($('atTeam1').value||'الفريق الثاني')+'</option></select></div>'}).join('')
+  :'<div class="empty small">لا متسابقين مسجلين مطابقين.</div>';
+ document.querySelectorAll('[data-at-pick]').forEach(sel=>sel.onchange=()=>{
+  atDirty=true;if(sel.value==='')delete atPicks[sel.dataset.atPick];else atPicks[sel.dataset.atPick]=num(sel.value);
+  updateAtCounts()});updateAtCounts()}
+function updateAtCounts(){const vals=Object.values(atPicks);
+ $('atPickCount').textContent=($('atTeam0').value||'الفريق الأول')+': '+vals.filter(v=>v===0).length+'/4 • '+
+  ($('atTeam1').value||'الفريق الثاني')+': '+vals.filter(v=>v===1).length+'/4 • المختارون: '+vals.length+'/8'+
+  (vals.length===8&&vals.filter(v=>v===0).length===4?' ✅ جاهز':'');
+ $('atQCount').textContent=atQPicks.length?('أسئلة محددة: '+atQPicks.length+' سؤال بالترتيب المختار'):'لا أسئلة محددة — الاختيار من القسم'}
+function renderAtQuestions(){
+ const q=($('atQSearch').value||'').trim().toLowerCase();
+ const qs=arr(adm&&adm.questions).filter(x=>x.status!=='disabled'&&(!q||String(x.q||'').toLowerCase().includes(q)||catName(x.cat).includes(q)));
+ $('atQuestions').innerHTML=qs.length?qs.slice(0,120).map(x=>{
+  const i=atQPicks.indexOf(x.id);
+  return '<label class="li" style="cursor:pointer"><input type="checkbox" data-at-q="'+esc(x.id)+'"'+(i>=0?' checked':'')+' style="width:22px;height:22px;flex:none">'+
+  '<div class="who"><b>'+(i>=0?('#'+(i+1)+' '):'')+esc(x.q)+'</b><div class="sub">'+catIcon(x.cat)+' '+catName(x.cat)+'</div></div></label>'}).join('')
+  :'<div class="empty small">لا أسئلة مطابقة.</div>';
+ document.querySelectorAll('[data-at-q]').forEach(cb=>cb.onchange=()=>{atDirty=true;
+  if(cb.checked){if(!atQPicks.includes(cb.dataset.atQ))atQPicks.push(cb.dataset.atQ)}
+  else atQPicks=atQPicks.filter(id=>id!==cb.dataset.atQ);
+  renderAtQuestions()});updateAtCounts()}
+['atTitle','atAt','atCat','atCount','atSeconds','atTeam0','atTeam1'].forEach(id=>
+ document.addEventListener('input',e=>{if(e.target.id===id){atDirty=true;if(id==='atTeam0'||id==='atTeam1')renderAtPicker()}}));
+$('atUserSearch').addEventListener('input',renderAtPicker);
+$('atQSearch').addEventListener('input',renderAtQuestions);
+async function saveAutoEdit(){
+ const vals=Object.values(atPicks);
+ if(vals.length>8||vals.filter(v=>v===0).length>4||vals.filter(v=>v===1).length>4)
+  throw new Error('كل فريق 4 متسابقين كحد أقصى، والمجموع 8');
+ const body={title:$('atTitle').value.trim()||'مسابقة الفرق 4 ضد 4',
+  at:$('atAt').value?new Date($('atAt').value).getTime():null,cat:$('atCat').value,
+  count:num($('atCount').value)||10,seconds:num($('atSeconds').value)||20,
+  teamNames:[$('atTeam0').value.trim()||'فريق الهلال',$('atTeam1').value.trim()||'فريق النجوم'],
+  questionIds:atQPicks.slice(),
+  selected:Object.entries(atPicks).map(([email,team])=>({email:email,team:team}))};
+ const j=await api('/api/admin/auto-table/edit',body);
+ atDirty=false;if(adm)adm.autoTable=j.autoTable;if(data)data.autoTable=j.autoTable;
+ renderAutoTable();return j}
+$('btnAutoSave').onclick=async e=>{
+ const done=admBusy(e.currentTarget,'جارٍ الحفظ…');
+ try{const j=await saveAutoEdit();
+  toast('💾 حُفظ تعديل الجدول والفرق والموعد والأسئلة'+(j.autoTable&&j.autoTable.status==='ready'?' — الجدول جاهز 4 ضد 4 ✅':' — الجدول بانتظار الاكتمال'),5500);
+  sndCorrect();loadAdmin();refreshMe()}
+ catch(err){toast(err.message)}finally{done()}};
+$('btnAutoStart').onclick=async e=>{
+ const done=admBusy(e.currentTarget,'جارٍ البدء…');
+ try{const j=await saveAutoEdit();
+  if(!j.autoTable||j.autoTable.status!=='ready')throw new Error('الجدول غير مكتمل — اختر 8 متسابقين: 4 في كل فريق أولاً');
+  const cfg=j.autoTable.config||{};
+  const live=await api('/api/admin/live/start',{mode:'team4v4',useAutoTable:true,title:cfg.title});
+  toast(live.waiting?'⚔️ فُتحت غرفة انتظار الفرق — بانتظار دخول المتسابقين':'▶ بدأت مسابقة الفرق من الجدول المعدّل',5500);
+  sndCorrect();loadAdmin();refreshMe()}
+ catch(err){toast(err.message)}finally{done()}};
+$('btnAutoRegen').onclick=async e=>{
+ if(!confirm('إعادة الفرز التلقائي بالنقاط ووقت التسجيل؟ سيُلغى التعديل اليدوي للفرق ويبقى الموعد والأسئلة.'))return;
+ const done=admBusy(e.currentTarget,'جارٍ الفرز…');
+ try{await api('/api/admin/auto-table/regenerate',{});atDirty=false;
+  toast('🔄 أُعيد الفرز التلقائي وظهر الجدول الجديد');sndCorrect();loadAdmin();refreshMe()}
+ catch(err){toast(err.message)}finally{done()}};
+$('btnAutoClear').onclick=async e=>{
+ if(!confirm('مسح كل التسجيلات والجدول والموعد والأسئلة المحددة؟'))return;
+ const done=admBusy(e.currentTarget,'جارٍ المسح…');
+ try{await api('/api/admin/auto-table/clear',{});atDirty=false;atPicks={};atQPicks=[];
+  toast('🗑️ مُسح التسجيل والجدول');loadAdmin();refreshMe()}
+ catch(err){toast(err.message)}finally{done()}};
+
 /* scheduled contests */
 function renderAdmContests(){
  const list=arr(adm&&adm.contests).slice()
@@ -1872,25 +2116,73 @@ function renderAdmContests(){
   '<div class="li"><span style="font-size:1.35em">'+catIcon(c.cat)+'</span>'+
   '<div class="who"><b>'+esc(c.title||'مسابقة رمضان')+'</b>'+
   '<div class="sub">'+fmtWhen(parseAt(c.at))+' • '+catName(c.cat)+
-  (c.count?' • '+esc(c.count)+' سؤال':'')+(c.seconds?' • '+esc(c.seconds)+' ثانية':'')+'</div></div>'+
+  (c.count?' • '+esc(c.count)+' سؤال':'')+(c.seconds?' • '+esc(c.seconds)+' ثانية':'')+
+  (c.mode==='team4v4'?'<br>⚔️ '+esc(arr(c.teamNames)[0]||'الفريق الأول')+': '+arr(c.contestants).filter(x=>x.team===0).map(x=>esc(x.name)).join('، ')+
+   '<br>⚔️ '+esc(arr(c.teamNames)[1]||'الفريق الثاني')+': '+arr(c.contestants).filter(x=>x.team===1).map(x=>esc(x.name)).join('، ')+
+   '<br>👁️ الباقي مشاهدون فقط':'')+'</div></div>'+
+  '<button class="mini edit" data-cedit="'+esc(c.id)+'">تعديل</button>'+
   '<button class="mini del" data-cdel="'+esc(c.id)+'">حذف</button></div>').join('')
   :'<div class="empty small">لا مسابقات مجدولة بعد.</div>';
+ document.querySelectorAll('[data-cedit]').forEach(b=>b.onclick=()=>{
+  const c=arr(adm.contests).find(x=>x.id===b.dataset.cedit);if(!c)return;
+  $('acEditId').value=c.id;$('acTitle').value=c.title||'';$('acAt').value=toLocalInput(parseAt(c.at));
+  $('acCat').value=c.cat||'all';$('acCount').value=c.count||10;$('acSeconds').value=c.seconds||20;
+  $('acMode').value=c.mode||'solo';$('acTeam0').value=arr(c.teamNames)[0]||'فريق الهلال';
+  $('acTeam1').value=arr(c.teamNames)[1]||'فريق النجوم';
+  acPicks={};arr(c.contestants).forEach(x=>{if(x.email)acPicks[x.email]=x.team});
+  $('acPickerWrap').classList.toggle('hidden',$('acMode').value!=='team4v4');renderAcPicker();
+  $('btnContestSave').textContent='💾 حفظ تعديل المسابقة والجدول والفرق';
+  $('btnContestCancel').classList.remove('hidden');
+  $('acTitle').scrollIntoView({behavior:'smooth',block:'center'});
+  toast('✏️ عدّل الموعد أو الفرق أو الأسئلة ثم احفظ')});
  document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{
   if(!confirm('حذف هذه المسابقة من الجدول؟'))return;b.disabled=true;
   try{await api('/api/admin/contest/delete',{id:b.dataset.cdel});
    toast('حُذفت المسابقة من الجدول');loadAdmin();refreshMe()}
   catch(e){toast(e.message);b.disabled=false}});
 }
+let acPicks={};
+function renderAcPicker(){
+ const q=($('acUserSearch').value||'').trim().toLowerCase();
+ const users=arr(adm&&adm.users).filter(u=>!u.isGuest&&(!q||String(u.name||'').toLowerCase().includes(q)||String(u.publicId||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)));
+ $('acPicker').innerHTML=users.length?users.slice(0,80).map(u=>{
+  const v=acPicks[u.email];
+  return '<div class="li">'+avatarHTML(u,'sm')+'<div class="who"><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.publicId||'')+' • '+esc(u.email||'')+'</div></div>'+
+  '<select data-ac-pick="'+esc(u.email)+'" style="width:auto;margin:0;padding:9px">'+
+  '<option value=""'+(v==null?' selected':'')+'>مشاهد</option>'+
+  '<option value="0"'+(v===0?' selected':'')+'>الفريق الأول</option>'+
+  '<option value="1"'+(v===1?' selected':'')+'>الفريق الثاني</option></select></div>'}).join('')
+  :'<div class="empty small">لا متسابقين مسجلين مطابقين.</div>';
+ document.querySelectorAll('[data-ac-pick]').forEach(sel=>sel.onchange=()=>{
+  if(sel.value==='')delete acPicks[sel.dataset.acPick];else acPicks[sel.dataset.acPick]=num(sel.value);
+  updateAcPickCount()});
+ updateAcPickCount()}
+function updateAcPickCount(){
+ const vals=Object.values(acPicks);
+ $('acPickCount').textContent='الفريق الأول: '+vals.filter(v=>v===0).length+'/4 • الفريق الثاني: '+vals.filter(v=>v===1).length+'/4 • المختارون: '+vals.length+'/8'}
+$('acMode').onchange=()=>{$('acPickerWrap').classList.toggle('hidden',$('acMode').value!=='team4v4');renderAcPicker()};
+$('acUserSearch').addEventListener('input',renderAcPicker);
 $('btnContestSave').onclick=async e=>{
  if(!$('acAt').value){toast('اختر موعد المسابقة أولاً');return}
- const body={title:$('acTitle').value.trim()||'مسابقة رمضان',
+ const body={id:$('acEditId').value||undefined,title:$('acTitle').value.trim()||'مسابقة رمضان',
   at:new Date($('acAt').value).getTime(),cat:$('acCat').value,
-  seconds:num($('acSeconds').value)||20,count:num($('acCount').value)||10};
+  seconds:num($('acSeconds').value)||20,count:num($('acCount').value)||10,
+  mode:$('acMode').value,splitMode:'manual',
+  teamNames:[$('acTeam0').value.trim()||'فريق الهلال',$('acTeam1').value.trim()||'فريق النجوم'],
+  contestants:Object.entries(acPicks).map(([email,team])=>({email:email,team:team}))};
+ if(body.mode==='team4v4'&&(body.contestants.length!==8||
+   body.contestants.filter(x=>x.team===0).length!==4||body.contestants.filter(x=>x.team===1).length!==4)){
+  toast('اختر 8 متسابقين بالضبط: 4 في كل فريق');return}
  const done=admBusy(e.currentTarget,'جارٍ الإضافة…');
  try{await api('/api/admin/contest',body);
-  toast('🗓️ أُضيفت المسابقة للجدول: '+fmtWhen(body.at),5000);sndCorrect();
-  $('acTitle').value='';$('acAt').value='';loadAdmin();refreshMe()}
+  toast((body.id?'💾 حُفظ تعديل المسابقة: ':'🗓️ أُضيفت المسابقة للجدول: ')+fmtWhen(body.at),5000);sndCorrect();
+  $('acEditId').value='';$('acTitle').value='';$('acAt').value='';acPicks={};
+  $('btnContestSave').textContent='إضافة المسابقة للجدول';$('btnContestCancel').classList.add('hidden');
+  renderAcPicker();loadAdmin();refreshMe()}
  catch(err){toast(err.message)}finally{done()}};
+
+$('btnContestCancel').onclick=()=>{$('acEditId').value='';$('acTitle').value='';$('acAt').value='';acPicks={};
+ $('btnContestSave').textContent='إضافة المسابقة للجدول';$('btnContestCancel').classList.add('hidden');renderAcPicker()};
 
 /* prizes */
 function renderAdmPrizes(){
