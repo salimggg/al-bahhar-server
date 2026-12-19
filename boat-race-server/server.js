@@ -298,10 +298,82 @@ async function adminOverview(){
     rooms:Object.values(local.rooms),purchases:local.purchases||[],announcement:local.announcement||'',status:{db:'local-json'}};
 }
 
+/* ---------- public pages (Google OAuth homepage + privacy) ---------- */
+function sendHtml(res, html) {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600' });
+  res.end(html);
+}
+const SUPPORT_EMAIL = (process.env.SUPPORT_EMAIL || '').trim();
+const supportLine = SUPPORT_EMAIL
+  ? `<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`
+  : 'عبر صفحة اللعبة في متجر Google Play / via the game listing on Google Play';
+const pageCss = `*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#e8f7ff,#fff8ec);color:#073b5c;line-height:1.8}
+main{max-width:760px;margin:0 auto;padding:40px 20px 60px}h1{font-size:2.2rem;margin:.2em 0;color:#0369a1}h2{color:#0369a1;margin-top:1.4em}
+.card{background:#fff;border-radius:18px;padding:22px 26px;box-shadow:0 6px 24px rgba(3,105,161,.12);margin:18px 0}
+a{color:#0284c7}.badge{display:inline-block;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 14px;font-weight:700}
+footer{text-align:center;color:#5b7a8c;font-size:.9rem;margin-top:30px}[dir=ltr]{text-align:left}`;
+function homePage() {
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سباق البحار | Boat Race</title>
+<meta name="description" content="سباق البحار — لعبة سباق قوارب أونلاين فاتحة وممتعة، بدون إعلانات. Boat Race — a bright online boat racing game, no ads.">
+<style>${pageCss}</style></head><body><main>
+<div style="text-align:center;font-size:3.2rem">🚤</div>
+<h1 style="text-align:center">سباق البحار</h1>
+<p style="text-align:center"><span class="badge">بدون إعلانات نهائياً · No ads</span></p>
+<div class="card"><p>لعبة سباق قوارب أونلاين بالعربية والإنجليزية: ٦ قوارب، ٢٤ مرحلة في ٤ خرائط بحرية فاتحة، سباق مباشر مع لاعبين حقيقيين، صدارة، مهام يومية، وتطوير للقوارب بالعملات التي تربحها باللعب. التنزيل مجاني، والشراء اختياري للعملات فقط.</p>
+<p>سجّل دخولك بحساب Google أو بالإيميل لحفظ تقدمك وعملاتك وقواربك على كل أجهزتك.</p>
+<p>الدعم والتواصل: ${supportLine}</p>
+<p><a href="/privacy">سياسة الخصوصية</a></p></div>
+<div class="card" dir="ltr"><h2>Boat Race</h2>
+<p>A bright online boat racing game in Arabic and English: 6 boats, 24 stages across 4 sunny sea maps, direct races against real players, leaderboards, daily missions, and boat upgrades with coins you earn by playing. Free to download; optional coin purchases only, and no ads at all.</p>
+<p>Sign in with Google or email to keep your progress, coins and boats synced across devices.</p>
+<p>Support &amp; contact: ${supportLine}</p>
+<p><a href="/privacy">Privacy Policy</a></p></div>
+<footer>سباق البحار · Boat Race</footer></main></body></html>`;
+}
+function privacyPage() {
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سياسة الخصوصية | سباق البحار — Privacy Policy | Boat Race</title>
+<style>${pageCss}</style></head><body><main>
+<h1>سياسة الخصوصية — سباق البحار</h1>
+<div class="card">
+<h2>ما الذي نجمعه</h2>
+<ul>
+<li><b>الدخول بحساب Google:</b> الاسم والبريد الإلكتروني وصورة الملف الشخصي (إن وُجدت) ومعرّف حساب Google، لغرض إنشاء حسابك في اللعبة وتسجيل دخولك فقط. لا نصل إلى كلمة مرور Google ولا إلى بريدك أو ملفاتك.</li>
+<li><b>بيانات اللعب:</b> تقدمك في المراحل، عملاتك وقواربك وتطويراتك، نتائج سباقاتك وترتيبك في الصدارة.</li>
+<li><b>المشتريات:</b> سجل شراء العملات الاختياري داخل اللعبة (عبر Google Play)، دون أي بيانات بطاقة دفع لدينا.</li>
+</ul>
+<h2>كيف نستخدمها</h2>
+<p>لتشغيل اللعبة وحفظ تقدمك ومزامنته بين أجهزتك، وإظهار الصدارة، ومنع الغش، وتقديم الدعم. <b>لا نبيع بياناتك ولا نشاركها لأغراض إعلانية، واللعبة بدون إعلانات.</b></p>
+<h2>حذف بياناتك</h2>
+<p>لطلب حذف حسابك وكل بياناتك، تواصل معنا ${supportLine} من بريد حسابك نفسه، وسنحذفها خلال ٣٠ يوماً.</p>
+<p>للاستفسار عن الخصوصية: ${supportLine}</p>
+</div>
+<div class="card" dir="ltr"><h2>Privacy Policy — Boat Race</h2>
+<h3>What we collect</h3>
+<ul>
+<li><b>Google sign-in:</b> your name, email address, profile picture (if any) and Google account ID, used only to create your game account and sign you in. We never access your Google password, mail or files.</li>
+<li><b>Gameplay data:</b> stage progress, coins, boats and upgrades, race results and leaderboard ranking.</li>
+<li><b>Purchases:</b> records of optional in-game coin purchases (via Google Play); we never receive your payment card details.</li>
+</ul>
+<h3>How we use it</h3>
+<p>To run the game, save and sync your progress across devices, show leaderboards, prevent cheating, and provide support. <b>We do not sell your data or share it for advertising, and the game has no ads.</b></p>
+<h3>Deleting your data</h3>
+<p>To delete your account and all your data, contact us ${supportLine} from your account email and we will delete it within 30 days.</p>
+<p>Privacy questions: ${supportLine}</p>
+</div>
+<footer><a href="/">سباق البحار · Boat Race</a></footer></main></body></html>`;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') return send(res, 204, {});
   try {
+    if (url.pathname === '/' && req.method === 'GET') return sendHtml(res, homePage());
+    if (url.pathname === '/privacy' && req.method === 'GET') return sendHtml(res, privacyPage());
     if (url.pathname === '/health')
       return send(res, 200, { ok: true, db: pool ? 'postgres' : 'local-json',
         players: pool ? undefined : Object.keys(local.players).length });
