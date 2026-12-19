@@ -485,6 +485,52 @@ details.adm>summary{align-items:center;line-height:1.4}
  .topbar img.logo{width:34px;height:34px}
  .iconbtn{width:36px;height:36px}
 }
+/* ===== 2.6 automatic compact size: fit Salem's phone (width + height) ===== */
+body{font-size:calc(15.5px * var(--u));line-height:1.45;padding-top:calc(env(safe-area-inset-top,0px) + 5px)}
+.wrap{max-width:min(520px,100vw);padding:4px 9px calc(82px + env(safe-area-inset-bottom,0px))}
+.topbar{min-height:48px;padding:5px 8px;border-radius:16px;gap:7px;top:calc(env(safe-area-inset-top,0px) + 4px)}
+.topbar img.logo{width:34px;height:34px;border-radius:10px}
+.topbar .tt b{font-size:1em}.topbar .tt span{font-size:.66em}
+.iconbtn{width:34px;height:34px}
+.card,details.adm{padding:12px 11px;border-radius:20px;margin-top:9px}
+.card h2{font-size:1.12em;margin-bottom:5px}.card h3{font-size:1em;margin:10px 0 6px}
+.hero{padding:11px 12px;border-radius:22px}
+.hero-in{gap:10px}
+.hero img.logo{width:64px;height:64px;border-radius:17px}
+.hero h1{font-size:1.38em;line-height:1.25}
+.hero p{font-size:.9em;line-height:1.45;margin-top:3px}
+.livebadge{padding:3px 10px;font-size:.78em}
+.btn{min-height:44px;padding:10px 11px;font-size:1em;border-radius:999px}
+.btn.sm{min-height:38px;padding:8px 10px}
+.grid2{gap:8px}
+.stat{min-height:50px;padding:6px 2px;border-radius:13px}
+.stat b{font-size:1.02em}.stat span{font-size:.64em}
+.avatar{width:42px;height:42px}.avatar.lg{width:62px;height:62px}
+.userstrip .nm{font-size:1.05em}
+.cats{gap:8px}.cat{padding:10px 6px 9px;border-radius:17px}
+.cat .ic{width:40px;height:40px;font-size:1.3em}
+.opt{min-height:46px;padding:10px 11px;font-size:1em;margin-top:8px}
+.opt .letter{width:32px;height:32px}
+.qcard{padding:15px 12px 13px}.qtext{font-size:1.18em;line-height:1.5}
+.count .u{min-width:0;padding:6px 2px}.count .u b{font-size:1.15em}
+.li{padding:7px 2px}
+input,select,textarea{padding:10px 11px}
+label.f{margin-top:9px}
+nav{max-width:min(520px,100vw);padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0}
+nav button{min-height:46px;padding:4px 0;font-size:.72em;gap:1px;white-space:nowrap}
+nav button svg{width:20px;height:20px}
+nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
+.ver{margin-top:12px}
+@media(max-height:760px){
+ .hero img.logo{width:54px;height:54px}
+ .hero h1{font-size:1.25em}
+ .card{margin-top:8px}
+ .stat{min-height:44px}
+}
+@media(max-width:340px){
+ .hero img.logo{width:52px;height:52px}
+ nav button{font-size:.64em}
+}
 </style>
 </head>
 <body>
@@ -1192,7 +1238,7 @@ details.adm>summary{align-items:center;line-height:1.4}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.5</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.6</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -1379,9 +1425,12 @@ function applyLang(){document.documentElement.lang=lang;
 
 /* fit phone: scale root by viewport width (smaller on Salem's phone) */
 function fitPhone(){
- const w=Math.min(window.innerWidth||360,window.visualViewport?window.visualViewport.width:window.innerWidth||360);
- const u=w<=320?0.86:w<=360?0.90:w<=390?0.94:w<=430?0.97:1;
- document.documentElement.style.setProperty('--u',u);
+ const vv=window.visualViewport;
+ const w=Math.min(window.innerWidth||360,vv?vv.width:window.innerWidth||360);
+ const h=Math.min(window.innerHeight||740,vv?vv.height:window.innerHeight||740);
+ /* much smaller automatic size from BOTH width and height (360x740≈0.76, 412x915≈0.88) */
+ const u=Math.max(0.72,Math.min(0.88,Math.min(w/460,h/980)));
+ document.documentElement.style.setProperty('--u',u.toFixed(3));
  document.documentElement.dataset.fit=w<=360?'small':w<=430?'phone':'large'}
 fitPhone();setTimeout(applyLang,300);
 window.addEventListener('resize',fitPhone);
