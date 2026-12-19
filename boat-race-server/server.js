@@ -430,36 +430,46 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/leaderboard')
       return send(res, 200, { rows: await leaderboard() });
     if (url.pathname === '/api/rooms' && req.method === 'POST') {
-      const b = await readBody(req); const code = clean(b.code, 6).toUpperCase();
-      if (!code) return send(res, 400, { error: 'code required' });
+      const b = await readBody(req); const code = clean(b.code, 12).trim().toUpperCase();
+      if (!/^[A-Z0-9]{4,12}$/.test(code)) return send(res, 400, { error: 'code required' });
       if (pool) {
         await pool.query(`INSERT INTO rooms(code,host_pid,stage) VALUES($1,$2,$3)
           ON CONFLICT(code) DO NOTHING`, [code, clean(b.host, 64), +b.stage || 1]);
         await pool.query(`INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3)
           ON CONFLICT DO NOTHING`, [code, clean(b.host, 64), clean(b.name, 20)]);
       } else {
-        local.rooms[code] = { code, host: b.host, players: [{ pid: b.host, name: b.name || '' }] };
+        if (!local.rooms[code]) local.rooms[code] = { code, host: b.host, stage:+b.stage||1, status:'waiting', players: [] };
+        if (!local.rooms[code].players.find(p => p.pid === b.host))
+          local.rooms[code].players.push({ pid: b.host, name: b.name || '' });
         saveLocal();
       }
       return send(res, 200, { ok: true, code });
     }
-    const joinM = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{4,6})\/join$/);
-    if (joinM && req.method === 'POST') {
-      const b = await readBody(req); const code = joinM[1];
+    const roomM = url.pathname.match(/^\/api\/rooms\/([A-Za-z0-9]{4,12})(\/join)?$/);
+    if (roomM && ((roomM[2] && req.method === 'POST') || (!roomM[2] && req.method === 'GET'))) {
+      const code = roomM[1].toUpperCase();
       if (pool) {
-        const r = await pool.query('SELECT code FROM rooms WHERE code=$1', [code]);
+        const r = await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms WHERE code=$1', [code]);
         if (!r.rows.length) return send(res, 404, { error: 'room not found' });
-        await pool.query(`INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3)
-          ON CONFLICT DO NOTHING`, [code, clean(b.pid, 64), clean(b.name, 20)]);
+        if (roomM[2]) {
+          const b = await readBody(req);
+          if (!clean(b.pid,64)) return send(res, 400, { error: 'pid required' });
+          await pool.query(`INSERT INTO room_players(code,pid,name) VALUES($1,$2,$3)
+            ON CONFLICT DO NOTHING`, [code, clean(b.pid, 64), clean(b.name, 20)]);
+        }
         const pl = await pool.query('SELECT pid,name,dist FROM room_players WHERE code=$1', [code]);
-        return send(res, 200, { ok: true, code, players: pl.rows });
+        return send(res, 200, { ok: true, code, room: r.rows[0], players: pl.rows });
       }
       const room = local.rooms[code];
       if (!room) return send(res, 404, { error: 'room not found' });
-      if (!room.players.find(p => p.pid === b.pid))
-        room.players.push({ pid: b.pid, name: b.name || '' });
-      saveLocal();
-      return send(res, 200, { ok: true, code, players: room.players });
+      if (roomM[2]) {
+        const b = await readBody(req);
+        if (!clean(b.pid,64)) return send(res, 400, { error: 'pid required' });
+        if (!room.players.find(p => p.pid === b.pid))
+          room.players.push({ pid: b.pid, name: b.name || '' });
+        saveLocal();
+      }
+      return send(res, 200, { ok: true, code, room, players: room.players });
     }
     return send(res, 404, { error: 'not found' });
   } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
