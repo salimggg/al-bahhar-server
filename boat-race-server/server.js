@@ -15,7 +15,7 @@ if (process.env.DATABASE_URL) {
     ssl: { rejectUnauthorized: false } });
 }
 const DB_FILE = path.join(__dirname, 'local-db.json');
-let local = { players: {}, results: [], rooms: {}, accounts: {}, suspicious: [], nonces: {}, sessions: {}, purchases: [], announcement: '', matchQueue: [], usernames: {} };
+let local = { players: {}, results: [], rooms: {}, accounts: {}, suspicious: [], nonces: {}, sessions: {}, purchases: [], announcement: '', matchQueue: [], usernames: {}, chatReports: [] };
 if (!pool && fs.existsSync(DB_FILE)) {
   try { local = Object.assign(local, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) {}
 }
@@ -36,7 +36,7 @@ function send(res, code, obj) {
 }
 function readBody(req) {
   return new Promise(resolve => {
-    let d = ''; req.on('data', c => { d += c; if (d.length > 1e6) req.destroy(); });
+    let d = ''; req.on('data', c => { d += c; if (d.length > 900000) req.destroy(); });
     req.on('end', () => { try { resolve(JSON.parse(d || '{}')); } catch (e) { resolve({}); } });
   });
 }
@@ -306,16 +306,17 @@ async function adminOverview(){
     const rooms=await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms ORDER BY created_at DESC LIMIT 50');
     const purchases=await pool.query('SELECT id,pid,product_id AS product,coins FROM purchases ORDER BY created_at DESC LIMIT 50');
     const ann=await pool.query("SELECT value FROM game_settings WHERE key='announcement'");
+    let chatReports=[];try{const cr=await pool.query('SELECT id,code,reporter_pid AS "reporterPid",reporter_name AS "reporterName",reported_pid AS "reportedPid",reported_name AS "reportedName",reason,created_at AS at FROM chat_reports ORDER BY created_at DESC LIMIT 50');chatReports=cr.rows;}catch(e){chatReports=chatReportsMem;}
     const accounts=await pool.query(`SELECT email,pid,name,CASE WHEN email=$1 THEN 'admin' ELSE role END AS role,COALESCE(username,'') AS username,
       COALESCE(suspended,FALSE) AS suspended FROM accounts ORDER BY created_at DESC LIMIT 200`,[ADMIN_EMAIL]);
-    return {players:players.rows,accounts:accounts.rows,verified:verified.rows,suspicious:suspicious.rows,rooms:rooms.rows,purchases:purchases.rows,
+    return {players:players.rows,accounts:accounts.rows,verified:verified.rows,suspicious:suspicious.rows,rooms:rooms.rows,purchases:purchases.rows,chatReports,
       announcement:ann.rows[0]?ann.rows[0].value:'',status:{db:'postgres'}};
   }
   return {players:Object.values(local.players).map(p=>({...p,isAdmin:roleFor(p.email,(local.accounts[p.email]||{}).role)==='admin'})),
     accounts:Object.values(local.accounts).map(a=>({email:a.email,pid:a.pid,name:a.name||'',role:roleFor(a.email,a.role),username:a.username||'',suspended:!!a.suspended})),
     verified:local.results.filter(r=>r.verified).slice(-50).reverse().map(r=>({...r,name:(local.players[r.pid]||{}).name||''})),
     suspicious:local.suspicious.slice(-50).reverse(),
-    rooms:Object.values(local.rooms),purchases:local.purchases||[],announcement:local.announcement||'',status:{db:'local-json'}};
+    rooms:Object.values(local.rooms),purchases:local.purchases||[],chatReports:(local.chatReports||chatReportsMem),announcement:local.announcement||'',status:{db:'local-json'}};
 }
 
 
@@ -350,7 +351,19 @@ function mmOnlineCount(){
 function mmPlayerView(pl){return {pid:pl.pid,name:pl.name,boat:pl.boat,dist:Math.round(pl.dist*10)/10,
   x:Math.round(pl.x*100)/100,speed:Math.round(pl.speed*10)/10,finished:!!pl.finished,
   finishTime:pl.finishTime||null,online:Date.now()-pl.lastSeen<15000};}
-function mmRaceView(race,pid){
+/* ---------- opponent voice/text chat (real online only) ---------- */
+const chatReportsMem=[];
+const BAD_WORDS=['كس','زب','شرموط','قحبة','منيوك','خول','عرص','fuck','shit','bitch','asshole','bastard','dick','pussy','whore','nigger'];
+function filterChatText(t){let out=clean(t,120).trim();
+  for(const w of BAD_WORDS){const re=new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+    out=out.replace(re,'***');}
+  return out;}
+function chatView(race,pid,after){
+  const blocked=(race.blocks&&race.blocks.get(pid))||new Set();
+  return (race.chat||[]).filter(m=>m.id>(+after||0)&&!blocked.has(m.pid))
+    .map(m=>({id:m.id,pid:m.pid,name:m.name,kind:m.kind,text:m.text||'',
+      audio:m.audio||'',mime:m.mime||'',dur:m.dur||0,at:m.at}));}
+function mmRaceView(race,pid,chatAfter){
   const players=[...race.players.values()].map(mmPlayerView);
   const opponent=players.find(x=>x.pid!==pid)||null;
   const me=players.find(x=>x.pid===pid)||null;
@@ -362,7 +375,10 @@ function mmRaceView(race,pid){
     else position=me.dist>=opponent.dist?1:2;
   }
   return {code:race.code,stage:race.stage,startAt:race.startAt,serverNow:Date.now(),
-    players,opponent,position,total:players.length};
+    players,opponent,position,total:players.length,
+    chat:chatView(race,pid,chatAfter),chatSeq:race.chatSeq||0,
+    voiceReady:!!(race.voiceReady&&race.voiceReady.get(pid)),
+    oppVoiceReady:!!(opponent&&race.voiceReady&&race.voiceReady.get(opponent.pid))};
 }
 async function mmPersistRoom(race,status){
   try{
@@ -384,7 +400,7 @@ function mmCreateRace(a,b,stage,code){
   const now=Date.now();
   const mk=q=>({pid:q.pid,name:q.name||'لاعب',boat:Math.max(0,Math.min(5,+q.boat||0)),
     dist:0,x:0,speed:0,finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
-  const race={code,stage,startAt:now+6000,createdAt:now,
+  const race={code,stage,startAt:now+6000,createdAt:now,chat:[],chatSeq:0,blocks:new Map(),voiceReady:new Map(),
     players:new Map([[a.pid,mk(a)],[b.pid,mk(b)]])};
   mmRaces.set(code,race);
   mmByPid.set(a.pid,code);mmByPid.set(b.pid,code);
@@ -459,10 +475,54 @@ function mmProgress(b){
     me.finishTime=Math.max(1,(now-race.startAt)/1000);
     mmPersistRoom(race,'finished');
   }
-  return {ok:true,status:'racing',online:mmOnlineCount(),...mmRaceView(race,pid)};
+  return {ok:true,status:'racing',online:mmOnlineCount(),...mmRaceView(race,pid,b.chatAfter)};
 }
 
 
+async function chatSend(b,req){
+  const pid=clean(b.pid,64),code=clean(b.code,12).toUpperCase();
+  const race=mmRaces.get(code);
+  if(!race)throw Object.assign(new Error('race not found'),{code:404});
+  const me=race.players.get(pid);
+  if(!me)throw Object.assign(new Error('not in race'),{code:403});
+  if(race.players.size<2)throw Object.assign(new Error('no opponent'),{code:409});
+  if(await suspendedCheck(req,pid,b.email))throw Object.assign(new Error('account suspended'),{code:403});
+  if(rateLimited('chat:'+pid,20,60000))throw Object.assign(new Error('rate limited'),{code:429});
+  const opp=[...race.players.values()].find(x=>x.pid!==pid);
+  if(opp&&race.blocks&&race.blocks.get(opp.pid)&&race.blocks.get(opp.pid).has(pid))
+    throw Object.assign(new Error('blocked'),{code:403});
+  race.chat=race.chat||[];race.chatSeq=(race.chatSeq||0)+1;
+  let msg;
+  if(b.kind==='voice'){
+    const audio=String(b.audio||'');
+    if(!audio||audio.length>520000||!/^[A-Za-z0-9+/=]+$/.test(audio))
+      throw Object.assign(new Error('bad audio'),{code:400});
+    const mime=['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav'].includes(b.mime)?b.mime:'audio/webm';
+    msg={id:race.chatSeq,pid,name:me.name,kind:'voice',audio,mime,
+      dur:Math.max(0,Math.min(10,+b.dur||0)),at:Date.now()};
+  }else{
+    const text=filterChatText(b.text);
+    if(!text)throw Object.assign(new Error('empty'),{code:400});
+    msg={id:race.chatSeq,pid,name:me.name,kind:'text',text,at:Date.now()};
+  }
+  race.chat.push(msg);if(race.chat.length>60)race.chat.splice(0,race.chat.length-60);
+  me.lastSeen=Date.now();
+  return {ok:true,id:msg.id,chatSeq:race.chatSeq};
+}
+async function chatReport(b,req){
+  const pid=clean(b.pid,64),code=clean(b.code,12).toUpperCase();
+  const race=mmRaces.get(code);
+  if(!race||!race.players.has(pid))throw Object.assign(new Error('not in race'),{code:403});
+  const opp=[...race.players.values()].find(x=>x.pid!==pid);
+  const rep={id:Date.now(),code,reporterPid:pid,reporterName:race.players.get(pid).name,
+    reportedPid:opp?opp.pid:'',reportedName:opp?opp.name:'',
+    reason:clean(b.reason,120)||'chat abuse',at:Date.now()};
+  chatReportsMem.unshift(rep);if(chatReportsMem.length>100)chatReportsMem.pop();
+  if(pool)await pool.query('INSERT INTO chat_reports(code,reporter_pid,reporter_name,reported_pid,reported_name,reason) VALUES($1,$2,$3,$4,$5,$6)',
+    [rep.code,rep.reporterPid,rep.reporterName,rep.reportedPid,rep.reportedName,rep.reason]).catch(()=>{});
+  else{local.chatReports=local.chatReports||[];local.chatReports.unshift(rep);saveLocal();}
+  return {ok:true,reported:true};
+}
 /* ---------- unique usernames: reserved to owner, freed on change/delete ---------- */
 function usernameKey(u){return clean(u,24).trim().toLowerCase();}
 function validUsername(u){const v=clean(u,24).trim();
@@ -729,6 +789,48 @@ const server = http.createServer(async (req, res) => {
       mmByPid.delete(pid);
       return send(res,200,{ok:true,status:'left',online:mmOnlineCount()});
     }
+    if (url.pathname === '/api/chat/send' && req.method === 'POST') {
+      const b=await readBody(req);
+      try{ return send(res,200,await chatSend(b,req)); }
+      catch(e){ return send(res,e.code||400,{ok:false,error:String(e.message||e)}); }
+    }
+    if (url.pathname === '/api/chat/list' && req.method === 'GET') {
+      const pid=clean(url.searchParams.get('pid'),64),code=clean(url.searchParams.get('code'),12).toUpperCase();
+      const race=mmRaces.get(code);
+      if(!race)return send(res,404,{ok:false,error:'race not found'});
+      if(!race.players.has(pid))return send(res,403,{ok:false,error:'not in race'});
+      race.players.get(pid).lastSeen=Date.now();
+      const opp=[...race.players.values()].find(x=>x.pid!==pid);
+      return send(res,200,{ok:true,chat:chatView(race,pid,url.searchParams.get('after')),
+        chatSeq:race.chatSeq||0,opponent:opp?mmPlayerView(opp):null,
+        voiceReady:!!(race.voiceReady&&race.voiceReady.get(pid)),
+        oppVoiceReady:!!(opp&&race.voiceReady&&race.voiceReady.get(opp.pid))});
+    }
+    if (url.pathname === '/api/chat/voice-ready' && req.method === 'POST') {
+      const b=await readBody(req),pid=clean(b.pid,64),code=clean(b.code,12).toUpperCase();
+      const race=mmRaces.get(code);
+      if(!race||!race.players.has(pid))return send(res,403,{ok:false,error:'not in race'});
+      race.voiceReady=race.voiceReady||new Map();
+      race.voiceReady.set(pid,!!b.ready);
+      const opp=[...race.players.values()].find(x=>x.pid!==pid);
+      return send(res,200,{ok:true,voiceReady:!!b.ready,
+        oppVoiceReady:!!(opp&&race.voiceReady.get(opp.pid))});
+    }
+    if (url.pathname === '/api/chat/block' && req.method === 'POST') {
+      const b=await readBody(req),pid=clean(b.pid,64),code=clean(b.code,12).toUpperCase();
+      const race=mmRaces.get(code);
+      if(!race||!race.players.has(pid))return send(res,403,{ok:false,error:'not in race'});
+      const opp=[...race.players.values()].find(x=>x.pid!==pid);
+      race.blocks=race.blocks||new Map();
+      if(!race.blocks.has(pid))race.blocks.set(pid,new Set());
+      if(opp){if(b.blocked)race.blocks.get(pid).add(opp.pid);else race.blocks.get(pid).delete(opp.pid);}
+      return send(res,200,{ok:true,blocked:!!b.blocked});
+    }
+    if (url.pathname === '/api/chat/report' && req.method === 'POST') {
+      const b=await readBody(req);
+      try{ return send(res,200,await chatReport(b,req)); }
+      catch(e){ return send(res,e.code||400,{ok:false,error:String(e.message||e)}); }
+    }
     if (url.pathname === '/api/online' && req.method === 'GET') {
       return send(res,200,{ok:true,online:mmOnlineCount(),queue:mmQueue.size,
         races:mmRaces.size,serverNow:Date.now()});
@@ -797,6 +899,12 @@ const server = http.createServer(async (req, res) => {
         else{if(local.usernames)delete local.usernames[key];saveLocal();}
         return send(res,200,{ok:true,deleted:true});
       }
+      if(url.pathname==='/api/admin/chat-reports/dismiss'&&req.method==='POST'){
+        if(pool)await pool.query('DELETE FROM chat_reports WHERE id=$1',[+b.id]).catch(()=>{});
+        else{local.chatReports=(local.chatReports||[]).filter(r=>r.id!==+b.id);saveLocal();}
+        const i=chatReportsMem.findIndex(r=>r.id===+b.id);if(i>=0)chatReportsMem.splice(i,1);
+        return send(res,200,{ok:true});
+      }
       if(url.pathname==='/api/admin/announcement'&&req.method==='POST'){
         const text=clean(b.text,160);
         if(pool)await pool.query("INSERT INTO game_settings(key,value) VALUES('announcement',$1) ON CONFLICT(key) DO UPDATE SET value=$1,updated_at=now()",[text]);
@@ -832,7 +940,7 @@ const server = http.createServer(async (req, res) => {
       }
       if(!race){
         const now=Date.now();
-        race={code,stage,startAt:0,createdAt:now,waiting:true,
+        race={code,stage,startAt:0,createdAt:now,waiting:true,chat:[],chatSeq:0,blocks:new Map(),voiceReady:new Map(),
           players:new Map([[pid,{pid,name:clean(b.name,20)||'لاعب',
             boat:Math.max(0,Math.min(5,+b.boat||0)),dist:0,x:0,speed:0,
             finished:false,finishTime:null,lastSeen:now,lastDistAt:now}]])};

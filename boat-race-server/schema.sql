@@ -105,3 +105,10 @@ CREATE TABLE IF NOT EXISTS usernames (
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS username TEXT DEFAULT '';
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS suspended_reason TEXT DEFAULT '';
+
+-- v2.6 opponent chat reports (admin review; voice itself is live relay only)
+CREATE TABLE IF NOT EXISTS chat_reports (
+  id BIGSERIAL PRIMARY KEY, code TEXT, reporter_pid TEXT, reporter_name TEXT,
+  reported_pid TEXT, reported_name TEXT, reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
