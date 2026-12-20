@@ -173,3 +173,17 @@ ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
 ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS auto_delivered BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
 ALTER TABLE tournament_prizes ADD COLUMN IF NOT EXISTS credited_at TIMESTAMPTZ;
+
+-- v3.7 organized shop + alt-store PayPal purchases + VIP pass (additive only)
+ALTER TABLE players ADD COLUMN IF NOT EXISTS vip_until BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS vip_claim_day TEXT NOT NULL DEFAULT '';
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS gems INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS amount_usd REAL;
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT '';
+
+-- v4.2 email verification code (additive only; existing accounts stay verified)
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_code_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_expires BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_sent_at BIGINT NOT NULL DEFAULT 0;

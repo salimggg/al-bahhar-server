@@ -6,6 +6,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const net = require('net');
+const tls = require('tls');
 
 const PORT = process.env.PORT || 8791;
 let pool = null;
@@ -28,6 +30,17 @@ async function initDb() {
   await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS gems INTEGER NOT NULL DEFAULT 0");
   await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS wear JSONB NOT NULL DEFAULT '{}'");
   await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS adventure JSONB NOT NULL DEFAULT '{}'");
+  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS vip_until BIGINT NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS vip_claim_day TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE purchases ADD COLUMN IF NOT EXISTS gems INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE purchases ADD COLUMN IF NOT EXISTS amount_usd REAL");
+  await pool.query("ALTER TABLE purchases ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT ''");
+  // v4.2 email verification (additive only; existing accounts stay verified)
+  await pool.query("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE");
+  await pool.query("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_code_hash TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_expires BIGINT NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_attempts INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verify_sent_at BIGINT NOT NULL DEFAULT 0");
 }
 function send(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -48,21 +61,21 @@ const clean = (v, max) => String(v == null ? '' : v).slice(0, max || 40);
 async function syncPlayer(p) {
   const row = { pid: clean(p.pid, 64), name: clean(p.name, 20),
     coins: Math.max(0, Math.min(1e9, +p.coins || 0)),
-    owned: Array.isArray(p.owned) ? p.owned.slice(0, 10) : [0],
+    owned: Array.isArray(p.owned) ? p.owned.slice(0, 20) : [0],
     gems: Math.max(0, Math.min(1e6, +p.gems || 0)), wear: (p.wear&&typeof p.wear==='object')?p.wear:{}, adventure: (p.adv&&typeof p.adv==='object')?p.adv:{},
     sel: +p.sel || 0, unlockedStage: Math.max(1, Math.min(24, +p.unlockedStage || 1)),
-    stars: p.stars || {}, best: p.best || {}, up: p.up || {}, email: clean(p.email,80).toLowerCase(), xp:+p.xp||0, wins:+(p.stats&&p.stats.wins)||0, races:+(p.stats&&p.stats.races)||0, points:+p.points||(+p.xp||0), boat:+p.sel||0, isAdmin:false };
+    stars: p.stars || {}, best: p.best || {}, up: p.up || {}, email: clean(p.email,80).toLowerCase(), xp:+p.xp||0, wins:+(p.stats&&p.stats.wins)||0, races:+(p.stats&&p.stats.races)||0, points:+p.points||(+p.xp||0), boat:Math.max(0,Math.min(19,+p.sel||0)), isAdmin:!!(ADMIN_EMAIL&&clean(p.email,80).toLowerCase()===ADMIN_EMAIL), vipUntil:Math.max(0,+p.vipUntil||0) };
   if (!row.pid) throw new Error('pid required');
   if (pool) {
     await pool.query(
-      `INSERT INTO players(pid,name,coins,owned,sel,unlocked_stage,stars,best,upgrades,email,xp,wins,races,points,boat,is_admin,gems,wear,adventure)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+      `INSERT INTO players(pid,name,coins,owned,sel,unlocked_stage,stars,best,upgrades,email,xp,wins,races,points,boat,is_admin,gems,wear,adventure,vip_until)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
        ON CONFLICT(pid) DO UPDATE SET name=$2,coins=$3,owned=$4,sel=$5,
-         unlocked_stage=$6,stars=$7,best=$8,upgrades=$9,email=$10,xp=$11,wins=$12,races=$13,points=$14,boat=$15,is_admin=$16,gems=$17,wear=$18,adventure=$19,updated_at=now()`,
+         unlocked_stage=$6,stars=$7,best=$8,upgrades=$9,email=$10,xp=$11,wins=$12,races=$13,points=$14,boat=$15,is_admin=$16,gems=$17,wear=$18,adventure=$19,vip_until=GREATEST(COALESCE(players.vip_until,0),$20),updated_at=now()`,
       [row.pid, row.name, row.coins, JSON.stringify(row.owned), row.sel,
        row.unlockedStage, JSON.stringify(row.stars), JSON.stringify(row.best),
        JSON.stringify(row.up), row.email, row.xp, row.wins, row.races, row.points, row.boat, row.isAdmin,
-       row.gems, JSON.stringify(row.wear), JSON.stringify(row.adventure)]);
+       row.gems, JSON.stringify(row.wear), JSON.stringify(row.adventure), row.vipUntil]);
     for (const [stage, time] of Object.entries(row.best)) {
       await pool.query(
         `INSERT INTO race_results(pid,stage,time_seconds)
@@ -71,6 +84,8 @@ async function syncPlayer(p) {
         [row.pid, +stage, +time]);
     }
   } else {
+    row.vipUntil=Math.max(row.vipUntil,(local.players[row.pid]||{}).vipUntil||0);
+    row.vipClaimDay=(local.players[row.pid]||{}).vipClaimDay||'';
     local.players[row.pid] = row;
     for (const [stage, time] of Object.entries(row.best)) {
       const ex = local.results.find(r => r.pid === row.pid && r.stage === +stage);
@@ -87,25 +102,33 @@ const rateMap=new Map();
 function rateLimited(key,limit,windowMs){const now=Date.now();
   const arr=(rateMap.get(key)||[]).filter(t=>now-t<windowMs);arr.push(now);rateMap.set(key,arr);
   return arr.length>limit;}
-function stageLen(n){return Math.round((900+n*70)*2.1);} // 3.4: stages 40% longer (2037m..5418m)
+function stageLen(n){return Math.round((900+n*70)*2.1*(1.20+n*0.015));} // v4.0 stages longer gradually (2475m..8452m)
+function onlineLen(n){return Math.round(stageLen(n)*1.5);} // v4.0 online long distance: +50% over stage
+const ISLAND_LENS=[2520,3352,4250,5216,6451,7980]; // v4.0 adventure islands
+const ISLAND_CHESTS=[5,6,7,8,9,10];
+function stageGates(n){const f=1.20+n*0.015;return Math.round((6+Math.floor(n*0.45))*(1+(f-1)*0.55));}
 function validateResult(b){
   const stage=+b.stage,time=+b.time,dist=+b.dist,avg=+b.avgSpeed,max=+b.maxSpeed;
   const coins=+b.coins||0,gates=+b.gates||0,pos=+b.position||0;
   if(!(stage>=1&&stage<=24))return 'bad stage';
-  if(!(time>=8&&time<=600))return 'impossible time';
-  const len=stageLen(stage);
+  if(!(time>=8&&time<=900))return 'impossible time';
+  const adv=(b.adv==null?null:+b.adv);
+  const len=b.online?onlineLen(stage):(adv!=null&&adv>=0&&adv<6?ISLAND_LENS[adv]:stageLen(stage));
   if(Math.abs(dist-len)>2)return 'teleport: distance mismatch';
+  const isAdm=!!(ADMIN_EMAIL&&String(b.email||'').toLowerCase()===ADMIN_EMAIL);
   const realAvg=len/time;
   if(Math.abs(avg-realAvg)>Math.max(2,realAvg*0.15))return 'speed mismatch';
   // fastest legit: admin golden boat turbo ceiling ~220; normal ~90
   if(!(max>0&&max<=320))return 'impossible max speed';
-  if(realAvg>200)return 'impossible average speed';
-  const maxGates=4+Math.floor(stage*0.45);
-  if(coins<0||coins>Math.floor(len/90)*10+25*maxGates)return 'impossible coins';
+  if(realAvg>(isAdm?320:200))return 'impossible average speed';
+  const maxGates=b.online?Math.round(stageGates(stage)*1.35)+1
+    :(adv!=null&&adv>=0&&adv<6?5+adv:stageGates(stage));
+  const chestCoins=(adv!=null&&adv>=0&&adv<6)?120*ISLAND_CHESTS[adv]:0;
+  if(coins<0||coins>Math.floor(len/90)*10+25*maxGates+chestCoins)return 'impossible coins';
   if(gates<0||gates>maxGates)return 'impossible gates';
   if(pos<1||pos>4)return 'bad position';
   const boat=+b.boat||0;
-  if(!(boat>=0&&boat<=9))return 'bad boat';
+  if(!(boat>=0&&boat<=19))return 'bad boat'; // 20 boats since v3.8
   // checkpoints (3.1+ clients always send 0/25/50/75/100%): monotonic,
   // evenly spaced, and no segment faster than a legit turbo boat
   if(b.checkpoints!=null){
@@ -115,7 +138,7 @@ function validateResult(b){
     for(const c of cp){const d=+c.d,t=+c.t;
       if(!(d>=0&&d<=len+2&&t>=0&&t<=time+1))return 'checkpoint out of range';
       if(d<pd||t<pt)return 'checkpoint not monotonic';
-      if(pd>=0&&t>pt&&(d-pd)/(t-pt)>110)return 'checkpoint segment too fast';
+      if(pd>=0&&t>pt&&(d-pd)/(t-pt)>(isAdm?340:110))return 'checkpoint segment too fast';
       if(pd>=0&&d-pd>len*0.45)return 'checkpoint gap too large';
       pd=d;pt=t;}
     if(Math.abs(pd-len)>2)return 'checkpoint finish mismatch';
@@ -139,6 +162,8 @@ async function flagSuspicious(pid,email,stage,reason,payload){
     else{local.suspicious.push({pid,email,stage:+stage,reason,at:Date.now()});saveLocal();}
   }catch(e){}
 }
+function isAdminEmail(email){email=String(email||'').toLowerCase();
+  return !!((ADMIN_EMAIL&&email===ADMIN_EMAIL)||roleFor(email,(local.accounts[email]||{}).role)==='admin');}
 async function submitResult(b,ip){
   const pid=clean(b.pid,64),email=clean(b.email,80).toLowerCase();
   if(!pid)throw Object.assign(new Error('pid required'),{code:400});
@@ -155,6 +180,7 @@ async function submitResult(b,ip){
     else{local.suspicious.push({pid,email,stage:+b.stage,time:+b.time,reason:bad,at:Date.now()});saveLocal();}
     throw Object.assign(new Error('rejected: '+bad),{code:422});
   }
+  if(admin)return {verified:true,admin:true,counted:false}; // v4.0 admin wins, never ranked
   if(pool){
     const dup=await pool.query('SELECT id FROM race_results WHERE nonce=$1',[String(b.nonce)]);
     if(dup.rows.length)throw Object.assign(new Error('duplicate/replay'),{code:409});
@@ -174,58 +200,214 @@ async function submitResult(b,ip){
 async function leaderboard() {
   if (pool) {
     const q = await pool.query(
-      `SELECT p.name, p.email, p.coins, p.xp, p.wins, p.races, p.points, p.boat, (a.role='admin') AS is_admin,
+      `SELECT p.name, p.email, p.coins, p.xp, p.wins, p.races, p.points, p.boat, FALSE AS is_admin,
               r.stage, MIN(r.time_seconds) AS time
-       FROM race_results r JOIN players p ON p.pid=r.pid LEFT JOIN accounts a ON a.email=p.email WHERE r.verified=TRUE
+       FROM race_results r JOIN players p ON p.pid=r.pid LEFT JOIN accounts a ON a.email=p.email
+       WHERE r.verified=TRUE AND COALESCE(a.role,'')<>'admin'
+         AND ($1='' OR LOWER(COALESCE(p.email,''))<>$1)
        GROUP BY p.pid,p.name,p.email,p.coins,p.xp,p.wins,p.races,p.points,p.boat,a.role,r.stage
-       ORDER BY p.points DESC, time ASC LIMIT 30`);
+       ORDER BY p.points DESC, time ASC LIMIT 30`,[ADMIN_EMAIL]);
     return q.rows.map(r => ({ name: r.name || 'لاعب', stage: r.stage, time: +r.time,
       coins:+r.coins||0, xp:+r.xp||0, wins:+r.wins||0, races:+r.races||0,
       points:+r.points||0, boat:+r.boat||0, isAdmin:!!r.is_admin, verified:true }));
   }
-  return local.results.filter(r=>r.verified).slice().sort((a,b)=>(((local.players[b.pid]||{}).points||0)-((local.players[a.pid]||{}).points||0))||a.time-b.time).slice(0,30)
+  return local.results.filter(r=>r.verified&&!isAdminEmail((local.players[r.pid]||{}).email)).slice().sort((a,b)=>(((local.players[b.pid]||{}).points||0)-((local.players[a.pid]||{}).points||0))||a.time-b.time).slice(0,30)
     .map(r => { const p=local.players[r.pid]||{}; return { name:p.name||'لاعب', stage:r.stage, time:r.time,
       coins:p.coins||0, xp:p.xp||0, wins:p.wins||0, races:p.races||0, points:p.points||0,
       boat:(r.boat!=null?r.boat:p.boat)||0, isAdmin:!!((local.accounts[p.email]||{}).role==='admin'), verified:true }; });
 }
-const validEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const validEmail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 function hashPw(password,salt){return crypto.scryptSync(String(password),salt,64).toString('hex');}
+
+/* ---------- email verification code (v4.2) ----------
+   يُفعَّل الإرسال عند ضبط MAIL_FROM مع واحد من: RESEND_API_KEY أو
+   SENDGRID_API_KEY أو SMTP_HOST (+SMTP_PORT/SMTP_USER/SMTP_PASS).
+   دون ضبطها لا يُنشأ حساب إيميل مباشرة أبداً: يُطلب من اللاعب الدخول
+   بـGoogle (الأساسي). MAIL_OUTBOX_FILE وضع اختبار يكتب الرسائل في ملف. */
+const MAIL_FROM=(process.env.MAIL_FROM||'').trim();
+const mailConfigured=()=>!!(MAIL_FROM&&(process.env.RESEND_API_KEY||process.env.SENDGRID_API_KEY||process.env.SMTP_HOST||process.env.MAIL_OUTBOX_FILE));
+async function sendMail(to,subject,text){
+  if(process.env.MAIL_OUTBOX_FILE){
+    fs.appendFileSync(process.env.MAIL_OUTBOX_FILE,JSON.stringify({to,from:MAIL_FROM,subject,text,at:new Date().toISOString()})+'\n');
+    return true;
+  }
+  if(process.env.RESEND_API_KEY){
+    const r=await fetch('https://api.resend.com/emails',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.RESEND_API_KEY},
+      body:JSON.stringify({from:MAIL_FROM,to:[to],subject,text})});
+    if(!r.ok)throw new Error('resend '+r.status);
+    return true;
+  }
+  if(process.env.SENDGRID_API_KEY){
+    const r=await fetch('https://api.sendgrid.com/v3/mail/send',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.SENDGRID_API_KEY},
+      body:JSON.stringify({personalizations:[{to:[{email:to}]}],
+        from:{email:(MAIL_FROM.match(/<([^>]+)>/)||[null,MAIL_FROM])[1]},subject,
+        content:[{type:'text/plain',value:text}]})});
+    if(!r.ok)throw new Error('sendgrid '+r.status);
+    return true;
+  }
+  if(process.env.SMTP_HOST)return smtpSend(to,subject,text);
+  throw new Error('mail not configured');
+}
+function smtpSend(to,subject,text){
+  const host=process.env.SMTP_HOST,port=parseInt(process.env.SMTP_PORT||'587',10);
+  const user=process.env.SMTP_USER||'',pass=process.env.SMTP_PASS||'';
+  const fromAddr=(MAIL_FROM.match(/<([^>]+)>/)||[null,MAIL_FROM])[1];
+  const msg=['From: '+MAIL_FROM,'To: '+to,
+    'Subject: =?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?=',
+    'MIME-Version: 1.0','Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: base64','',
+    Buffer.from(text).toString('base64').replace(/(.{76})/g,'$1\r\n')].join('\r\n');
+  return new Promise((resolve,reject)=>{
+    let sock,buf='',waiter=null,done=false;
+    const fail=e=>{if(!done){done=true;try{sock.destroy();}catch(_){}reject(e);}};
+    const timer=setTimeout(()=>fail(new Error('smtp timeout')),20000);
+    function onData(d){buf+=d.toString();const lines=buf.split('\r\n');
+      for(let i=0;i<lines.length-1;i++){if(/^\d{3} /.test(lines[i])){
+        const line=lines[i];buf=lines.slice(i+1).join('\r\n');
+        if(waiter){const w=waiter;waiter=null;w(line);}return;}}}
+    const readReply=()=>new Promise(r=>{waiter=r;});
+    const cmd=async c=>{sock.write(c+'\r\n');return readReply();};
+    const expect=(line,codes)=>{if(!codes.includes(parseInt(line.slice(0,3),10)))throw new Error('smtp: '+line);};
+    async function session(){
+      expect(await readReply(),[220]);
+      expect(await cmd('EHLO boat-race'),[250]);
+      if(port!==465&&process.env.SMTP_SECURE!=='1'){
+        expect(await cmd('STARTTLS'),[220]);
+        sock.removeListener('data',onData);
+        sock=tls.connect({socket:sock,servername:host});
+        sock.on('data',onData);sock.on('error',fail);
+        await new Promise((r,j)=>{sock.once('secureConnect',r);sock.once('error',j);});
+        expect(await cmd('EHLO boat-race'),[250]);
+      }
+      if(user){expect(await cmd('AUTH LOGIN'),[334]);
+        expect(await cmd(Buffer.from(user).toString('base64')),[334]);
+        expect(await cmd(Buffer.from(pass).toString('base64')),[235]);}
+      expect(await cmd('MAIL FROM:<'+fromAddr+'>'),[250]);
+      expect(await cmd('RCPT TO:<'+to+'>'),[250,251]);
+      expect(await cmd('DATA'),[354]);
+      sock.write(msg+'\r\n.\r\n');
+      expect(await readReply(),[250]);
+      try{await cmd('QUIT');}catch(e){}
+      clearTimeout(timer);done=true;sock.end();resolve(true);
+    }
+    sock=(port===465||process.env.SMTP_SECURE==='1')
+      ?tls.connect({host,port,servername:host}):net.connect({host,port});
+    sock.on('data',onData);sock.on('error',fail);
+    session().catch(fail);
+  });
+}
+const codeHash=(email,code)=>crypto.createHmac('sha256',
+  process.env.VERIFY_SECRET||process.env.GOOGLE_CLIENT_SECRET||'boat-race-verify')
+  .update(email+':'+code).digest('hex');
+async function getAccount(email){
+  if(pool){const q=await pool.query('SELECT * FROM accounts WHERE email=$1',[email]);return q.rows[0]||null;}
+  return local.accounts[email]||null;
+}
+async function saveVerify(email,fields){
+  if(pool)await pool.query(
+    'UPDATE accounts SET verify_code_hash=$1,verify_expires=$2,verify_attempts=$3,verify_sent_at=$4,updated_at=now() WHERE email=$5',
+    [fields.hash,fields.expires,fields.attempts,fields.sentAt,email]);
+  else{const a=local.accounts[email];if(a){a.verify_code_hash=fields.hash;a.verify_expires=fields.expires;
+    a.verify_attempts=fields.attempts;a.verify_sent_at=fields.sentAt;saveLocal();}}
+}
+/* يولّد رمز 6 أرقام، يحفظ بصمته فقط، ويرسله. إعادة الإرسال بعد 60 ثانية. */
+async function issueVerifyCode(email,name){
+  const acc=await getAccount(email);
+  const lastSent=acc?+(acc.verify_sent_at||0):0;
+  if(Date.now()-lastSent<60000)return {sent:false,cooldown:true};
+  const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
+  await saveVerify(email,{hash:codeHash(email,code),expires:Date.now()+15*60*1000,attempts:0,sentAt:Date.now()});
+  const subject='رمز تأكيد حسابك في سباق البحار 🚤';
+  const text='أهلاً '+(name||'')+'،\n\nرمز تأكيد إيميلك في لعبة سباق البحار هو:\n\n'+code+
+    '\n\nالرمز صالح 15 دقيقة. أدخله داخل اللعبة لإتمام إنشاء حسابك.\n'+
+    'إن لم تطلب هذا الرمز فتجاهل هذه الرسالة.\n\n'+
+    'Your Sailor Boat Race verification code is: '+code+' (valid 15 minutes).';
+  await sendMail(email,subject,text);
+  return {sent:true};
+}
+function pwMatches(password,acc){
+  if(!acc||!acc.salt||!acc.password_hash)return false;
+  const calc=hashPw(password,acc.salt);
+  return calc.length===acc.password_hash.length&&
+    crypto.timingSafeEqual(Buffer.from(calc),Buffer.from(acc.password_hash));
+}
 async function authAccount(b,register){
   const email=clean(b.email,80).trim().toLowerCase(), password=String(b.password||'');
   if(!validEmail(email)) throw Object.assign(new Error('invalid email'),{code:400});
   if(password.length<6) throw Object.assign(new Error('password too short'),{code:400});
-  if(pool){
-    const q=await pool.query('SELECT * FROM accounts WHERE email=$1',[email]);
-    if(register){
-      if(q.rows.length) throw Object.assign(new Error('email already registered'),{code:409});
-      const pid=clean(b.pid,64)||('p'+crypto.randomBytes(6).toString('hex'));
-      const salt=crypto.randomBytes(16).toString('hex');
-      await pool.query('INSERT INTO accounts(email,pid,name,salt,password_hash) VALUES($1,$2,$3,$4,$5)',
-        [email,pid,clean(b.name,20),salt,hashPw(password,salt)]);
-      return {email,pid,name:clean(b.name,20)};
-    }
-    if(!q.rows.length) throw Object.assign(new Error('account not found'),{code:404});
-    const a=q.rows[0];
-    if(a.suspended) throw Object.assign(new Error('account suspended'),{code:403});
-    const calc=hashPw(password,a.salt);
-    if(!crypto.timingSafeEqual(Buffer.from(calc),Buffer.from(a.password_hash)))
-      throw Object.assign(new Error('wrong password'),{code:401});
-    return {email,pid:a.pid,name:a.name||''};
-  }
-  const ex=local.accounts[email];
+  const acc=await getAccount(email);
   if(register){
-    if(ex) throw Object.assign(new Error('email already registered'),{code:409});
-    const pid=clean(b.pid,64)||('p'+crypto.randomBytes(6).toString('hex'));
-    const salt=crypto.randomBytes(16).toString('hex');
-    local.accounts[email]={email,pid,name:clean(b.name,20),salt,password_hash:hashPw(password,salt)};
-    saveLocal();return {email,pid,name:clean(b.name,20)};
+    // لا حساب إيميل مباشرة دون تأكيد: إن لم تُضبط خدمة الإرسال، Google هو الطريق.
+    if(!mailConfigured())throw Object.assign(new Error('email verification not configured'),
+      {code:503,mailNotConfigured:true});
+    if(acc&&acc.email_verified!==false)
+      throw Object.assign(new Error('email already registered'),{code:409});
+    const salt=crypto.randomBytes(16).toString('hex'),name=clean(b.name,20);
+    if(acc){ // حساب غير مؤكد سابق: حدّث كلمة السر والاسم ثم أرسل رمزاً جديداً
+      if(pool)await pool.query('UPDATE accounts SET name=$1,salt=$2,password_hash=$3,updated_at=now() WHERE email=$4',
+        [name,salt,hashPw(password,salt),email]);
+      else{acc.name=name;acc.salt=salt;acc.password_hash=hashPw(password,salt);saveLocal();}
+    }else{
+      const pid=clean(b.pid,64)||('p'+crypto.randomBytes(6).toString('hex'));
+      if(pool)await pool.query(
+        'INSERT INTO accounts(email,pid,name,salt,password_hash,email_verified) VALUES($1,$2,$3,$4,$5,FALSE)',
+        [email,pid,name,salt,hashPw(password,salt)]);
+      else{local.accounts[email]={email,pid,name,salt,password_hash:hashPw(password,salt),email_verified:false};saveLocal();}
+    }
+    try{await issueVerifyCode(email,name);}
+    catch(e){throw Object.assign(new Error('verification email failed'),
+      {code:502,verificationRequired:true,email});}
+    return {verificationRequired:true,email};
   }
-  if(!ex) throw Object.assign(new Error('account not found'),{code:404});
-  if(ex.suspended) throw Object.assign(new Error('account suspended'),{code:403});
-  const calc=hashPw(password,ex.salt);
-  if(!crypto.timingSafeEqual(Buffer.from(calc),Buffer.from(ex.password_hash)))
-    throw Object.assign(new Error('wrong password'),{code:401});
-  return {email,pid:ex.pid,name:ex.name||''};
+  if(!acc) throw Object.assign(new Error('account not found'),{code:404});
+  if(acc.suspended) throw Object.assign(new Error('account suspended'),{code:403});
+  if(!pwMatches(password,acc)) throw Object.assign(new Error('wrong password'),{code:401});
+  if(acc.email_verified===false){
+    if(!mailConfigured())throw Object.assign(new Error('email verification not configured'),
+      {code:503,mailNotConfigured:true,verificationRequired:true,email});
+    try{await issueVerifyCode(email,acc.name||'');}catch(e){}
+    throw Object.assign(new Error('email not verified'),{code:403,verificationRequired:true,email});
+  }
+  return {email,pid:acc.pid,name:acc.name||''};
+}
+async function verifyEmailCode(b){
+  const email=clean(b.email,80).trim().toLowerCase(),code=clean(b.code,10).trim();
+  if(!validEmail(email)||!/^\d{6}$/.test(code))
+    throw Object.assign(new Error('invalid code'),{code:400});
+  const acc=await getAccount(email);
+  if(!acc)throw Object.assign(new Error('account not found'),{code:404});
+  if(acc.suspended)throw Object.assign(new Error('account suspended'),{code:403});
+  if(acc.email_verified!==false)return {email,pid:acc.pid,name:acc.name||''};
+  const attempts=+(acc.verify_attempts||0);
+  if(attempts>=5)throw Object.assign(new Error('too many attempts'),{code:429,verificationRequired:true,email});
+  if(!acc.verify_code_hash||+(acc.verify_expires||0)<Date.now())
+    throw Object.assign(new Error('code expired'),{code:410,verificationRequired:true,email});
+  const calc=codeHash(email,code);
+  const ok=calc.length===String(acc.verify_code_hash).length&&
+    crypto.timingSafeEqual(Buffer.from(calc),Buffer.from(String(acc.verify_code_hash)));
+  if(!ok){
+    await saveVerify(email,{hash:acc.verify_code_hash,expires:+acc.verify_expires,
+      attempts:attempts+1,sentAt:+(acc.verify_sent_at||0)});
+    throw Object.assign(new Error('wrong code'),{code:401,verificationRequired:true,email,
+      attemptsLeft:Math.max(0,4-attempts)});
+  }
+  if(pool)await pool.query(
+    "UPDATE accounts SET email_verified=TRUE,verify_code_hash='',verify_expires=0,verify_attempts=0,updated_at=now() WHERE email=$1",[email]);
+  else{acc.email_verified=true;acc.verify_code_hash='';acc.verify_expires=0;acc.verify_attempts=0;saveLocal();}
+  return {email,pid:acc.pid,name:acc.name||''};
+}
+async function resendVerifyCode(b){
+  const email=clean(b.email,80).trim().toLowerCase(),password=String(b.password||'');
+  if(!validEmail(email))throw Object.assign(new Error('invalid email'),{code:400});
+  if(!mailConfigured())throw Object.assign(new Error('email verification not configured'),
+    {code:503,mailNotConfigured:true});
+  const acc=await getAccount(email);
+  if(!acc||acc.email_verified!==false||!pwMatches(password,acc))
+    throw Object.assign(new Error('cannot resend'),{code:401});
+  const r=await issueVerifyCode(email,acc.name||'');
+  return {email,sent:!!r.sent,cooldown:!!r.cooldown};
 }
 
 
@@ -251,7 +433,7 @@ async function sessionUser(req){
   else acc=local.accounts[sess.email];
   if(!acc)return null;
   if(acc.suspended)return {suspended:true,email:sess.email,pid:sess.pid||acc.pid};
-  return {email:sess.email,pid:sess.pid||acc.pid,name:acc.name||'',role:roleFor(sess.email,acc.role)};
+  return {email:sess.email,pid:sess.pid||acc.pid,name:acc.name||'',role:roleFor(sess.email,acc.role),provider:acc.auth_provider||'email'};
 }
 async function requireAdmin(req,res){
   const u=await sessionUser(req);
@@ -303,11 +485,11 @@ async function googleAccount(payload,fallbackPid){
     if(acc&&acc.suspended)throw Object.assign(new Error('account suspended'),{code:403});
     if(!acc){
       const pid=clean(fallbackPid,64)||('p'+crypto.randomBytes(6).toString('hex'));
-      await pool.query("INSERT INTO accounts(email,pid,name,salt,password_hash,role,google_sub,auth_provider) VALUES($1,$2,$3,'','',$4,$5,'google')",
+      await pool.query("INSERT INTO accounts(email,pid,name,salt,password_hash,role,google_sub,auth_provider,email_verified) VALUES($1,$2,$3,'','',$4,$5,'google',TRUE)",
         [email,pid,name,role,sub]);
       acc={email,pid,name,role};
     }else{
-      await pool.query('UPDATE accounts SET google_sub=$1,auth_provider=$2,role=$3,name=CASE WHEN $4<>\'\' THEN $4 ELSE name END,updated_at=now() WHERE email=$5',
+      await pool.query('UPDATE accounts SET google_sub=$1,auth_provider=$2,role=$3,email_verified=TRUE,name=CASE WHEN $4<>\'\' THEN $4 ELSE name END,updated_at=now() WHERE email=$5',
         [sub,'google',role,name,acc.email]);
       acc.role=role;if(name)acc.name=name;
     }
@@ -318,14 +500,45 @@ async function googleAccount(payload,fallbackPid){
   if(acc&&acc.suspended)throw Object.assign(new Error('account suspended'),{code:403});
   if(!acc){
     const pid=clean(fallbackPid,64)||('p'+crypto.randomBytes(6).toString('hex'));
-    acc={email,pid,name,salt:'',password_hash:'',role,google_sub:sub,auth_provider:'google'};
+    acc={email,pid,name,salt:'',password_hash:'',role,google_sub:sub,auth_provider:'google',email_verified:true};
     local.accounts[email]=acc;
-  }else{acc.google_sub=sub;acc.auth_provider='google';acc.role=role;if(name)acc.name=name;}
+  }else{acc.google_sub=sub;acc.auth_provider='google';acc.role=role;acc.email_verified=true;if(name)acc.name=name;}
   saveLocal();
   const session=await createSession(acc.email,acc.pid);
   return {email:acc.email,pid:acc.pid,name:acc.name||name,role,session,provider:'google'};
 }
-const oauthStates=new Map();
+/* OAuth state is stateless + HMAC-signed (not kept in memory): Render free
+   sleeps/restarts between /start and Google's callback, which used to lose
+   the in-memory Map and show {"error":"bad oauth state"}. The signing key
+   comes from env already on the server, so state survives restarts. */
+const oauthStateKey=process.env.OAUTH_STATE_SECRET||process.env.GOOGLE_CLIENT_SECRET||crypto.randomBytes(32).toString('hex');
+function makeOAuthState(web,admin){
+  const payload=Buffer.from(JSON.stringify({exp:Date.now()+30*60*1000,web:!!web,admin:!!admin,
+    n:crypto.randomBytes(12).toString('hex')})).toString('base64url');
+  const sig=crypto.createHmac('sha256',oauthStateKey).update(payload).digest('base64url');
+  return payload+'.'+sig;
+}
+function parseOAuthState(state){
+  const parts=String(state||'').split('.');
+  if(parts.length!==2)return null;
+  const expected=crypto.createHmac('sha256',oauthStateKey).update(parts[0]).digest('base64url');
+  const a=Buffer.from(parts[1]),b=Buffer.from(expected);
+  if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;
+  try{const st=JSON.parse(Buffer.from(parts[0],'base64url').toString('utf8'));
+    if(!st||st.exp<Date.now())return null;return st;}catch(e){return null;}
+}
+function sendOAuthRetry(res){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+  res.end(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>سباق البحار</title>
+<style>body{margin:0;font-family:system-ui,Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#e8f7ff,#fff8ec);color:#073b5c;text-align:center;padding:48px 20px}
+a{display:inline-block;margin:10px;padding:14px 28px;border-radius:14px;background:#0284c7;color:#fff;text-decoration:none;font-size:1.1rem;font-weight:700}
+a.alt{background:#fff;color:#0369a1;border:2px solid #0284c7}</style></head><body>
+<h1>⛵ سباق البحار</h1><p>انتهت جلسة الدخول أو تأخرت. اضغط الزر وحاول مرة أخرى، سيعمل مباشرة.</p>
+<a href="/api/auth/google/start?return=admin">دخول لوحة التحكم بـ Google</a><br>
+<a class="alt" href="/api/auth/google/start?return=web">دخول اللعبة بـ Google</a>
+</body></html>`);
+}
 function publicBase(req){return (process.env.PUBLIC_BASE_URL||('https://'+req.headers.host)).replace(/\/$/,'');}
 async function adminOverview(){
   if(pool){
@@ -429,7 +642,7 @@ async function mmPersistRoom(race,status){
 function mmCreateRace(a,b,stage,code){
   code=code||('R'+crypto.randomBytes(3).toString('hex').toUpperCase());
   const now=Date.now();
-  const mk=q=>({pid:q.pid,name:q.name||'لاعب',email:q.email||'',isAdmin:!!q.isAdmin,cheatFlags:0,boat:Math.max(0,Math.min(9,+q.boat||0)),
+  const mk=q=>({pid:q.pid,name:q.name||'لاعب',email:q.email||'',isAdmin:!!q.isAdmin,cheatFlags:0,boat:Math.max(0,Math.min(19,+q.boat||0)),
     dist:0,x:0,speed:0,finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
   const race={code,stage,startAt:now+6000,createdAt:now,tournament:!!(a.tournament||b.tournament),chat:[],chatSeq:0,blocks:new Map(),voiceReady:new Map(),
     players:new Map([[a.pid,mk(a)],[b.pid,mk(b)]])};
@@ -451,7 +664,7 @@ function mmFind(b){
       return {ok:true,status:'matched',matched:true,online:mmOnlineCount(),...mmRaceView(race,pid)};}
   }
   const me={pid,name:clean(b.name,20)||'لاعب',stage:Math.max(1,Math.min(24,+b.stage||1)),
-    level:+b.level||1,boat:Math.max(0,Math.min(9,+b.boat||0)),tournament:!!b.tournament,email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,
+    level:+b.level||1,boat:Math.max(0,Math.min(19,+b.boat||0)),tournament:!!b.tournament,email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,
     tournPoints:Math.max(0,Math.min(100000,+b.tournPoints||0)),at:Date.now(),lastSeen:Date.now()};
   if(me.tournament)me.stage=Math.max(me.stage,tournTier(me.tournPoints).minStage);
   // match ONLY a real player who is searching right now; prefer closest stage/level
@@ -493,7 +706,7 @@ function mmProgress(b){
   if(!race) throw Object.assign(new Error('race not found'),{code:404});
   const me=race.players.get(pid);
   if(!me) throw Object.assign(new Error('not in race'),{code:403});
-  const now=Date.now(),len=stageLen(race.stage);
+  const now=Date.now(),len=onlineLen(race.stage); // v4.0 online long distance
   me.lastSeen=now;
   // anti-cheat: distance is monotonic and cannot jump faster than a legit boat
   const dt=Math.min(1.5,Math.max(0.05,(now-me.lastDistAt)/1000)); // cap: countdown/lag cannot bank distance
@@ -664,11 +877,13 @@ async function tournEntry(weekKey,pid){
   return ((local.tournEntries||{})[weekKey+'|'+pid])||null;
 }
 async function tournStandings(weekKey,limit){
-  if(pool){const q=await pool.query(`SELECT pid,name,points,races,wins,best_time AS "bestTime",disqualified
-      FROM tournament_entries WHERE week_key=$1 AND disqualified=FALSE
-      ORDER BY points DESC,wins DESC,best_time ASC NULLS LAST,joined_at ASC LIMIT $2`,[weekKey,limit||20]);
+  if(pool){const q=await pool.query(`SELECT e.pid,e.name,e.points,e.races,e.wins,e.best_time AS "bestTime",e.disqualified
+      FROM tournament_entries e LEFT JOIN accounts a ON a.email=e.email
+      WHERE e.week_key=$1 AND e.disqualified=FALSE AND COALESCE(a.role,'')<>'admin'
+        AND ($3='' OR LOWER(COALESCE(e.email,''))<>$3)
+      ORDER BY e.points DESC,e.wins DESC,e.best_time ASC NULLS LAST,e.joined_at ASC LIMIT $2`,[weekKey,limit||20,ADMIN_EMAIL]);
     return q.rows.map((r,i)=>({rank:i+1,pid:r.pid,name:r.name||'لاعب',points:+r.points,races:+r.races,wins:+r.wins,bestTime:r.bestTime==null?null:+r.bestTime,tier:tournTier(r.points).key,qualified:+r.races>=TOURN_QUALIFY_RACES}));}
-  return Object.values(local.tournEntries||{}).filter(e=>e.week_key===weekKey&&!e.disqualified)
+  return Object.values(local.tournEntries||{}).filter(e=>e.week_key===weekKey&&!e.disqualified&&!isAdminEmail(e.email))
     .sort((a,b)=>b.points-a.points||b.wins-a.wins||((a.best_time||1e9)-(b.best_time||1e9)))
     .slice(0,limit||20).map((e,i)=>({rank:i+1,pid:e.pid,name:e.name||'لاعب',points:e.points,races:e.races,wins:e.wins,bestTime:e.best_time==null?null:e.best_time,tier:tournTier(e.points).key,qualified:e.races>=TOURN_QUALIFY_RACES}));
 }
@@ -796,7 +1011,7 @@ async function tournStatus(pid){
       const mine=all.find(r=>r.pid===pid);
       me={entered:true,points:+e.points,races:+e.races,wins:+e.wins,
         rank:mine?mine.rank:null,disqualified:!!e.disqualified,
-        tier:tournTier(e.points).key,qualified:+e.races>=TOURN_QUALIFY_RACES};}
+        tier:tournTier(e.points).key,qualified:+e.races>=TOURN_QUALIFY_RACES,isAdmin:await isAdminAccount(e.email||'')};}
     else me={entered:false,points:0,races:0,wins:0,rank:null};
   }
   const prevKey=omanWeek(w.startsAt-1000).key;
@@ -886,9 +1101,10 @@ async function tournFinalizeRace(race){
         p.tournPoints=0;p.tournCounted=false;continue;}
       const opp=players.find(x=>x.pid!==p.pid);
       const pos=(p===winner)?1:2;
+      const pAdmin=!!p.isAdmin||await isAdminAccount(p.email||entry.email||'');
       let pts=p.finished?(pos===1?60:25)+Math.min(24,race.stage):0;
       const caps=await tournCountedToday(w.key,p.pid,opp?opp.pid:'');
-      const counted=pts>0&&caps.total<TOURN_DAILY_CAP&&caps.pair<TOURN_PAIR_CAP;
+      const counted=!pAdmin&&pts>0&&caps.total<TOURN_DAILY_CAP&&caps.pair<TOURN_PAIR_CAP; // admin wins, never ranked
       if(!counted)pts=0;
       let inserted=false;
       if(pool){
@@ -976,6 +1192,107 @@ main{max-width:760px;margin:0 auto;padding:40px 20px 60px}h1{font-size:2.2rem;ma
 .card{background:#fff;border-radius:18px;padding:22px 26px;box-shadow:0 6px 24px rgba(3,105,161,.12);margin:18px 0}
 a{color:#0284c7}.badge{display:inline-block;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 14px;font-weight:700}
 footer{text-align:center;color:#5b7a8c;font-size:.9rem;margin-top:30px}[dir=ltr]{text-align:left}`;
+
+/* ---------- v3.9 reasonable-price shop products (max $9.99) + alt-store PayPal (Play version has no PayPal) ---------- */
+const SHOP_PRODUCTS={
+ gems40:{gems:40,price:0.99},gems100:{gems:100,price:1.99},gems250:{gems:250,price:3.99},
+ gems600:{gems:600,price:5.99},gems1400:{gems:1400,price:7.99},gems3000:{gems:3000,price:9.99},
+ coins2000:{coins:2000,price:0.99},coins5000:{coins:5000,price:1.99},coins12000:{coins:12000,price:3.99},
+ coins30000:{coins:30000,price:5.99},coins70000:{coins:70000,price:7.99},coins150000:{coins:150000,price:9.99},
+ chest_sailor:{coins:6000,gems:80,price:1.99},chest_treasure:{coins:14000,gems:200,price:3.99},
+ chest_gold:{coins:32000,gems:500,price:5.99},vip30:{price:1.99,vipDays:30}};
+function paypalConfigured(){return !!(process.env.PAYPAL_CLIENT_ID&&process.env.PAYPAL_CLIENT_SECRET);}
+function paypalBase(){return process.env.PAYPAL_API_BASE||(process.env.PAYPAL_ENV==='sandbox'
+  ?'https://api-m.sandbox.paypal.com':'https://api-m.paypal.com');}
+let ppToken=null,ppTokenExp=0;
+async function paypalToken(){
+  if(ppToken&&Date.now()<ppTokenExp-60000)return ppToken;
+  const auth=Buffer.from(process.env.PAYPAL_CLIENT_ID+':'+process.env.PAYPAL_CLIENT_SECRET).toString('base64');
+  const r=await fetch(paypalBase()+'/v1/oauth2/token',{method:'POST',
+    headers:{Authorization:'Basic '+auth,'Content-Type':'application/x-www-form-urlencoded'},
+    body:'grant_type=client_credentials'});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.access_token)throw Object.assign(new Error('paypal auth failed'),{code:502});
+  ppToken=d.access_token;ppTokenExp=Date.now()+(+d.expires_in||3000)*1000;return ppToken;}
+async function paypalApi(pathname,method,body){
+  const tok=await paypalToken();
+  const r=await fetch(paypalBase()+pathname,{method:method||'GET',
+    headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},
+    body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  return {status:r.status,data:d};}
+async function ensurePlayerRow(pid,name){
+  if(pool)await pool.query("INSERT INTO players(pid,name) VALUES($1,$2) ON CONFLICT(pid) DO NOTHING",[pid,name||'']);
+  else if(!local.players[pid]){local.players[pid]={pid,name:name||'',coins:500,gems:25,vipUntil:0,vipClaimDay:''};saveLocal();}}
+/* Credit exactly once: purchases.play_token UNIQUE stores the PayPal order id. */
+async function fulfillPurchase(orderId,pid,productId,amount){
+  const prod=SHOP_PRODUCTS[productId];if(!prod)return {ok:false,error:'unknown product'};
+  await ensurePlayerRow(pid,'');
+  const vipUntil=prod.vipDays?Date.now()+prod.vipDays*86400000:0;
+  if(pool){
+    const ins=await pool.query(
+      `INSERT INTO purchases(pid,product_id,coins,gems,amount_usd,channel,play_token)
+       VALUES($1,$2,$3,$4,$5,'paypal',$6) ON CONFLICT(play_token) DO NOTHING RETURNING id`,
+      [pid,productId,prod.coins||0,prod.gems||0,amount,orderId]);
+    if(!ins.rows.length){ // already fulfilled
+      const q=await pool.query('SELECT vip_until FROM players WHERE pid=$1',[pid]);
+      return {ok:true,fulfilled:true,already:true,productId,vipUntil:+(q.rows[0]||{}).vip_until||0};}
+    const upd=await pool.query(
+      `UPDATE players SET coins=coins+$1,gems=COALESCE(gems,0)+$2,
+       vip_until=GREATEST(COALESCE(vip_until,0),$3),updated_at=now() WHERE pid=$4 RETURNING vip_until`,
+      [prod.coins||0,prod.gems||0,vipUntil,pid]);
+    return {ok:true,fulfilled:true,productId,coins:prod.coins||0,gems:prod.gems||0,
+      vipUntil:+(upd.rows[0]||{}).vip_until||0};
+  }
+  if((local.purchases||[]).some(x=>x.play_token===orderId))
+    return {ok:true,fulfilled:true,already:true,productId,vipUntil:(local.players[pid]||{}).vipUntil||0};
+  local.purchases.push({id:Date.now(),pid,product:productId,product_id:productId,
+    coins:prod.coins||0,gems:prod.gems||0,amount_usd:amount,channel:'paypal',play_token:orderId});
+  const pl=local.players[pid];pl.coins=(pl.coins||0)+(prod.coins||0);pl.gems=(pl.gems||0)+(prod.gems||0);
+  if(vipUntil)pl.vipUntil=Math.max(pl.vipUntil||0,vipUntil);
+  saveLocal();
+  return {ok:true,fulfilled:true,productId,coins:prod.coins||0,gems:prod.gems||0,vipUntil:pl.vipUntil||0};}
+async function paypalCaptureAndFulfill(orderId){
+  const got=await paypalApi('/v2/checkout/orders/'+encodeURIComponent(orderId));
+  if(got.status>=400)return {ok:false,error:'order not found',code:404};
+  let order=got.data;
+  if(order.status==='APPROVED'){
+    const cap=await paypalApi('/v2/checkout/orders/'+encodeURIComponent(orderId)+'/capture','POST',{});
+    if(cap.status<400)order=cap.data;
+    else { // capture may have raced; re-read
+      const again=await paypalApi('/v2/checkout/orders/'+encodeURIComponent(orderId));
+      if(again.status<400)order=again.data;}
+  }
+  if(order.status!=='COMPLETED')return {ok:true,fulfilled:false,status:order.status||'PENDING'};
+  const unit=(order.purchase_units||[])[0]||{};
+  const custom=String(unit.custom_id||'');const sep=custom.lastIndexOf('|');
+  const pid=sep>0?custom.slice(0,sep):'',productId=sep>0?custom.slice(sep+1):'';
+  const prod=SHOP_PRODUCTS[productId];
+  const amt=parseFloat(unit.amount&&unit.amount.value);
+  const cur=unit.amount&&unit.amount.currency_code;
+  if(!pid||!prod||cur!=='USD'||Math.abs(amt-prod.price)>0.001)
+    return {ok:false,error:'order mismatch',code:400};
+  return fulfillPurchase(orderId,pid,productId,amt);}
+function omanDayStr(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Muscat'}).format(new Date());}
+  catch(e){return new Date().toISOString().slice(0,10);}}
+async function vipClaim(pid){
+  const today=omanDayStr();
+  if(pool){
+    const q=await pool.query('SELECT vip_until,vip_claim_day FROM players WHERE pid=$1',[pid]);
+    const row=q.rows[0];if(!row||+row.vip_until<Date.now())return {ok:false,error:'vip not active',code:403};
+    if(row.vip_claim_day===today)return {ok:false,error:'already claimed',code:409};
+    const upd=await pool.query(
+      `UPDATE players SET vip_claim_day=$1,coins=coins+500,gems=COALESCE(gems,0)+5,updated_at=now()
+       WHERE pid=$2 AND vip_claim_day<>$1 RETURNING pid`,[today,pid]);
+    if(!upd.rows.length)return {ok:false,error:'already claimed',code:409};
+    return {ok:true,coins:500,gems:5};
+  }
+  const pl=local.players[pid];
+  if(!pl||(pl.vipUntil||0)<Date.now())return {ok:false,error:'vip not active',code:403};
+  if(pl.vipClaimDay===today)return {ok:false,error:'already claimed',code:409};
+  pl.vipClaimDay=today;pl.coins=(pl.coins||0)+500;pl.gems=(pl.gems||0)+5;saveLocal();
+  return {ok:true,coins:500,gems:5};}
+
 function homePage() {
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1022,7 +1339,7 @@ function privacyPage() {
 <ul>
 <li><b>Google sign-in:</b> your name, email address, profile picture (if any) and Google account ID, used only to create your game account and sign you in. We never access your Google password, mail or files.</li>
 <li><b>Gameplay data:</b> stage progress, coins, boats and upgrades, race results and leaderboard ranking.</li>
-<li><b>Purchases:</b> records of optional in-game coin purchases (via Google Play); we never receive your payment card details.</li>
+<li><b>Purchases:</b> records of optional in-game purchases (via Google Play, or via PayPal in alternative-store versions); we never receive your payment card details.</li>
 </ul>
 <h3>How we use it</h3>
 <p>To run the game, save and sync your progress across devices, show leaderboards, prevent cheating, and provide support. <b>We do not sell your data or share it for advertising, and the game has no ads.</b></p>
@@ -1046,7 +1363,8 @@ const server = http.createServer(async (req, res) => {
     if ((url.pathname === '/admin/' || url.pathname === '/admin/index.html') && req.method === 'GET') return sendAdmin(res);
     if (url.pathname === '/health')
       return send(res, 200, { ok: true, db: pool ? 'postgres' : 'local-json',
-        players: pool ? undefined : Object.keys(local.players).length });
+        players: pool ? undefined : Object.keys(local.players).length, paypalConfigured: paypalConfigured(),
+        mailConfigured: mailConfigured(), googleConfigured: !!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET), version:'4.2.1' });
     if (url.pathname === '/api/players/sync' && req.method === 'POST') {
       const p = await readBody(req); const row = await syncPlayer(p);
       return send(res, 200, { ok: true, pid: row.pid });
@@ -1054,9 +1372,28 @@ const server = http.createServer(async (req, res) => {
     if ((url.pathname === '/api/auth/register' || url.pathname === '/api/auth/login') && req.method === 'POST') {
       const b = await readBody(req);
       try { const a = await authAccount(b, url.pathname.endsWith('register'));
+        if(a.verificationRequired)
+          return send(res, 200, { ok:true, verificationRequired:true, email:a.email });
         const role=roleFor(a.email,a.role),session=await createSession(a.email,a.pid);
         return send(res, 200, { ok:true, email:a.email, pid:a.pid, name:a.name, role, session, provider:'email' }); }
-      catch(e){ return send(res, e.code||400, { error:String(e.message||e) }); }
+      catch(e){ return send(res, e.code||400, { error:String(e.message||e),
+        verificationRequired:!!e.verificationRequired, mailNotConfigured:!!e.mailNotConfigured,
+        email:e.email||undefined }); }
+    }
+    if (url.pathname === '/api/auth/verify-email' && req.method === 'POST') {
+      const b = await readBody(req);
+      try { const a = await verifyEmailCode(b);
+        const role=roleFor(a.email,a.role),session=await createSession(a.email,a.pid);
+        return send(res, 200, { ok:true, email:a.email, pid:a.pid, name:a.name, role, session, provider:'email' }); }
+      catch(e){ return send(res, e.code||400, { error:String(e.message||e),
+        verificationRequired:!!e.verificationRequired, attemptsLeft:e.attemptsLeft }); }
+    }
+    if (url.pathname === '/api/auth/resend-code' && req.method === 'POST') {
+      const b = await readBody(req);
+      try { const a = await resendVerifyCode(b);
+        return send(res, 200, { ok:true, verificationRequired:true, ...a }); }
+      catch(e){ return send(res, e.code||400, { error:String(e.message||e),
+        mailNotConfigured:!!e.mailNotConfigured }); }
     }
 
     if (url.pathname === '/api/auth/google' && req.method === 'POST') {
@@ -1069,21 +1406,20 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/auth/google/start' && req.method === 'GET') {
       const clientId=(process.env.GOOGLE_CLIENT_ID||'').split(',')[0].trim();
       if(!clientId||!process.env.GOOGLE_CLIENT_SECRET) return send(res,503,{error:'google oauth not configured'});
-      const state=crypto.randomBytes(24).toString('hex');
-      oauthStates.set(state,{exp:Date.now()+10*60*1000,
-        web:url.searchParams.get('return')==='web',
-        admin:url.searchParams.get('return')==='admin'});
+      const state=makeOAuthState(url.searchParams.get('return')==='web',
+        url.searchParams.get('return')==='admin');
       const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
       const q=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',
         scope:'openid email profile',state,prompt:'select_account'});
+      const hint=clean(url.searchParams.get('hint')||'',80).trim().toLowerCase();
+      if(validEmail(hint))q.set('login_hint',hint);
       res.writeHead(302,{Location:'https://accounts.google.com/o/oauth2/v2/auth?'+q});return res.end();
     }
     if (url.pathname === '/api/auth/google/callback' && req.method === 'GET') {
       try{
         const state=url.searchParams.get('state')||'',code=url.searchParams.get('code')||'';
-        const st=oauthStates.get(state);
-        if(!st||st.exp<Date.now())throw new Error('bad oauth state');
-        oauthStates.delete(state);
+        const st=parseOAuthState(state);
+        if(!st||!code)return sendOAuthRetry(res);
         const redirect=process.env.GOOGLE_REDIRECT_URI||(publicBase(req)+'/api/auth/google/callback');
         const tr=await fetch('https://oauth2.googleapis.com/token',{method:'POST',
           headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -1096,13 +1432,13 @@ const server = http.createServer(async (req, res) => {
           :st.web?('/app/?session='+encodeURIComponent(a.session))
           :('boatrace://auth?session='+encodeURIComponent(a.session));
         res.writeHead(302,{Location:dest});return res.end();
-      }catch(e){ return send(res,401,{error:String(e.message||e)}); }
+      }catch(e){ return sendOAuthRetry(res); }
     }
     if (url.pathname === '/api/auth/me' && req.method === 'GET') {
       const u=await sessionUser(req);
       if(!u)return send(res,401,{error:'not signed in'});
       if(u.suspended)return send(res,403,{error:'account suspended'});
-      return send(res,200,{ok:true,...u,provider:'google'});
+      return send(res,200,{ok:true,...u});
     }
     if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
       const m=String(req.headers.authorization||'').match(/^Bearer\s+(.+)$/);
@@ -1376,10 +1712,56 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res,404,{error:'admin route not found'});
     }
+
+    if (url.pathname === '/api/paypal/create-order' && req.method === 'POST') {
+      const b = await readBody(req);
+      const u = await sessionUser(req).catch(()=>null);
+      if (!u || u.suspended) return send(res, 401, { ok:false, error:'sign in required' });
+      if (!paypalConfigured()) return send(res, 503, { ok:false, error:'paypal not configured' });
+      const productId = clean(b.productId, 40), prod = SHOP_PRODUCTS[productId];
+      if (!prod) return send(res, 400, { ok:false, error:'unknown product' });
+      if (rateLimited('pp:'+u.pid, 20, 3600000)) return send(res, 429, { ok:false, error:'too many orders' });
+      const base = publicBase(req);
+      const created = await paypalApi('/v2/checkout/orders','POST',{
+        intent:'CAPTURE',
+        purchase_units:[{amount:{currency_code:'USD',value:prod.price.toFixed(2)},
+          custom_id:u.pid+'|'+productId, description:'Sailor Boat Race '+productId}],
+        application_context:{brand_name:'Sailor Boat Race',user_action:'PAY_NOW',
+          return_url:base+'/api/paypal/return',cancel_url:base+'/api/paypal/cancel'}});
+      const approve=((created.data.links)||[]).find(l=>l.rel==='approve');
+      if (created.status>=400 || !approve) return send(res, 502, { ok:false, error:'paypal order failed' });
+      return send(res, 200, { ok:true, orderId:created.data.id, approveUrl:approve.href });
+    }
+    if (url.pathname === '/api/paypal/status' && req.method === 'GET') {
+      const u = await sessionUser(req).catch(()=>null);
+      if (!u || u.suspended) return send(res, 401, { ok:false, error:'sign in required' });
+      if (!paypalConfigured()) return send(res, 503, { ok:false, error:'paypal not configured' });
+      const orderId = clean(url.searchParams.get('orderId'), 64);
+      if (!orderId) return send(res, 400, { ok:false, error:'orderId required' });
+      const r = await paypalCaptureAndFulfill(orderId);
+      return send(res, r.ok?200:(r.code||400), r);
+    }
+    if ((url.pathname === '/api/paypal/return' || url.pathname === '/api/paypal/cancel') && req.method === 'GET') {
+      const orderId = clean(url.searchParams.get('token'), 64);
+      let status = url.pathname.endsWith('cancel') ? 'cancelled' : 'pending';
+      if (status==='pending' && orderId && paypalConfigured()) {
+        try { const r = await paypalCaptureAndFulfill(orderId);
+          status = r.fulfilled ? 'ok' : 'pending'; } catch(e) {}
+      }
+      res.writeHead(302,{Location:'boatrace://paypal?status='+status});
+      return res.end();
+    }
+    if (url.pathname === '/api/vip/claim' && req.method === 'POST') {
+      const b = await readBody(req);
+      const u = await sessionUser(req).catch(()=>null);
+      if (!u || u.suspended) return send(res, 401, { ok:false, error:'sign in required' });
+      const r = await vipClaim(u.pid);
+      return send(res, r.ok?200:(r.code||400), r);
+    }
     if (url.pathname === '/api/results' && req.method === 'POST') {
       const b = await readBody(req);
       try { const r = await submitResult(b, req.socket.remoteAddress||'');
-        return send(res, 200, { ok:true, verified:r.verified }); }
+        return send(res, 200, { ok:true, verified:r.verified, counted:r.counted!==false, admin:!!r.admin }); }
       catch(e){ return send(res, e.code||400, { error:String(e.message||e) }); }
     }
     if (url.pathname === '/api/leaderboard')
@@ -1406,7 +1788,7 @@ const server = http.createServer(async (req, res) => {
         const now=Date.now();
         race={code,stage,startAt:0,createdAt:now,waiting:true,tournament:!!b.tournament,chat:[],chatSeq:0,blocks:new Map(),voiceReady:new Map(),
           players:new Map([[pid,{pid,name:clean(b.name,20)||'لاعب',
-            boat:Math.max(0,Math.min(9,+b.boat||0)),email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,cheatFlags:0,dist:0,x:0,speed:0,
+            boat:Math.max(0,Math.min(19,+b.boat||0)),email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,cheatFlags:0,dist:0,x:0,speed:0,
             finished:false,finishTime:null,lastSeen:now,lastDistAt:now}]])};
         mmRaces.set(code,race);mmByPid.set(pid,code);mmQueue.delete(pid);
         mmPersistRoom(race,'waiting');
@@ -1429,7 +1811,7 @@ const server = http.createServer(async (req, res) => {
           if (race.players.size>=2) return send(res, 409, { error: 'room full' });
           const now=Date.now();
           race.players.set(pid,{pid,name:clean(b.name,20)||'لاعب',
-            boat:Math.max(0,Math.min(9,+b.boat||0)),email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,cheatFlags:0,dist:0,x:0,speed:0,
+            boat:Math.max(0,Math.min(19,+b.boat||0)),email:clean(b._email||'',80).toLowerCase(),isAdmin:!!b._admin,cheatFlags:0,dist:0,x:0,speed:0,
             finished:false,finishTime:null,lastSeen:now,lastDistAt:now});
           mmByPid.set(pid,code);mmQueue.delete(pid);
           race.waiting=false;race.startAt=now+6000; // synchronized start for both
