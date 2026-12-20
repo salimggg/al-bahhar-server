@@ -322,9 +322,87 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 .island.lock .go2{background:#d7ecf7;color:#7aa7bd}
 @media(max-width:700px){.islandGrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-height:520px){#scr-adventure .note{display:none}.island .emo{font-size:calc(26px*var(--u))}}
+
+/* v3.4 professional loading + how to play + exit confirm */
+#loader{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(180deg,#aee7ff 0%,#dff6ff 42%,#7fd4f2 72%,#0891d8 100%);transition:opacity .45s ease;font-family:inherit}
+#loader.done{opacity:0;pointer-events:none}
+#loader .sun{position:absolute;top:6%;inset-inline-end:8%;width:calc(74px*var(--u));height:calc(74px*var(--u));border-radius:50%;background:radial-gradient(circle,#fff7cc,#ffd84d 62%,#ffb62e);box-shadow:0 0 44px #ffd84daa;animation:loadSun 2.6s ease-in-out infinite}
+@keyframes loadSun{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+#loader .cloud{position:absolute;color:#ffffffd9;font-size:calc(44px*var(--u));animation:loadCloud 7s linear infinite}
+@keyframes loadCloud{from{transform:translateX(-14vw)}to{transform:translateX(14vw)}}
+#loader .wave{position:absolute;left:-10%;width:120%;border-radius:50%;background:#ffffff55;animation:loadWave 3.2s ease-in-out infinite}
+@keyframes loadWave{0%,100%{transform:translateX(0) translateY(0)}50%{transform:translateX(2.5%) translateY(-7px)}}
+#loader .loadCard{position:relative;z-index:2;text-align:center;padding:calc(10px*var(--u)) calc(18px*var(--u));max-width:min(680px,94vw)}
+#loader .loadLogo{height:min(32dvh,calc(158px*var(--u)));width:auto;aspect-ratio:1;object-fit:cover;border-radius:calc(20px*var(--u));border:3px solid #fff;box-shadow:0 14px 34px #0673b844;animation:loadBob 2.2s ease-in-out infinite;background:#fff}
+@keyframes loadBob{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-7px) rotate(.6deg)}}
+#loader h1{margin:calc(8px*var(--u)) 0 0;color:#075d92;font-size:calc(34px*var(--u));font-weight:900;text-shadow:0 2px 0 #fff}
+#loader .loadSub{color:#386d8a;font-weight:800;font-size:calc(14.5px*var(--u));margin-top:2px}
+#loader .loadBarWrap{position:relative;margin:calc(16px*var(--u)) auto 0;width:min(calc(520px*var(--u)),86vw);height:calc(20px*var(--u));background:#ffffffc9;border:2px solid #fff;border-radius:99px;box-shadow:inset 0 2px 6px #0673b833,0 6px 16px #0673b833}
+#loader .loadBar{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#22c3ee,#0891d8 55%,#ffb62e);transition:width .18s ease}
+#loader .loadBoat{position:absolute;top:calc(-27px*var(--u));font-size:calc(27px*var(--u));transform:translateX(-50%);filter:drop-shadow(0 3px 3px #0673b855);transition:left .18s ease,right .18s ease}
+#loader .loadPct{margin-top:calc(7px*var(--u));color:#075d92;font-weight:900;font-size:calc(16px*var(--u))}
+#loader .loadStep{color:#386d8a;font-weight:800;font-size:calc(13.5px*var(--u));min-height:1.5em}
+#loader .loadTip{margin:calc(8px*var(--u)) auto 0;background:#ffffffd9;border:2px solid #ffe29a;color:#7a5200;border-radius:99px;padding:calc(6px*var(--u)) calc(14px*var(--u));font-weight:800;font-size:calc(12.5px*var(--u));width:fit-content;max-width:92vw}
+#loader .loadVer{position:absolute;bottom:calc(10px*var(--u) + var(--sab));color:#e8f7ff;font-weight:800;font-size:calc(11.5px*var(--u));z-index:2;text-shadow:0 1px 3px #0673b8}
+#mbox:has(.howGrid){width:min(calc(880px*var(--u)),100%)}
+.howGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(8px*var(--u));margin:calc(9px*var(--u)) 0;text-align:start}
+.howStep{background:linear-gradient(140deg,#ffffff,#e9f7ff);border:2px solid #c9efff;border-radius:calc(15px*var(--u));padding:calc(9px*var(--u)) calc(11px*var(--u));display:flex;gap:calc(9px*var(--u));align-items:center}
+.howStep .ic{font-size:calc(27px*var(--u));flex:none}
+.howStep b{display:block;color:#075d92;font-size:calc(14px*var(--u))}
+.howStep span{color:#386d8a;font-size:calc(11.5px*var(--u));line-height:1.5;font-weight:700}
+.howKeys{display:flex;gap:5px;justify-content:center;margin-top:3px}
+.howKeys i{font-style:normal;background:#075d92;color:#fff;border-radius:8px;padding:2px 9px;font-weight:900;font-size:calc(12px*var(--u))}
+.exitBtns{display:grid;grid-template-columns:1fr 1fr;gap:calc(9px*var(--u));margin-top:calc(11px*var(--u))}
+.exitBtns .act{margin-top:0}
+.act.danger{background:linear-gradient(180deg,#ff9a7a,#e64a19);box-shadow:0 4px 0 #b23c12}
+.enterRow{display:flex;gap:calc(10px*var(--u));align-items:center}.enterRow .act{flex:1}
+.howHide{display:flex;flex:none;align-items:center;justify-content:center;gap:8px;color:#386d8a;font-weight:800;font-size:calc(12.5px*var(--u));margin-top:calc(9px*var(--u));cursor:pointer}
+.howHide input{width:calc(19px*var(--u));height:calc(19px*var(--u));accent-color:#0891d8}
+
+#mbox:has(.howGrid){padding:calc(9px*var(--u)) calc(14px*var(--u))}
+#mbox:has(.howGrid) h2{font-size:calc(19px*var(--u));margin-bottom:0}
+#mbox:has(.howGrid) p{font-size:calc(12px*var(--u));margin:1px 0}
+#mbox:has(.howGrid) .howGrid{gap:calc(6px*var(--u));margin:calc(6px*var(--u)) 0}
+#mbox:has(.howGrid) .howStep{padding:calc(6px*var(--u)) calc(8px*var(--u));gap:calc(7px*var(--u))}
+#mbox:has(.howGrid) .howStep .ic{font-size:calc(22px*var(--u))}
+#mbox:has(.howGrid) .howStep b{font-size:calc(13px*var(--u))}
+#mbox:has(.howGrid) .howStep span{font-size:calc(10.5px*var(--u));line-height:1.35}
+#mbox:has(.howGrid) .howKeys i{padding:1px 7px;font-size:calc(11px*var(--u))}
+#mbox:has(.howGrid) .howHide{margin-top:calc(5px*var(--u));font-size:calc(11.5px*var(--u))}
+@media(max-height:520px){#loader .loadLogo{height:min(27dvh,calc(128px*var(--u)))}#loader .loadTip{display:none}#loader h1{font-size:calc(27px*var(--u))}.howStep{padding:calc(6px*var(--u)) calc(9px*var(--u))}}
+
+/* v3.4 big moving speedometer + longer stages */
+#speedo{position:absolute;z-index:7;left:50%;bottom:calc(var(--sab) + 34px*var(--u));transform:translateX(-50%);width:calc(212px*var(--u));background:#fffffff2;border:3px solid #ffb62e;border-radius:calc(20px*var(--u));box-shadow:0 10px 24px #034e7d55;padding:calc(3px*var(--u)) calc(11px*var(--u)) calc(5px*var(--u));text-align:center;direction:ltr;pointer-events:none}
+#speedo .spLabel{display:inline-block;margin-inline-end:calc(7px*var(--u));font-size:calc(12px*var(--u));font-weight:900;color:#8a6100;line-height:1}
+#speedo .spNum{font-size:calc(32px*var(--u));font-weight:900;color:#075d92;line-height:1.02;font-variant-numeric:tabular-nums}
+#speedo .spUnit{font-size:calc(14px*var(--u));font-weight:900;color:#e67e00}
+#speedo .spTrack{position:relative;height:calc(11px*var(--u));background:#dceffc;border-radius:99px;overflow:visible;margin-top:calc(3px*var(--u))}
+#speedFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#22c3ee,#16a34a 58%,#ffb62e 82%,#ef4444)}
+#speedNeedle{position:absolute;top:calc(-5px*var(--u));left:0%;width:calc(5px*var(--u));height:calc(21px*var(--u));background:#dc2626;border:1px solid #fff;border-radius:99px;transform:translateX(-50%);box-shadow:0 2px 5px #0005}
+#speedo .spTicks{display:flex;justify-content:space-between;font-size:calc(9.5px*var(--u));font-weight:900;color:#5b8aa5;line-height:1.2}
+#hudSpeed{display:none!important}
+@media(max-width:700px){#speedo{width:calc(205px*var(--u));bottom:calc(var(--sab) + 30px*var(--u))}#speedo .spNum{font-size:calc(34px*var(--u))}}
 </style>
 </head>
 <body>
+<div id="loader" aria-label="loading">
+  <div class="sun"></div>
+  <div class="cloud" style="top:9%;inset-inline-start:10%">☁️</div>
+  <div class="cloud" style="top:20%;inset-inline-start:58%;animation-delay:-3s;font-size:calc(32px*var(--u))">☁️</div>
+  <div class="wave" style="bottom:-9%;height:24%"></div>
+  <div class="wave" style="bottom:-14%;height:26%;background:#0891d866;animation-delay:-1.4s"></div>
+  <div class="loadCard">
+    <img class="loadLogo" src="logo.jpg" alt="">
+    <h1 id="loadTitle">سباق البحار</h1>
+    <div class="loadSub" id="loadSub">سباق قوارب أونلاين • مغامرة الجزر والكنوز</div>
+    <div class="loadBarWrap"><div class="loadBoat" id="loadBoat">🚤</div><div class="loadBar" id="loadBar"></div></div>
+    <div class="loadPct" id="loadPct">0%</div>
+    <div class="loadStep" id="loadStep">جارٍ تجهيز البحر…</div>
+    <div class="loadTip" id="loadTip">💡 اجمع العملات والصناديق في الطريق</div>
+  </div>
+  <div class="loadVer" id="loadVer">سباق البحار • إصدار 3.4</div>
+</div>
+<script>setTimeout(function(){var l=document.getElementById('loader');if(l&&!l.classList.contains('done')){l.classList.add('done');setTimeout(function(){l.style.display='none'},500);}},9000);</script>
 <div class="topbar">
   <img src="logo.jpg" alt="">
   <div class="ttl"><b id="appName">سباق البحار</b><span id="appSub">سباق قوارب أونلاين</span></div>
@@ -345,13 +423,15 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
     <button class="card" onclick="go('tournament')"><span class="ic">🏆</span><b data-i="tourn">البطولة الأسبوعية</b><span data-i="tournD">نقاط وجوائز عملات</span></button>
     <button class="card" onclick="go('shop')"><span class="ic">🪙</span><b data-i="shop">متجر العملات</b><span data-i="shopD">حزم العملات</span></button>
     <button class="card" onclick="go('settings')"><span class="ic">⚙️</span><b data-i="settings">الإعدادات</b><span data-i="settingsD">تحكم ولغة وصوت</span></button>
+    <button class="card" onclick="showHowTo(false)" style="background:linear-gradient(140deg,#e9f7ff,#c9efff)"><span class="ic">🎮</span><b data-i="howto">طريقة اللعب</b><span data-i="howtoD">تعلّم التحكم قبل السباق</span></button>
+    <button class="card" onclick="askExit()" style="background:linear-gradient(140deg,#fff1e8,#ffd9c4)"><span class="ic">🚪</span><b data-i="exitGame">خروج</b><span data-i="exitGameD">إغلاق اللعبة</span></button>
   </div>
   <div class="advBanner" id="dailyEventBox"></div>
   <div class="announce" id="announceBox"></div><div id="adminHomeCard"></div>
   <div class="profileStrip"><div class="avatar">🧭</div><div style="flex:1"><b id="profName"></b> <span id="profLevel"></span><div class="xpbar"><i id="xpFill"></i></div><small id="profStats" style="color:#5b8aa5"></small></div><div style="font-size:30px">🏆</div></div>
   <h2 class="secT" style="margin-top:14px" data-i="missionsT">🎯 مهام اليوم</h2><div id="missionList"></div>
   <div class="note" style="margin-top:12px" id="homeNote"></div>
-  <div class="ver" id="verTap">سباق البحار • إصدار 3.2</div>
+  <div class="ver" id="verTap">سباق البحار • إصدار 3.4</div>
 </section>
 
 <section id="scr-adventure" class="screen">
@@ -427,7 +507,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
   <div id="accountBox"></div>
   <h2 class="secT" style="margin-top:18px" data-i="achT">🏅 الإنجازات</h2><div id="achList"></div>
   <button class="act" style="background:linear-gradient(180deg,#ff9a7a,#f26d3d);box-shadow:0 4px 0 #c24a1e;margin-top:22px" onclick="resetProgress()" data-i="reset">تصفير التقدم</button>
-  <div class="ver" id="verTap2">سباق البحار • إصدار 3.2</div>
+  <div class="ver" id="verTap2">سباق البحار • إصدار 3.4</div>
 </section>
 
 <section id="scr-admin" class="screen">
@@ -450,7 +530,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <div id="raceWrap">
   <canvas id="cv"></canvas>
   <div class="hud">
-    <button onclick="quitRace()">✕</button>
+    <button onclick="askQuitRace()" aria-label="exit race">✕</button>
     <span class="pill" id="hudPos">1/4</span>
     <span class="pill" id="hudTime">0:00.0</span>
     <span class="pill">🪙 <span id="hudCoins">0</span></span>
@@ -458,6 +538,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
     <span class="pill" id="hudSpeed" style="margin-inline-start:auto">0</span><button id="hudChat" style="display:none" onclick="toggleChatPanel()">💬</button>
   </div>
   <div id="prog"><i id="progFill"></i></div>
+  <div id="speedo" aria-label="speedometer"><div><span class="spLabel" id="speedLabel">السرعة</span><span class="spNum" id="speedNum">0</span> <span class="spUnit" id="speedUnit">عقدة</span></div><div class="spTrack"><div id="speedFill"></div><div id="speedNeedle"></div></div><div class="spTicks"><span>0</span><span id="speedMid">35</span><span id="speedMax">70</span></div></div>
   <div id="count">3</div>
   <div id="chatFeed"></div>
   <div id="chatBtns">
@@ -492,7 +573,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
-/* ===== سباق البحار 3.2 — bright boat racing. No ads. ===== */
+/* ===== سباق البحار 3.4 — bright boat racing. No ads. ===== */
 const API_BASE = 'https://boat-race-server.onrender.com'; // يُضبط عند ربط خادم اللعبة (Render) — انظر boat-race-server/README
 const GOOGLE_WEB_CLIENT_ID = ''; // public OAuth web client id only; secret stays on server
 const $ = id => document.getElementById(id);
@@ -531,7 +612,7 @@ const I18N = {
   sound:'الصوت الرئيسي',soundD:'الموسيقى والمحرك والماء وأصوات السباق',volume:'مستوى الصوت',volumeD:'الموسيقى والمحرك والماء والمؤثرات',testSound:'🔊 جرّب الصوت',playerName:'اسم المستخدم',playerNameD:'محجوز لك وحدك ويظهر في الصدارة',save:'حفظ',reset:'تصفير التقدم',
   speed:'السرعة',control:'التحكم',stability:'الثبات',selected:'✓ قاربك الحالي',select:'اختيار هذا القارب',buy:'فتح بـ',
   stage:'مرحلة',locked:'🔒',btnGhost:'👻 سباق ضد الأشباح',coins:'عملة',gas:'سرعة',brake:'فرامل',turbo:'⚡ تيربو',
-  ver:'سباق البحار • إصدار 3.2',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
+  ver:'سباق البحار • إصدار 3.4',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
   onlineNote:'🌐 أونلاين حقيقي: «ابحث عن سباق» يطابقك مع لاعب حقيقي متصل الآن فقط — لا كمبيوتر ولا أشباح. إن لم يوجد لاعب، نبقى نبحث حتى يتصل واحد.',
   shopNote:'الشراء الحقيقي يُفعَّل بعد نشر اللعبة في Google Play وإنشاء منتجات العملات هناك. الآن تكسب العملات من السباقات والمراحل.',
   notLive:'الشراء لم يُفعَّل بعد',notLiveD:'حزم العملات تُشترى عبر Google Play بعد نشر اللعبة. لا دفع الآن — اجمع العملات من السباقات!',
@@ -552,7 +633,7 @@ const I18N = {
   sound:'Main sound',soundD:'Music, engine, water and race sounds',volume:'Volume',volumeD:'Music, engine, water and effects',testSound:'🔊 Test sound',playerName:'Username',playerNameD:'Reserved for you, shown on the leaderboard',save:'Save',reset:'Reset progress',
   speed:'Speed',control:'Control',stability:'Stability',selected:'✓ Your boat',select:'Select this boat',buy:'Unlock for',
   stage:'Stage',locked:'🔒',btnGhost:'👻 Race the Ghosts',coins:'coins',gas:'GAS',brake:'BRAKE',turbo:'⚡ TURBO',
-  ver:'Sailor Boat Race • Version 3.2',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
+  ver:'Sailor Boat Race • Version 3.4',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
   onlineNote:'🌐 True online: Find Race matches you only with a real player connected right now — no computer, no ghosts. If nobody is online, we keep searching until someone connects.',
   shopNote:'Real purchases activate after the game is published on Google Play and coin products are created there. For now, earn coins by racing.',
   notLive:'Purchases not live yet',notLiveD:'Coin packs will be bought through Google Play after publishing. No payment now — earn coins by racing!',
@@ -583,13 +664,22 @@ Object.assign(I18N.ar,{chatT:'الكلام مع الخصم',micOff:'المايك
 Object.assign(I18N.en,{chatT:'Talk with opponent',micOff:'Mic off',micReady:'Mic ready — hold & talk',micRec:'Recording… release to send',micPermT:'🎤 Microphone permission',micPermD:'Your mic is off and only opens with your permission. If you allow it, hold the mic button and talk; your opponent hears you only if they also allowed voice. You can decline and still race, and mute or stop the mic anytime.',micAllow:'Allow microphone',micDeny:'Not now',micDenied:'Mic off — you can still race',micNoOpp:'Opponent has not allowed voice yet',micSent:'Voice sent 🎤',voiceMsg:'Voice message',playVoice:'▶ Play',muteOpp:'Mute opponent',unmuteOpp:'Unmute',blockOpp:'Block',blockedMsg:'Opponent blocked — no more messages',reportOpp:'Report',reportedMsg:'Report sent to admin ✓',chatPh:'Type a short message…',quick:['Hello 👋','Nice race 🚤','I am coming! 💨','Well done 👏','Again? 🔁'],chatReports:'Chat reports',oppVoiceReady:'Opponent allowed voice ✓',oppVoiceWait:'Opponent has not allowed voice yet'});
 Object.assign(I18N.ar,{adv:'مغامرة الجزر',advShort:'مغامرة',advD:'كنوز ومهام وطقس',advT:'🏝️ مغامرة الجزر والكنوز',advHow:'أبحر بين الجزر، اجمع صناديق الكنز في الطريق، وانتبه للطقس: الرياح والمطر يدفعان قاربك. أكمل جزيرة لتفتح التالية!',advGo:'⛵ أبحر الآن',advLocked:'🔒 أكمل الجزيرة السابقة',advChests:'صناديق الكنز',advMission:'المهمة: اجمع',advChestWord:'صندوقاً',advGotChest:'وجدت كنزاً! 🧰',advDone:'🏝️ أكملت الجزيرة!',advNext:'الجزيرة التالية ▶',advEvent:'🎉 حدث اليوم',advEventD:'كنوز مضاعفة في',advWeather:'طقس اليوم',wx_sunny:'☀️ مشمس',wx_windy:'🌬️ رياح',wx_rain:'🌦️ مطر خفيف',wx_sunset:'🌅 غروب ذهبي',advBest:'أفضل كنوز',advReward:'جائزة الجزيرة'});
 Object.assign(I18N.en,{adv:'Island Adventure',advShort:'Adventure',advD:'Treasures, missions & weather',advT:'🏝️ Island & Treasure Adventure',advHow:'Sail between islands, collect treasure chests on the way, and watch the weather: wind and rain push your boat. Finish an island to unlock the next!',advGo:'⛵ Sail now',advLocked:'🔒 Finish the previous island',advChests:'Treasure chests',advMission:'Mission: collect',advChestWord:'chests',advGotChest:'Treasure found! 🧰',advDone:'🏝️ Island complete!',advNext:'Next island ▶',advEvent:'🎉 Daily event',advEventD:'Double treasure on',advWeather:'Today weather',wx_sunny:'☀️ Sunny',wx_windy:'🌬️ Windy',wx_rain:'🌦️ Light rain',wx_sunset:'🌅 Golden sunset',advBest:'Best chests',advReward:'Island reward'});
+Object.assign(I18N.ar,{appName:'سباق البحار',howto:'طريقة اللعب',howtoD:'تعلّم التحكم قبل السباق',exitGame:'خروج',exitGameD:'إغلاق اللعبة',howtoT:'🎮 طريقة اللعب',howtoSub:'قبل ما تدخل اللعبة، هذه الطريقة باختصار:',enterGame:'▶ دخول اللعبة',howtoHide:'لا تظهر طريقة اللعب عند الدخول مرة أخرى',exitQ:'هل تريد الخروج؟',exitQD:'سيتم إغلاق اللعبة، وتقدّمك محفوظ في حسابك وهاتفك.',yesExit:'نعم، خروج',cancel:'إلغاء',quitRaceQ:'هل تريد الخروج من السباق؟',quitRaceQD:'ستخرج من هذا السباق وتعود للرئيسية.',yesQuit:'نعم، اخرج',keepRacing:'إلغاء، أكمل السباق',webExit:'أغلق الصفحة للخروج من اللعبة',loadSub:'سباق قوارب أونلاين • مغامرة الجزر والكنوز',
+ how1T:'وجّه القارب',how1D:'أزرار ◀ ▶ كبيرة يميناً ويساراً، أو أمل هاتفك من الإعدادات',how2T:'سرعة وفرامل',how2D:'اضغط «سرعة» للإبحار و«فرامل» قبل المنعطفات والعوامات',how3T:'التيربو ⚡',how3D:'دفعة سرعة قوية، ويمتلئ من البوابات والعملات',how4T:'اجمع واكسب',how4D:'عملات وصناديق كنز في الطريق، وتجنّب العوامات',how5T:'المراحل والمغامرة',how5D:'أكمل المراحل والجزر لفتح قوارب ومحركات أقوى',how6T:'أونلاين وبطولة',how6D:'تسابق مع لاعبين حقيقيين واجمع نقاط البطولة الأسبوعية',
+ loadSteps:['جارٍ تجهيز البحر…','جارٍ تجهيز القوارب…','جارٍ فتح الجزر والكنوز…','جارٍ الاتصال بالصدارة…','جاهز للإبحار! 🏁'],
+ loadTips:['💡 اجمع العملات والصناديق في الطريق','💡 البوابات تملأ التيربو ⚡','💡 الفرامل قبل المنعطفات تحميك من العوامات','💡 حدث اليوم: كنوز مضاعفة في جزيرة مختارة','💡 طوّر محركك فور ستروك لسرعة أوضح']});
+Object.assign(I18N.en,{appName:'Sailor Boat Race',howto:'How to Play',howtoD:'Learn controls before racing',exitGame:'Exit',exitGameD:'Close the game',howtoT:'🎮 How to Play',howtoSub:'Before you enter the game, here is how it works:',enterGame:'▶ Enter the game',howtoHide:"Don't show How to Play on entry again",exitQ:'Do you want to exit?',exitQD:'The game will close. Your progress is saved in your account and phone.',yesExit:'Yes, exit',cancel:'Cancel',quitRaceQ:'Exit this race?',quitRaceQD:'You will leave this race and return home.',yesQuit:'Yes, exit race',keepRacing:'Cancel, keep racing',webExit:'Close the page to exit the game',loadSub:'Online boat racing • Island & treasure adventure',
+ how1T:'Steer your boat',how1D:'Big ◀ ▶ buttons, or tilt steering from Settings',how2T:'Gas & brake',how2D:'Hold Gas to sail, Brake before turns and buoys',how3T:'Turbo ⚡',how3D:'A strong speed boost, refilled by gates and coins',how4T:'Collect & win',how4D:'Coins and treasure chests on the way; avoid buoys',how5T:'Stages & adventure',how5D:'Finish stages and islands to unlock stronger boats and engines',how6T:'Online & tournament',how6D:'Race real players and earn weekly tournament points',
+ loadSteps:['Preparing the sea…','Preparing the boats…','Opening islands & treasures…','Connecting to the leaderboard…','Ready to sail! 🏁'],
+ loadTips:['💡 Collect coins and chests on the way','💡 Gates refill your turbo ⚡','💡 Brake before turns to avoid buoys','💡 Daily event: double treasure on one island','💡 Upgrade your 4-stroke engine for clear speed']});
+
 const ISLANDS=[
- {ar:'جزيرة الهلال',en:'Crescent Island',emo:'🌙',map:0,len:1500,chests:5,need:3,reward:350,bg:'linear-gradient(160deg,#dff6ff,#8fe0f7)'},
- {ar:'جزيرة المرجان',en:'Coral Island',emo:'🪸',map:1,len:1900,chests:6,need:4,reward:500,bg:'linear-gradient(160deg,#e0fff7,#7fe6dd)'},
- {ar:'جزيرة الصيادين',en:'Fishermen Island',emo:'🎣',map:2,len:2300,chests:7,need:5,reward:700,bg:'linear-gradient(160deg,#e8f6ff,#9fd8f7)'},
- {ar:'جزيرة اللؤلؤ',en:'Pearl Island',emo:'🦪',map:1,len:2700,chests:8,need:6,reward:950,bg:'linear-gradient(160deg,#fff0f6,#ffd6e8)'},
- {ar:'جزيرة الكنز',en:'Treasure Island',emo:'🧰',map:3,len:3200,chests:9,need:7,reward:1300,bg:'linear-gradient(160deg,#fff7dd,#ffd84d)'},
- {ar:'جزيرة الذهب',en:'Golden Island',emo:'👑',map:3,len:3800,chests:10,need:8,reward:2000,bg:'linear-gradient(160deg,#fff3c4,#ffb62e)'}];
+ {ar:'جزيرة الهلال',en:'Crescent Island',emo:'🌙',map:0,len:2100,chests:5,need:3,reward:350,bg:'linear-gradient(160deg,#dff6ff,#8fe0f7)'},
+ {ar:'جزيرة المرجان',en:'Coral Island',emo:'🪸',map:1,len:2660,chests:6,need:4,reward:500,bg:'linear-gradient(160deg,#e0fff7,#7fe6dd)'},
+ {ar:'جزيرة الصيادين',en:'Fishermen Island',emo:'🎣',map:2,len:3220,chests:7,need:5,reward:700,bg:'linear-gradient(160deg,#e8f6ff,#9fd8f7)'},
+ {ar:'جزيرة اللؤلؤ',en:'Pearl Island',emo:'🦪',map:1,len:3780,chests:8,need:6,reward:950,bg:'linear-gradient(160deg,#fff0f6,#ffd6e8)'},
+ {ar:'جزيرة الكنز',en:'Treasure Island',emo:'🧰',map:3,len:4480,chests:9,need:7,reward:1300,bg:'linear-gradient(160deg,#fff7dd,#ffd84d)'},
+ {ar:'جزيرة الذهب',en:'Golden Island',emo:'👑',map:3,len:5320,chests:10,need:8,reward:2000,bg:'linear-gradient(160deg,#fff3c4,#ffb62e)'}];
 const WEATHERS=['sunny','windy','rain','sunset'];
 function daySeed(){const d=new Date();return d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();}
 function weatherOf(i){return WEATHERS[(daySeed()+i)%4];}
@@ -608,20 +698,21 @@ function renderAdventure(){const t=T(),a=advState(),ev=eventIsland();
     <small class="wx">${t['wx_'+wx]}</small>
     <span class="go2">${open?t.advGo:t.advLocked}</span></button>`;}).join('');}
 function startAdventure(i){const is=ISLANDS[i];startRace(4+i*3,false,null,{island:i,weather:weatherOf(i),double:i===eventIsland()});}
-function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
+function stageCfg(n){ // 1..24 — 3.4: stages 40% longer again (2037m..5418m)
   const map = Math.floor((n-1)/6), k = (n-1)%6;
-  return {n, map, len: Math.round((900 + n*70)*1.5),
-          buoys: 8 + Math.round(n*1.35), gates: 4 + Math.floor(n*0.45),
-          target: Math.round((34 + n*2.2)*1.48*10)/10,
-          reward: Math.round((120 + n*25)*1.3/5)*5, ghost: 0.52 + n*0.012};
+  return {n, map, len: Math.round((900 + n*70)*2.1),
+          buoys: Math.round((8 + Math.round(n*1.35))*1.25), gates: 6 + Math.floor(n*0.45),
+          target: Math.round((34 + n*2.2)*2.072*10)/10,
+          reward: Math.round((120 + n*25)*1.55/5)*5, ghost: 0.52 + n*0.012};
 }
 let state;
 function defState(){return {coins:500,gems:25,wear:{},owned:[0],sel:0,unlockedStage:1,stars:{},best:{},
   up:{engine:0,turbo:0,stab:0},engineMax:0,lang:'ar',sens:100,tilt:false,sound:true,volume:80,adminUnlocked:false,adminPower:true,
-  name:'',xp:0,adv:{unlocked:1,stars:{},chests:{}},stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},tournPrizeSeen:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
+  name:'',xp:0,hideHowto:false,adv:{unlocked:1,stars:{},chests:{}},stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},tournPrizeSeen:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
 function load(){try{state=Object.assign(defState(),JSON.parse(localStorage.getItem('br_state_v1')||'{}'));}catch(e){state=defState();}
   if(state.adminUnlocked&&state.adminPower==null)state.adminPower=true;
   if(!state.distanceV25){state.best=state.best||{};for(const k in state.best)state.best[k]=Math.round(state.best[k]*1.5*10)/10;state.distanceV25=true;}
+  if(!state.distanceV34){state.best=state.best||{};for(const k in state.best)state.best[k]=Math.round(state.best[k]*1.4*10)/10;state.distanceV34=true;}
   state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.wear=state.wear||{};state.gems=Math.max(0,+state.gems||0);if(!state.gemsV31){state.gems+=25;state.gemsV31=true;}state.adv=state.adv||{unlocked:1,stars:{},chests:{}};state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.tournPrizeSeen=state.tournPrizeSeen||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
 function save(){localStorage.setItem('br_state_v1',JSON.stringify(state));$('coinN').textContent=state.coins.toLocaleString();const gn=$('gemN');if(gn)gn.textContent=(state.gems||0).toLocaleString();}
 const T=()=>I18N[state.lang]||I18N.ar;
@@ -630,6 +721,15 @@ const ADMIN_BOOST={topSpeed:2.40,accel:3.00,turboFactor:2.00,turboDuration:2.00,
 function adminPowerOn(){return !!(state.adminUnlocked&&state.adminPower);}
 function engineTier(){return Math.max(0,Math.min(5,state.up.engine||0));}
 function speedKn(v){return Math.round(v*1.94);} // same knots shown on race HUD
+function updateSpeedometer(){const num=$('speedNum');if(!num)return;const t=T();
+  const kn=R?Math.max(0,R.speed*1.94):0;
+  const maxKn=R?Math.max(40,R.maxSpeed*(R.power?R.power.turboFactor:1.55)*1.94):70;
+  const pct=Math.max(0,Math.min(100,kn/maxKn*100));
+  num.textContent=Math.round(kn);
+  $('speedLabel').textContent=t.speed;$('speedUnit').textContent=t.knots;
+  $('speedFill').style.width=pct+'%';$('speedNeedle').style.left=pct+'%';
+  $('speedMid').textContent=Math.round(maxKn/2);$('speedMax').textContent=Math.round(maxKn);
+  const hs=$('hudSpeed');if(hs)hs.textContent=Math.round(kn)+' '+t.knots;}
 function boatCondition(i){const v=(state.wear||{})[i==null?state.sel:i];return v==null?100:Math.max(0,Math.min(100,v));}
 function conditionFactor(i){if(adminPowerOn())return 1;const c=boatCondition(i);
   return c>=70?1:(c>=40?0.94:(c>=20?0.87:0.78));}
@@ -857,7 +957,7 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function isAdmin(){return !!(state.adminUnlocked||(state.account&&state.account.role==='admin'));}
 function authHeaders(){const h={'Content-Type':'application/json'};
   if(state.account&&state.account.session)h.Authorization='Bearer '+state.account.session;return h;}
-const GOOGLE_G=`<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 33.1 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-3.1-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-3.1-.4-3.9z"/></svg>`;
+const GOOGLE_G=`<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 33.1 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-3.1-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.4-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-3.1-.4-3.9z"/></svg>`;
 function renderAccount(){const el=$('accountBox');if(!el)return;const t=T();
   if(state.account&&state.account.email){
     el.innerHTML=`<div class="note">👤 ${t.loggedAs}: <b>${esc(state.name||t.you)}</b> ${isAdmin()?'👑':''}<br><span dir="ltr">${esc(state.account.email)}</span><br><small>${state.account.provider==='google'?t.viaGoogle:t.viaEmail}</small></div>
@@ -1030,6 +1130,87 @@ function renderAnnouncement(){const el=$('announceBox');if(!el)return;
     if(d&&typeof d.text==='string'){localStorage.setItem('br_announcement',d.text);
       el.style.display=d.text?'block':'none';el.textContent=d.text?'📣 '+d.text:'';}}).catch(()=>{});}
 function showAdminPanel(){if(!isAdmin())return;go('admin');}
+
+
+/* ---------- v3.4 loading screen, how to play, exit confirm ---------- */
+let loaderDone=false;
+function runLoader(fast){
+  const t=T(),bar=$('loadBar'),boat=$('loadBoat'),pct=$('loadPct'),step=$('loadStep'),tip=$('loadTip'),ld=$('loader');
+  if(!ld){loaderDone=true;afterLoader();return;}
+  $('loadTitle').textContent=t.appName||'سباق البحار';$('loadSub').textContent=t.loadSub;$('loadVer').textContent=t.ver;
+  const steps=t.loadSteps||[],tips=t.loadTips||[];let tipI=0;
+  if(tip&&tips.length)tip.textContent=tips[0];
+  const tipTimer=setInterval(()=>{if(tips.length){tipI=(tipI+1)%tips.length;tip.textContent=tips[tipI];}},950);
+  const dur=fast?350:2300,t0=performance.now();
+  function frame(now){
+    const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,2.2),v=Math.round(e*100);
+    bar.style.width=v+'%';pct.textContent=v+'%';
+    const rtl=document.documentElement.dir==='rtl';
+    boat.style.left=rtl?'auto':('calc('+v+'% )');boat.style.right=rtl?('calc('+v+'% )'):'auto';
+    boat.style.transform='translateX('+(rtl?'50%':'-50%')+')'+(rtl?' scaleX(-1)':'');
+    if(step&&steps.length)step.textContent=steps[Math.min(steps.length-1,Math.floor(k*steps.length))];
+    if(k<1){requestAnimationFrame(frame);return;}
+    clearInterval(tipTimer);if(step&&steps.length)step.textContent=steps[steps.length-1];
+    setTimeout(()=>{ld.classList.add('done');loaderDone=true;
+      setTimeout(()=>{ld.style.display='none';afterLoader();},fast?60:470);},fast?40:260);
+  }
+  requestAnimationFrame(frame);
+}
+function afterLoader(){
+  const h=(location.hash||'').replace('#','');
+  if(h==='howto'){showHowTo(true);return;}
+  if(h==='exit'){askExit();return;}
+  if(h==='quit'){startRace(1,false);setTimeout(askQuitRace,900);return;}
+  if(!state.hideHowto)showHowTo(true);
+}
+function showHowTo(isEntry){
+  const t=T();
+  const step=(ic,tt,d,keys)=>`<div class="howStep"><span class="ic">${ic}</span><div><b>${tt}</b><span>${d}</span>${keys?`<div class="howKeys">${keys}</div>`:''}</div></div>`;
+  modal(`<h2>${t.howtoT}</h2><p>${t.howtoSub}</p>
+    <div class="howGrid">
+      ${step('🧭',t.how1T,t.how1D,'<i>◀</i><i>▶</i>')}
+      ${step('🚤',t.how2T,t.how2D,'<i>'+t.gas+'</i><i>'+t.brake+'</i>')}
+      ${step('⚡',t.how3T,t.how3D,'<i>'+t.turbo+'</i>')}
+      ${step('🧰',t.how4T,t.how4D,'')}
+      ${step('🏝️',t.how5T,t.how5D,'')}
+      ${step('🌐',t.how6T,t.how6D,'')}
+    </div>
+    <div class="enterRow"><button class="act gold" onclick="enterGame()">${isEntry?t.enterGame:t.ok}</button>
+    ${isEntry?`<label class="howHide"><input type="checkbox" id="howHideCk" ${state.hideHowto?'checked':''}> ${t.howtoHide}</label>`:''}</div>`);
+}
+function enterGame(){
+  const ck=$('howHideCk');if(ck){state.hideHowto=!!ck.checked;save();}
+  closeModal();ensureAudio();
+}
+function askExit(){
+  const t=T();
+  modal(`<h2>🚪 ${t.exitQ}</h2><p>${t.exitQD}</p>
+    <div class="exitBtns">
+      <button class="act danger" onclick="confirmExit()">${t.yesExit}</button>
+      <button class="act" onclick="closeModal()">${t.cancel}</button>
+    </div>`);
+}
+function confirmExit(){
+  save();
+  if(window.AndroidBridge&&AndroidBridge.exitApp){AndroidBridge.exitApp();return;}
+  closeModal();toast(T().webExit);
+}
+function askQuitRace(){
+  if(!R)return;R.paused=true;const t=T();
+  modal(`<h2>🏁 ${t.quitRaceQ}</h2><p>${t.quitRaceQD}</p>
+    <div class="exitBtns">
+      <button class="act danger" onclick="confirmQuitRace()">${t.yesQuit}</button>
+      <button class="act gold" onclick="cancelQuitRace()">${t.keepRacing}</button>
+    </div>`);
+}
+function cancelQuitRace(){closeModal();if(R)R.paused=false;}
+function confirmQuitRace(){closeModal();if(R)R.paused=false;quitRace();}
+window.__brBack=function(){
+  if(!loaderDone)return true;
+  if($('modal').classList.contains('on')){closeModal();if(R)R.paused=false;return true;}
+  if(R){askQuitRace();return true;}
+  askExit();return true;
+};
 
 /* ---------- navigation / i18n ---------- */
 function go(s){if(s==='admin'&&!isAdmin())s='home';document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));
@@ -1463,7 +1644,7 @@ function startRace(stageN,ghostMode,online,adv){ensureAudio();sfx('rev');
        name:'🌐 '+((online.opponent&&online.opponent.name)||'لاعب'),finished:false}]
        :[0,1,2].map(i=>({dist:-8-i*10,x:(i-1)*0.55,base:cfg.ghost*(0.94+i*0.05),
        ph:rnd()*6.28,boat:BOATS[(state.sel+i+1)%BOATS.length],name:'👻 '+(i+1)}))};
-  $('raceWrap').classList.add('on');updateAdminHud();resizeCv();
+  $('raceWrap').classList.add('on');updateAdminHud();updateSpeedometer();resizeCv();
   $('count').style.display='flex';
   requestAnimationFrame(loop);
 }
@@ -1490,13 +1671,13 @@ addEventListener('keyup',e=>{const m={ArrowLeft:'left',ArrowRight:'right',ArrowU
 addEventListener('deviceorientation',e=>{if(state.tilt&&e.gamma!==null)tiltX=Math.max(-1,Math.min(1,e.gamma/28));});
 
 let lastTs=0;
-function loop(ts){if(!R)return;const dt=Math.min(0.05,(ts-lastTs)/1000||0.016);lastTs=ts;
+function loop(ts){if(!R)return;if(R.paused){lastTs=ts;draw();requestAnimationFrame(loop);return;}const dt=Math.min(0.05,(ts-lastTs)/1000||0.016);lastTs=ts;
   update(dt);draw();if(R)requestAnimationFrame(loop);}
 function update(dt){
   if(R.cd>0){R.cd-=dt;const c=Math.ceil(R.cd);
     $('count').textContent=R.online&&R.cd>3.5?('🌐 '+R.ghosts[0].name.replace('🌐 ','')):(c>0?c:'🏁');
     if(c!==R.lastCd&&c>0){R.lastCd=c;sfx('count');}
-    updateRaceAudio(0.06,!!keys.gas,false,false,0);
+    updateSpeedometer();updateRaceAudio(0.06,!!keys.gas,false,false,0);
     if(R.cd<=0){$('count').style.display='none';R.running=true;sfx('go');}
     return;}
   if(!R.running||R.done)return;
@@ -1573,7 +1754,7 @@ function update(dt){
   const pos=R.online?(R.ghosts[0].finished?2:(R.dist>=R.ghosts[0].dist?1:2)):1+R.ghosts.filter(g=>g.dist>R.dist).length;
   $('hudPos').textContent=pos+'/'+(R.online?2:4);$('hudTime').textContent=fmtTime(R.t)+' • '+(R.adv?('🏝️ 🧰'+R.chestGot+'/'+ISLANDS[R.adv.island].chests+' '+T()['wx_'+R.adv.weather]):((state.lang==='ar'?'مرحلة ':'Stage ')+R.cfg.n));
   $('hudCoins').textContent=R.coins;
-  $('hudSpeed').textContent=Math.round(R.speed*1.94)+' kn';
+  updateSpeedometer();
   $('btnTurbo').textContent=T().turbo+' '+Math.round(R.turbo*100)+'%';
   $('btnTurbo').style.opacity=R.turbo>0.05?'1':'0.55';
   $('progFill').style.width=Math.min(100,R.dist/R.cfg.len*100)+'%';
@@ -2168,9 +2349,9 @@ function micUp(e){if(e)e.preventDefault();
   b.addEventListener('mouseleave',micUp);})();
 
 /* test hooks (used by automated checks; harmless in production) */
-window.__br={get state(){return state},get race(){return R},get safe(){return SAFE},get fitU(){return FIT_U},autoFit,stageCfg,startRace,go,powerProfile,adminPowerOn,toggleAdminPower,showAdminPanel,ADMIN_BOOST,isAdmin,findRace,cancelSearch,startOnlineRace,googleLogin,handleGoogleSession,renderAdminPanel,loadAdminData,
-  press(k,v){keys[k]=v},renderTournament,enterTournament,claimTournPrize,checkTournAuto,applyAutoPrizes,pickEngine,boatTopKn,ENGINES,BOATS,renderGarage,boatCondition,repairBoat,repairCost,conditionFactor,gemPriceBoat,gemPriceEngine,pickBoatGem,pickEngineGem,get tournData(){return tournData},chat:CH,chatStart,sendQuick,sendChatText,toggleChatPanel,askMicPermission,allowMic,micDown,micUp,toggleMuteOpp,blockOpp,reportOpp,claimMission,renderProfile,renderAch,levelOf,ensureAudio,sfx,testSound,audioInfo,finishNow(){if(R){R.dist=R.cfg.len;}}};
-load();save();applyLang();renderSettings();checkTournAuto();
+window.__br={updateSpeedometer,get state(){return state},get race(){return R},get safe(){return SAFE},get fitU(){return FIT_U},autoFit,stageCfg,startRace,go,powerProfile,adminPowerOn,toggleAdminPower,showAdminPanel,ADMIN_BOOST,isAdmin,findRace,cancelSearch,startOnlineRace,googleLogin,handleGoogleSession,renderAdminPanel,loadAdminData,
+  press(k,v){keys[k]=v},renderTournament,enterTournament,claimTournPrize,checkTournAuto,applyAutoPrizes,pickEngine,boatTopKn,ENGINES,BOATS,renderGarage,boatCondition,repairBoat,repairCost,conditionFactor,gemPriceBoat,gemPriceEngine,pickBoatGem,pickEngineGem,get tournData(){return tournData},chat:CH,chatStart,sendQuick,sendChatText,toggleChatPanel,askMicPermission,allowMic,micDown,micUp,toggleMuteOpp,blockOpp,reportOpp,claimMission,renderProfile,renderAch,levelOf,ensureAudio,sfx,testSound,audioInfo,showHowTo,enterGame,askExit,confirmExit,askQuitRace,cancelQuitRace,confirmQuitRace,get loaderDone(){return loaderDone},finishNow(){if(R){R.dist=R.cfg.len;}}};
+load();save();applyLang();renderSettings();checkTournAuto();runLoader(!!location.hash);
 </script>
 </body>
 </html>

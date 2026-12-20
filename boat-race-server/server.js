@@ -87,7 +87,7 @@ const rateMap=new Map();
 function rateLimited(key,limit,windowMs){const now=Date.now();
   const arr=(rateMap.get(key)||[]).filter(t=>now-t<windowMs);arr.push(now);rateMap.set(key,arr);
   return arr.length>limit;}
-function stageLen(n){return Math.round((900+n*70)*1.5);} // 2.5: +50% race distance
+function stageLen(n){return Math.round((900+n*70)*2.1);} // 3.4: stages 40% longer (2037m..5418m)
 function validateResult(b){
   const stage=+b.stage,time=+b.time,dist=+b.dist,avg=+b.avgSpeed,max=+b.maxSpeed;
   const coins=+b.coins||0,gates=+b.gates||0,pos=+b.position||0;
