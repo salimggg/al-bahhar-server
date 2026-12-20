@@ -157,6 +157,14 @@ async function isAdminAccount(email){
 }
 async function flagSuspicious(pid,email,stage,reason,payload){
   try{
+    // v4.3: the admin (Speed Mode, fastest by design) is NEVER flagged suspicious
+    email=clean(email||'',80).toLowerCase();
+    if(await isAdminAccount(email))return;
+    if(pid){
+      if(pool){const q=await pool.query("SELECT 1 FROM players p LEFT JOIN accounts a ON a.email=p.email WHERE p.pid=$1 AND (p.is_admin=TRUE OR a.role='admin' OR ($2<>'' AND LOWER(COALESCE(p.email,''))=$2))",[pid,ADMIN_EMAIL]);
+        if(q.rows.length)return;}
+      else{const pl=local.players[pid];if(pl&&isAdminEmail(pl.email))return;}
+    }
     if(pool)await pool.query('INSERT INTO suspicious_results(pid,email,stage,time_seconds,reason,payload) VALUES($1,$2,$3,$4,$5,$6)',
       [pid||'',email||'',+stage||null,null,reason,JSON.stringify(payload||{})]);
     else{local.suspicious.push({pid,email,stage:+stage,reason,at:Date.now()});saveLocal();}
@@ -169,8 +177,9 @@ async function submitResult(b,ip){
   if(!pid)throw Object.assign(new Error('pid required'),{code:400});
   if(rateLimited('res:'+pid,30,60000)||rateLimited('ip:'+ip,120,60000))
     throw Object.assign(new Error('rate limited'),{code:429});
-  const reason=validateResult(b);
   const admin=await isAdminAccount(email);
+  if(admin)return {verified:true,admin:true,counted:false}; // v4.3 admin speed is by design, never suspicious, never ranked
+  const reason=validateResult(b);
   // non-admin claiming admin-level speed is suspicious
   const speedReason=(!admin&&+b.maxSpeed>95)?'admin speed without admin role':null;
   const bad=reason||speedReason;
@@ -180,7 +189,6 @@ async function submitResult(b,ip){
     else{local.suspicious.push({pid,email,stage:+b.stage,time:+b.time,reason:bad,at:Date.now()});saveLocal();}
     throw Object.assign(new Error('rejected: '+bad),{code:422});
   }
-  if(admin)return {verified:true,admin:true,counted:false}; // v4.0 admin wins, never ranked
   if(pool){
     const dup=await pool.query('SELECT id FROM race_results WHERE nonce=$1',[String(b.nonce)]);
     if(dup.rows.length)throw Object.assign(new Error('duplicate/replay'),{code:409});
@@ -546,7 +554,11 @@ async function adminOverview(){
       FROM players p LEFT JOIN accounts a ON a.email=p.email ORDER BY p.points DESC LIMIT 200`,[ADMIN_EMAIL]);
     const verified=await pool.query(`SELECT r.id,r.nonce,r.pid,r.stage,r.time_seconds AS time,r.verified,COALESCE(p.name,'') AS name
       FROM race_results r LEFT JOIN players p ON p.pid=r.pid WHERE r.verified=TRUE ORDER BY r.created_at DESC LIMIT 50`);
-    const suspicious=await pool.query('SELECT id,pid,email,stage,time_seconds AS time,reason FROM suspicious_results ORDER BY created_at DESC LIMIT 50');
+    const suspicious=await pool.query(`SELECT s.id,s.pid,s.email,s.stage,s.time_seconds AS time,s.reason FROM suspicious_results s
+      WHERE ($1='' OR LOWER(COALESCE(s.email,''))<>$1)
+        AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email=s.email AND a.role='admin')
+        AND NOT EXISTS (SELECT 1 FROM players p WHERE p.pid=s.pid AND p.is_admin=TRUE)
+      ORDER BY s.created_at DESC LIMIT 50`,[ADMIN_EMAIL]);
     const rooms=await pool.query('SELECT code,host_pid AS host,stage,status FROM rooms ORDER BY created_at DESC LIMIT 50');
     const purchases=await pool.query('SELECT id,pid,product_id AS product,coins FROM purchases ORDER BY created_at DESC LIMIT 50');
     const ann=await pool.query("SELECT value FROM game_settings WHERE key='announcement'");
@@ -559,7 +571,7 @@ async function adminOverview(){
   return {players:Object.values(local.players).map(p=>({...p,isAdmin:roleFor(p.email,(local.accounts[p.email]||{}).role)==='admin'})),
     accounts:Object.values(local.accounts).map(a=>({email:a.email,pid:a.pid,name:a.name||'',role:roleFor(a.email,a.role),username:a.username||'',suspended:!!a.suspended})),
     verified:local.results.filter(r=>r.verified).slice(-50).reverse().map(r=>({...r,name:(local.players[r.pid]||{}).name||''})),
-    suspicious:local.suspicious.slice(-50).reverse(),
+    suspicious:local.suspicious.filter(r=>!isAdminEmail(r.email)&&!isAdminEmail((local.players[r.pid]||{}).email)).slice(-50).reverse(),
     rooms:Object.values(local.rooms),purchases:local.purchases||[],chatReports:(local.chatReports||chatReportsMem),announcement:local.announcement||'',status:{db:'local-json'}};
 }
 
@@ -719,7 +731,8 @@ function mmProgress(b){
   const maxGain=ceiling*dt+25; // slack for poll interval
   if(!race.startAt||now<race.startAt){dist=0;me.lastDistAt=now;}
   else if(dist>me.dist+maxGain){
-    me.cheatFlags=(me.cheatFlags||0)+1;
+    if(me.isAdmin){/* v4.3 Speed Mode: clamp only, never flag */ }
+    else me.cheatFlags=(me.cheatFlags||0)+1;
     if(me.cheatFlags===3||me.cheatFlags===8)flagSuspicious(me.pid,me.email||'',race.stage,
       'impossible distance jump x'+me.cheatFlags,{code:race.code,claimed:dist,allowed:Math.round(me.dist+maxGain)});
     dist=me.dist+maxGain;
@@ -1096,12 +1109,12 @@ async function tournFinalizeRace(race){
     try{
       const entry=await tournEntry(w.key,p.pid);
       if(!entry||entry.disqualified)continue;
-      if((p.cheatFlags||0)>=3){ // unverified: no tournament points, flagged for admin
-        await flagSuspicious(p.pid,p.email||'',race.stage,'tournament void: cheat flags '+p.cheatFlags,{code:race.code});
-        p.tournPoints=0;p.tournCounted=false;continue;}
       const opp=players.find(x=>x.pid!==p.pid);
       const pos=(p===winner)?1:2;
       const pAdmin=!!p.isAdmin||await isAdminAccount(p.email||entry.email||'');
+      if(!pAdmin&&(p.cheatFlags||0)>=3){ // unverified: no tournament points, flagged for review
+        await flagSuspicious(p.pid,p.email||'',race.stage,'tournament void: cheat flags '+p.cheatFlags,{code:race.code});
+        p.tournPoints=0;p.tournCounted=false;continue;}
       let pts=p.finished?(pos===1?60:25)+Math.min(24,race.stage):0;
       const caps=await tournCountedToday(w.key,p.pid,opp?opp.pid:'');
       const counted=!pAdmin&&pts>0&&caps.total<TOURN_DAILY_CAP&&caps.pair<TOURN_PAIR_CAP; // admin wins, never ranked
@@ -1364,7 +1377,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/health')
       return send(res, 200, { ok: true, db: pool ? 'postgres' : 'local-json',
         players: pool ? undefined : Object.keys(local.players).length, paypalConfigured: paypalConfigured(),
-        mailConfigured: mailConfigured(), googleConfigured: !!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET), version:'4.2.1' });
+        mailConfigured: mailConfigured(), googleConfigured: !!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET), version:'4.3' });
     if (url.pathname === '/api/players/sync' && req.method === 'POST') {
       const p = await readBody(req); const row = await syncPlayer(p);
       return send(res, 200, { ok: true, pid: row.pid });
