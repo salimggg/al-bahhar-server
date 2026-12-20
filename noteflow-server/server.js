@@ -15,7 +15,9 @@
  *      FREE_NOTE_LIMIT (default 50), PREMIUM_PRICE_USD (default 1.5),
  *      FIREBASE_SERVICE_ACCOUNT_JSON (FCM push send; secret, Render only),
  *      FIREBASE_API_KEY / FIREBASE_APP_ID / FIREBASE_PROJECT_ID /
- *      FIREBASE_SENDER_ID (public client config served via /api/app-config)
+ *      FIREBASE_SENDER_ID (public client config served via /api/app-config),
+ *      PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_PLAN_ID,
+ *      PAYPAL_WEBHOOK_ID, PAYPAL_ENV=sandbox|live, PAYPAL_PRICE_USD (default 1.2)
  */
 const http = require('http');
 const fs = require('fs');
@@ -31,6 +33,9 @@ const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1.5');
 const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.salimgggg.noteflow';
 const PLAY_BASE_PLAN = 'monthly';
 const PLAY_PRODUCT = 'noteflow_premium_monthly';
+const PAYPAL_PRICE = parseFloat(process.env.PAYPAL_PRICE_USD || '1.2');
+const PAYPAL_API_BASE = (process.env.PAYPAL_API_BASE || (process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com')).replace(/\/$/, '');
+const paypalConfigured = () => !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && process.env.PAYPAL_PLAN_ID);
 
 /* ---------------- DB layer (pg / sqlite, same SQL subset) ---------------- */
 class DB {
@@ -128,14 +133,15 @@ async function premiumUntil(userId) {
    subscription is active, even if a manual grant also exists. */
 async function premiumInfo(userId) {
   const rows = await db.q("SELECT source, MAX(expires_at) AS e FROM subscriptions WHERE user_id=? AND status='active' GROUP BY source", [userId]);
-  let googleUntil = 0, adminUntil = 0;
+  let googleUntil = 0, adminUntil = 0, paypalUntil = 0;
   for (const r of rows) {
     if (r.source === 'google_play') googleUntil = Math.max(googleUntil, Number(r.e) || 0);
     else if (r.source === 'admin') adminUntil = Math.max(adminUntil, Number(r.e) || 0);
+    else if (r.source === 'paypal') paypalUntil = Math.max(paypalUntil, Number(r.e) || 0);
   }
   const t = now();
-  return { googleUntil, adminUntil,
-    source: googleUntil > t ? 'google_play' : (adminUntil > t ? 'admin' : '') };
+  return { googleUntil, adminUntil, paypalUntil,
+    source: googleUntil > t ? 'google_play' : (paypalUntil > t ? 'paypal' : (adminUntil > t ? 'admin' : '')) };
 }
 async function publicUser(u) {
   const exp = await premiumUntil(u.id);
@@ -143,7 +149,7 @@ async function publicUser(u) {
   const cnt = await db.q('SELECT COUNT(*) AS c FROM notes WHERE user_id=? AND deleted_at=0', [u.id]);
   return { id: u.id, email: u.email, name: u.name, picture: u.picture, role: isAdmin(u) ? 'admin' : 'user',
     premium: exp > now(), premiumExpiresAt: exp,
-    premiumSource: pinfo.source, premiumGoogleUntil: pinfo.googleUntil, premiumAdminUntil: pinfo.adminUntil, deletedAt: Number(u.deleted_at) || 0, restoreUntil: Number(u.deleted_at) ? Number(u.deleted_at) + DELETE_GRACE_MS : 0, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
+    premiumSource: pinfo.source, premiumGoogleUntil: pinfo.googleUntil, premiumAdminUntil: pinfo.adminUntil, premiumPaypalUntil: pinfo.paypalUntil, deletedAt: Number(u.deleted_at) || 0, restoreUntil: Number(u.deleted_at) ? Number(u.deleted_at) + DELETE_GRACE_MS : 0, noteCount: Number(cnt[0].c), freeLimit: FREE_LIMIT, priceUsd: PRICE };
 }
 
 /* ---- deferred account deletion: 30 days to restore by signing in,
@@ -256,6 +262,75 @@ async function sendPush(ann, tokens) {
 async function sendPushToAll(ann) {
   const rows = await db.q('SELECT token FROM device_tokens');
   return sendPush(ann, rows.map(r => r.token).filter(Boolean));
+}
+
+
+/* ---- PayPal subscriptions (alternative stores only; Play build never calls
+        these endpoints). Premium is granted only after PayPal itself reports
+        an ACTIVE subscription for our configured plan. Secrets stay in env. */
+let paypalTokenCache = { token: '', exp: 0 };
+async function paypalAccessToken() {
+  if (!paypalConfigured()) return '';
+  if (paypalTokenCache.token && paypalTokenCache.exp > now() + 60000) return paypalTokenCache.token;
+  const basic = Buffer.from(process.env.PAYPAL_CLIENT_ID + ':' + process.env.PAYPAL_CLIENT_SECRET).toString('base64');
+  const r = await fetch(PAYPAL_API_BASE + '/v1/oauth2/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials',
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) throw new Error('paypal auth ' + r.status);
+  paypalTokenCache = { token: d.access_token, exp: now() + Math.max(60, Number(d.expires_in) || 3600) * 1000 };
+  return d.access_token;
+}
+async function paypalApi(method, apiPath, body) {
+  const access = await paypalAccessToken();
+  const r = await fetch(PAYPAL_API_BASE + apiPath, {
+    method,
+    headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', 'PayPal-Request-Id': uid() },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error('paypal ' + r.status); e.status = r.status; e.data = d; throw e; }
+  return d;
+}
+function paypalExpiry(sub) {
+  const next = sub && sub.billing_info && sub.billing_info.next_billing_time;
+  const t = next ? Date.parse(next) : 0;
+  if (t > now()) return t;
+  // ACTIVE but no next billing time in response: one monthly cycle from start/last payment.
+  const base = Date.parse((sub && sub.billing_info && sub.billing_info.last_payment && sub.billing_info.last_payment.time) || (sub && sub.start_time) || '') || now();
+  return base + 32 * 24 * 3600 * 1000;
+}
+async function savePaypalSubscription(userId, sub) {
+  const subId = clean(sub && sub.id, 128);
+  if (!subId) throw new Error('paypal subscription id missing');
+  if (sub.plan_id && sub.plan_id !== process.env.PAYPAL_PLAN_ID) throw new Error('wrong paypal plan');
+  const tokenHash = sha256('paypal:' + subId);
+  const existing = await db.q('SELECT * FROM subscriptions WHERE purchase_token=?', [tokenHash]);
+  if (existing.length && existing[0].user_id !== userId) { const e = new Error('linked to another account'); e.status = 409; throw e; }
+  const active = sub.status === 'ACTIVE';
+  const status = active ? 'active' : 'expired';
+  const expiry = active ? paypalExpiry(sub) : now();
+  const start = Date.parse(sub.start_time || '') || now();
+  if (existing.length) {
+    await db.q('UPDATE subscriptions SET status=?, expires_at=?, updated_at=? WHERE id=?', [status, expiry, now(), existing[0].id]);
+  } else {
+    await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+      [uid(), userId, 'premium', status, 'paypal', tokenHash, start, expiry, now()]);
+  }
+  return { entitled: active && expiry > now(), expiry, status: sub.status || '' };
+}
+async function verifyPaypalWebhook(req, event) {
+  if (!process.env.PAYPAL_WEBHOOK_ID) return false;
+  const h = req.headers;
+  const d = await paypalApi('POST', '/v1/notifications/verify-webhook-signature', {
+    auth_algo: h['paypal-auth-algo'] || '', cert_url: h['paypal-cert-url'] || '',
+    transmission_id: h['paypal-transmission-id'] || '', transmission_sig: h['paypal-transmission-sig'] || '',
+    transmission_time: h['paypal-transmission-time'] || '', webhook_id: process.env.PAYPAL_WEBHOOK_ID,
+    webhook_event: event,
+  });
+  return d.verification_status === 'SUCCESS';
 }
 
 /* ---------------- http helpers ---------------- */
@@ -507,7 +582,7 @@ async function handle(req, res) {
     return send(res, 200, { ok: true, app: 'NoteFlow', version: '1.0', db: db.kind, dbWarning: db.warning || undefined,
       googleLogin: !!GOOGLE_CLIENT_ID, googleClientId: GOOGLE_CLIENT_ID || undefined,
       playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, playPackage: PLAY_PACKAGE, playProduct: PLAY_PRODUCT,
-      freeLimit: FREE_LIMIT, priceUsd: PRICE, users: Number(users[0].c) });
+      freeLimit: FREE_LIMIT, priceUsd: PRICE, paypalConfigured: paypalConfigured(), paypalPriceUsd: PAYPAL_PRICE, users: Number(users[0].c) });
   }
   if (p === '/' ) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -764,6 +839,91 @@ async function handle(req, res) {
     return send(res, 200, { user: await publicUser(me), subscriptions: rows, payments: pays, product: PLAY_PRODUCT, priceUsd: PRICE });
   }
 
+  if (p === '/api/subscription/paypal/create' && req.method === 'POST') {
+    if (needAuth()) return;
+    if (!paypalConfigured()) return send(res, 503, { error: 'PayPal غير مضبوط بعد في الخادم', priceUsd: PAYPAL_PRICE });
+    try {
+      const origin = (req.headers.origin || ('https://' + (req.headers.host || ''))).replace(/\/$/, '');
+      const sub = await paypalApi('POST', '/v1/billing/subscriptions', {
+        plan_id: process.env.PAYPAL_PLAN_ID,
+        custom_id: me.id,
+        subscriber: { email_address: me.email || undefined, name: { given_name: clean(me.name || 'NoteFlow', 60) } },
+        application_context: {
+          brand_name: 'NoteFlow', locale: 'ar-OM', shipping_preference: 'NO_SHIPPING',
+          user_action: 'SUBSCRIBE_NOW',
+          return_url: origin + '/paypal/return', cancel_url: origin + '/paypal/cancel',
+        },
+      });
+      const approve = (sub.links || []).find(l => l.rel === 'approve');
+      if (!sub.id || !approve) return send(res, 502, { error: 'تعذر بدء اشتراك PayPal' });
+      // Pending row binds this PayPal subscription to this account before approval.
+      const tokenHash = sha256('paypal:' + sub.id);
+      const existing = await db.q('SELECT * FROM subscriptions WHERE purchase_token=?', [tokenHash]);
+      if (!existing.length) await db.q('INSERT INTO subscriptions(id,user_id,plan,status,source,purchase_token,started_at,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
+        [uid(), me.id, 'premium', 'pending', 'paypal', tokenHash, now(), now(), now()]);
+      return send(res, 200, { ok: true, subscriptionId: sub.id, approveUrl: approve.href, priceUsd: PAYPAL_PRICE });
+    } catch (e) { console.error('paypal create', e.message); return send(res, 502, { error: 'تعذر بدء اشتراك PayPal الآن' }); }
+  }
+  if (p === '/api/subscription/paypal/verify' && req.method === 'POST') {
+    if (needAuth()) return;
+    if (!paypalConfigured()) return send(res, 503, { error: 'PayPal غير مضبوط بعد في الخادم', priceUsd: PAYPAL_PRICE });
+    const b = await readBody(req);
+    const subId = clean(b.subscriptionId || '', 128);
+    if (!/^I-[A-Za-z0-9]+$/.test(subId)) return send(res, 400, { error: 'subscriptionId غير صالح' });
+    try {
+      const sub = await paypalApi('GET', '/v1/billing/subscriptions/' + encodeURIComponent(subId));
+      if (sub.custom_id && sub.custom_id !== me.id) return send(res, 409, { error: 'هذا الاشتراك مرتبط بحساب NoteFlow آخر' });
+      const saved = await savePaypalSubscription(me.id, sub);
+      return send(res, 200, { ok: true, entitled: saved.entitled, state: saved.status, priceUsd: PAYPAL_PRICE, user: await publicUser(me) });
+    } catch (e) {
+      if (e.status === 409) return send(res, 409, { error: 'هذا الاشتراك مرتبط بحساب NoteFlow آخر' });
+      console.error('paypal verify', e.message); return send(res, 502, { error: 'تعذر التحقق من PayPal الآن' });
+    }
+  }
+  if (p === '/api/subscription/paypal/cancel' && req.method === 'POST') {
+    if (needAuth()) return;
+    if (!paypalConfigured()) return send(res, 503, { error: 'PayPal غير مضبوط بعد في الخادم' });
+    const b = await readBody(req);
+    const subId = clean(b.subscriptionId || '', 128);
+    const rows = await db.q("SELECT * FROM subscriptions WHERE user_id=? AND source='paypal' AND purchase_token=?", [me.id, sha256('paypal:' + subId)]);
+    if (!rows.length) return send(res, 404, { error: 'اشتراك PayPal غير موجود لهذا الحساب' });
+    try {
+      await paypalApi('POST', '/v1/billing/subscriptions/' + encodeURIComponent(subId) + '/cancel', { reason: 'Cancelled by user in NoteFlow' });
+      const sub = await paypalApi('GET', '/v1/billing/subscriptions/' + encodeURIComponent(subId));
+      // Cancelled keeps Premium until paid period ends if PayPal still reports future billing/expiry;
+      // savePaypalSubscription only entitles ACTIVE, so preserve current expiry on cancel.
+      await db.q('UPDATE subscriptions SET updated_at=? WHERE id=?', [now(), rows[0].id]);
+      return send(res, 200, { ok: true, state: sub.status || 'CANCELLED', user: await publicUser(me) });
+    } catch (e) { console.error('paypal cancel', e.message); return send(res, 502, { error: 'تعذر إلغاء اشتراك PayPal الآن' }); }
+  }
+  if (p === '/api/paypal/webhook' && req.method === 'POST') {
+    const event = await readBody(req);
+    if (!paypalConfigured() || !process.env.PAYPAL_WEBHOOK_ID) return send(res, 503, { error: 'PayPal webhook not configured' });
+    let valid = false;
+    try { valid = await verifyPaypalWebhook(req, event); } catch (e) { console.error('paypal webhook verify', e.message); }
+    if (!valid) return send(res, 400, { error: 'invalid webhook signature' });
+    const resource = event.resource || {};
+    const subId = clean(resource.id || resource.billing_agreement_id || '', 128);
+    if (subId) {
+      const rows = await db.q("SELECT * FROM subscriptions WHERE source='paypal' AND purchase_token=?", [sha256('paypal:' + subId)]);
+      if (rows.length) {
+        try {
+          const sub = await paypalApi('GET', '/v1/billing/subscriptions/' + encodeURIComponent(subId));
+          if (String(event.event_type || '').includes('CANCELLED') || String(event.event_type || '').includes('SUSPENDED')) {
+            // Do not cut a paid period short on cancel; suspension/expiry handled by expiry time.
+            await db.q('UPDATE subscriptions SET updated_at=? WHERE id=?', [now(), rows[0].id]);
+          } else await savePaypalSubscription(rows[0].user_id, sub);
+        } catch (e) { console.error('paypal webhook sync', e.message); }
+      }
+    }
+    return send(res, 200, { ok: true });
+  }
+  if ((p === '/paypal/return' || p === '/paypal/cancel') && req.method === 'GET') {
+    const cancelled = p.endsWith('cancel');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NoteFlow Premium</title><body style="font-family:system-ui,sans-serif;text-align:center;padding:56px 20px"><h1>' + (cancelled ? 'أُلغي الدفع' : 'تم استلام موافقة PayPal ✓') + '</h1><p>ارجع إلى تطبيق NoteFlow واضغط «استعادة الاشتراك» لتفعيل Premium بعد التحقق.</p></body></html>');
+  }
+
 
 /* Support messages are forwarded to the admin inbox by email (Resend).
    The admin address lives only in server env (SUPPORT_EMAIL or the first
@@ -814,7 +974,7 @@ const TERMS_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-
 <p>By using NoteFlow, you agree to these terms.</p>
 <h3>The service</h3><p>NoteFlow is an app for writing, organising, and syncing notes and diaries across your devices when you sign in. The free version allows up to 50 notes; the Premium subscription unlocks additional features.</p>
 <h3>Your account and content</h3><p>You are responsible for your account and for the content you write or upload. Your notes belong to you; we use them only to operate and sync the service and to support you. Do not use the app for any unlawful activity or to harm others or the service.</p>
-<h3>Premium subscription</h3><p>Premium costs US$1.50 per month through Google Play and renews automatically unless cancelled. You can cancel anytime in your Google Play subscription settings; it stays active until the end of the paid period. We never store your card details.</p>
+<h3>Premium subscription</h3><p>Premium costs US$1.50 per month through Google Play, or US$1.20 per month through PayPal in the alternative-store edition and renews automatically unless cancelled. You can cancel anytime in your Google Play subscription settings; it stays active until the end of the paid period. We never store your card details.</p>
 <h3>Availability</h3><p>We work to keep the service running and your data protected, but interruptions may occur for maintenance or reasons beyond our control. Keep your own copy of especially important notes.</p>
 <h3>Deleting your account</h3><p>You can permanently delete your account and all your data inside the app: Settings → Delete account and all data.</p>
 <h3>Contact</h3><p>For any question, message us from the Help &amp; Support section inside the app.</p></div>
