@@ -319,7 +319,7 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(404);return res.end()}
  if(p==='/manifest.webmanifest')return send(res,200,{name:'مسابقة رمضان – Ramadan Quiz',short_name:'مسابقة رمضان',start_url:'/app/',display:'standalone',dir:'rtl',lang:'ar',background_color:'#fff8ec',theme_color:'#071f4d',icons:[{src:'/logo.jpg',sizes:'1254x1254',type:'image/jpeg',purpose:'any'}]});
  if(p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end("self.addEventListener('install',e=>{e.waitUntil(caches.open('rq25').then(c=>c.addAll(['/app/','/logo.jpg','/manifest.webmanifest'])));self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})")}
- if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'3.0',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
+ if(p==='/health')return send(res,200,{ok:true,db:pool?'postgres':'local',app:'ramadan-quiz',version:'3.1',questions:S.questions.length,googleConfigured:publicData().googleConfigured});
  if(p==='/privacy'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end('<meta charset=utf-8><h1>مسابقة رمضان — الخصوصية</h1><p>نحفظ الاسم والصورة والبريد والنقاط وسجل المسابقات فقط لتشغيل المسابقة. لا بيع للبيانات.</p>')}
  if(p==='/api/public')return send(res,200,publicData());
  if(p==='/api/auth/google'){
