@@ -17,7 +17,7 @@
  *      FIREBASE_API_KEY / FIREBASE_APP_ID / FIREBASE_PROJECT_ID /
  *      FIREBASE_SENDER_ID (public client config served via /api/app-config),
  *      PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_PLAN_ID,
- *      PAYPAL_WEBHOOK_ID, PAYPAL_ENV=sandbox|live, PAYPAL_PRICE_USD (default 1.2)
+ *      PAYPAL_WEBHOOK_ID, PAYPAL_ENV=sandbox|live, PAYPAL_PRICE_USD (default 1.5)
  */
 const http = require('http');
 const fs = require('fs');
@@ -33,7 +33,7 @@ const PRICE = parseFloat(process.env.PREMIUM_PRICE_USD || '1.5');
 const PLAY_PACKAGE = process.env.GOOGLE_PLAY_PACKAGE || 'com.salimgggg.noteflow';
 const PLAY_BASE_PLAN = 'monthly';
 const PLAY_PRODUCT = 'noteflow_premium_monthly';
-const PAYPAL_PRICE = parseFloat(process.env.PAYPAL_PRICE_USD || '1.2');
+const PAYPAL_PRICE = parseFloat(process.env.PAYPAL_PRICE_USD || '1.5');
 const PAYPAL_API_BASE = (process.env.PAYPAL_API_BASE || (process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com')).replace(/\/$/, '');
 const paypalConfigured = () => !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET && process.env.PAYPAL_PLAN_ID);
 
@@ -291,7 +291,7 @@ async function paypalApi(method, apiPath, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error('paypal ' + r.status); e.status = r.status; e.data = d; throw e; }
+  if (!r.ok) { const e = new Error('paypal ' + r.status + ' ' + (d.name || '') + ' ' + (d.debug_id || '') + ' ' + ((d.details || []).map(x => [x.field, x.issue].filter(Boolean).join(':')).join(','))); e.status = r.status; e.data = d; throw e; }
   return d;
 }
 function paypalExpiry(sub) {
@@ -582,7 +582,7 @@ async function handle(req, res) {
     return send(res, 200, { ok: true, app: 'NoteFlow', version: '1.0', db: db.kind, dbWarning: db.warning || undefined,
       googleLogin: !!GOOGLE_CLIENT_ID, googleClientId: GOOGLE_CLIENT_ID || undefined,
       playVerify: !!process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, playPackage: PLAY_PACKAGE, playProduct: PLAY_PRODUCT,
-      freeLimit: FREE_LIMIT, priceUsd: PRICE, paypalConfigured: paypalConfigured(), paypalPriceUsd: PAYPAL_PRICE, users: Number(users[0].c) });
+      freeLimit: FREE_LIMIT, priceUsd: PRICE, paypalConfigured: paypalConfigured(), paypalEnv: process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox', paypalPriceUsd: PAYPAL_PRICE, users: Number(users[0].c) });
   }
   if (p === '/' ) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -847,9 +847,9 @@ async function handle(req, res) {
       const sub = await paypalApi('POST', '/v1/billing/subscriptions', {
         plan_id: process.env.PAYPAL_PLAN_ID,
         custom_id: me.id,
-        subscriber: { email_address: me.email || undefined, name: { given_name: clean(me.name || 'NoteFlow', 60) } },
+        subscriber: { email_address: me.email || undefined },
         application_context: {
-          brand_name: 'NoteFlow', locale: 'ar-OM', shipping_preference: 'NO_SHIPPING',
+          brand_name: 'NoteFlow', shipping_preference: 'NO_SHIPPING',
           user_action: 'SUBSCRIBE_NOW',
           return_url: origin + '/paypal/return', cancel_url: origin + '/paypal/cancel',
         },
@@ -974,7 +974,7 @@ const TERMS_HTML = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-
 <p>By using NoteFlow, you agree to these terms.</p>
 <h3>The service</h3><p>NoteFlow is an app for writing, organising, and syncing notes and diaries across your devices when you sign in. The free version allows up to 50 notes; the Premium subscription unlocks additional features.</p>
 <h3>Your account and content</h3><p>You are responsible for your account and for the content you write or upload. Your notes belong to you; we use them only to operate and sync the service and to support you. Do not use the app for any unlawful activity or to harm others or the service.</p>
-<h3>Premium subscription</h3><p>Premium costs US$1.50 per month through Google Play, or US$1.20 per month through PayPal in the alternative-store edition and renews automatically unless cancelled. You can cancel anytime in your Google Play subscription settings; it stays active until the end of the paid period. We never store your card details.</p>
+<h3>Premium subscription</h3><p>Premium costs US$1.50 per month through Google Play, or US$1.50 per month through PayPal in the alternative-store edition and renews automatically unless cancelled. You can cancel anytime in your Google Play subscription settings; it stays active until the end of the paid period. We never store your card details.</p>
 <h3>Availability</h3><p>We work to keep the service running and your data protected, but interruptions may occur for maintenance or reasons beyond our control. Keep your own copy of especially important notes.</p>
 <h3>Deleting your account</h3><p>You can permanently delete your account and all your data inside the app: Settings → Delete account and all data.</p>
 <h3>Contact</h3><p>For any question, message us from the Help &amp; Support section inside the app.</p></div>
