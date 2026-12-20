@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>/* stable fixed scale: set once from width BEFORE first paint, never from height/keyboard/url-bar */
+(function(){var w=window.innerWidth||360;var u=Math.max(0.72,Math.min(0.88,w/475));
+document.documentElement.style.setProperty('--u',u.toFixed(3));window.__fitW=w;})();</script>
 <title>مسابقة رمضان | Ramadan Quiz</title>
 <meta name="theme-color" content="#071f4d">
 <meta name="description" content="مسابقة رمضان المباشرة — أسئلة رمضانية مع متسابقين حقيقيين وجوائز للفائزين">
@@ -26,7 +29,7 @@ body{margin:0;color:var(--ink);background:
  radial-gradient(520px 300px at -10% 34%,rgba(11,47,107,.12),transparent 60%),
  linear-gradient(180deg,#fff3da,var(--cream) 34%,#fffdf7);
  font-family:"Tajawal","Cairo",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
- font-size:clamp(15px,4vw,17px);min-height:100dvh;
+ font-size:clamp(15px,4vw,17px);min-height:100svh;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.45;z-index:0;
  background-image:radial-gradient(rgba(217,164,65,.22) 1.2px,transparent 1.4px);background-size:27px 27px}
@@ -531,6 +534,15 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
  .hero img.logo{width:52px;height:52px}
  nav button{font-size:.64em}
 }
+/* ===== 2.8 live green pulsing indicator ===== */
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.75),0 6px 18px rgba(13,138,77,.55)}70%{box-shadow:0 0 0 13px rgba(34,197,94,0),0 6px 18px rgba(13,138,77,.55)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0),0 6px 18px rgba(13,138,77,.55)}}
+@keyframes liveDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.55);opacity:.55}}
+.livebadge.on{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;border:1.5px solid #86efac;animation:livePulse 1.4s ease-out infinite}
+.livebadge.on .dot{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35);animation:liveDot 1s ease-in-out infinite}
+#btnLiveHero.live-on,#btnLive.live-on{background:linear-gradient(135deg,#0d8a4d,#22c55e)!important;color:#fff!important;animation:livePulse 1.4s ease-out infinite}
+nav button .livedot{display:none;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.3);animation:liveDot 1s ease-in-out infinite}
+nav button.live-on .livedot{display:block}
+@media(prefers-reduced-motion:reduce){.livebadge.on,#btnLiveHero.live-on,#btnLive.live-on,.livebadge.on .dot,nav button .livedot{animation:none!important}}
 </style>
 </head>
 <body>
@@ -829,7 +841,7 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
 
  <div class="card" id="roomLobby">
   <div class="center">
-   <span class="livebadge"><span class="dot"></span><span id="roomBadge">غرفة الانتظار</span></span>
+   <span class="livebadge" id="roomLiveBadge"><span class="dot"></span><span id="roomBadge">غرفة الانتظار</span></span>
    <h2 id="roomTitle" style="margin-top:12px;font-size:1.4em">بانتظار بدء المسابقة</h2>
    <div class="mut" id="roomInfo" style="line-height:1.75"></div>
    <div class="code hidden" id="roomCode"></div>
@@ -1254,7 +1266,7 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
  </details>
 </section>
 
-<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 2.7</div>
+<div class="ver">مسابقة رمضان 🌙 Ramadan Quiz • 3.0</div>
 </div>
 
 <!-- ======= notifications modal ======= -->
@@ -1289,7 +1301,7 @@ nav button span{display:block;max-width:100%;overflow:visible;line-height:1.25}
   <span>الرئيسية</span></button>
  <button data-scr="contests">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg>
-  <span>المسابقات</span></button>
+  <span>المسابقات</span><span class="livedot"></span></button>
  <button data-scr="board">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg>
   <span>الترتيب</span></button>
@@ -1439,19 +1451,19 @@ function applyLang(){document.documentElement.lang=lang;
  }catch(e){}i18nBusy=false}
 
 
-/* fit phone: scale root by viewport width (smaller on Salem's phone) */
+/* stable fixed scale: computed ONCE from width only (360≈0.758, 412≈0.867).
+   Height, keyboard and browser url-bar must NEVER change it (no grow/shrink jumping).
+   Only a real rotation / large width change (>=40px) recomputes. */
 function fitPhone(){
- const vv=window.visualViewport;
- const w=Math.min(window.innerWidth||360,vv?vv.width:window.innerWidth||360);
- const h=Math.min(window.innerHeight||740,vv?vv.height:window.innerHeight||740);
- /* much smaller automatic size from BOTH width and height (360x740≈0.76, 412x915≈0.88) */
- const u=Math.max(0.72,Math.min(0.88,Math.min(w/460,h/980)));
+ const w=window.innerWidth||360;
+ if(window.__fitW&&Math.abs(w-window.__fitW)<40)return;
+ window.__fitW=w;
+ const u=Math.max(0.72,Math.min(0.88,w/475));
  document.documentElement.style.setProperty('--u',u.toFixed(3));
  document.documentElement.dataset.fit=w<=360?'small':w<=430?'phone':'large'}
 fitPhone();setTimeout(applyLang,300);
 window.addEventListener('resize',fitPhone);
-window.addEventListener('orientationchange',()=>setTimeout(fitPhone,120));
-if(window.visualViewport)window.visualViewport.addEventListener('resize',fitPhone);
+window.addEventListener('orientationchange',()=>setTimeout(fitPhone,150));
 
 /* ---------- navigation ---------- */
 const SCREENS=['auth','home','contests','board','prizes','profile','admin','room'];
@@ -1547,12 +1559,16 @@ function renderLiveHints(){
  const l=liveInfo();const n=contestantsCount();const on=onlineCount();
  const active=!!(l&&(l.active||l.phase==='question'||l.phase==='reveal'||l.phase==='lobby'||l.phase==='starting'||l.question));
  const badge=$('homeLiveBadge');
- badge.classList.toggle('off',!active);
- $('homeLiveTxt').textContent=active?'🔴 مسابقة مباشرة جارية الآن':'مسابقة رمضان المباشرة';
+ badge.classList.toggle('off',!active);badge.classList.toggle('on',active);
+ $('homeLiveTxt').textContent=active?'🟢 مسابقة مباشرة جارية الآن':'مسابقة رمضان المباشرة';
+ const cb=$('contestLiveBadge');if(cb){cb.classList.toggle('on',active);cb.classList.toggle('off',!active)}
+ $('btnLiveHero').classList.toggle('live-on',active);
+ if($('btnLive'))$('btnLive').classList.toggle('live-on',active);
+ document.querySelectorAll('nav button[data-scr=contests]').forEach(b=>b.classList.toggle('live-on',active));
  $('homeOnline').textContent=(on!=null?('👥 '+on+' متصل الآن'):'')+
   (n!=null&&n!==on?(' • 🎮 '+n+' متسابق في المباشر'):'');
  $('contestLiveInfo').innerHTML=(active
-  ?'🔴 المسابقة المباشرة جارية الآن'+(n!=null?' وبها <b>'+n+'</b> متسابق':'')+
+  ?'🟢 المسابقة المباشرة جارية الآن'+(n!=null?' وبها <b>'+n+'</b> متسابق':'')+
    ' — ادخل الآن وأجب مع الجميع في نفس اللحظة.'
   :'كل المتسابقين يجيبون على نفس السؤال في نفس اللحظة — الأسرع والأصح يكسب.'+
    (n!=null?'<br>👥 '+n+' متسابق متصل الآن.':''))+
@@ -2022,10 +2038,11 @@ function renderRoom(r){
  $('roomLobby').classList.toggle('hidden',!(phase==='lobby'||phase==='starting'));
  $('roomQuiz').classList.toggle('hidden',!(phase==='question'||phase==='reveal'));
  $('roomDone').classList.toggle('hidden',phase!=='done');
+ if($('roomLiveBadge')&&(phase==='question'||phase==='reveal'))$('roomLiveBadge').classList.add('on');
 
  if(phase==='lobby'||phase==='starting'){
   const kindTxt=r.mode==='team4v4'?'⚔️ فرق 4 ضد 4':r.kind==='live'?'المسابقة المباشرة':r.kind==='daily'?'تحدي اليوم':'غرفة خاصة';
-  $('roomBadge').textContent=kindTxt;
+  $('roomBadge').textContent=kindTxt;if($('roomLiveBadge'))$('roomLiveBadge').classList.toggle('on',phase==='starting'||r.kind==='live');
   $('roomTitle').textContent=phase==='starting'?'⏳ استعدوا… تبدأ المسابقة الآن!':'بانتظار بدء المسابقة';
   $('roomInfo').innerHTML=phase==='starting'
    ?'كل المتسابقين سيرون السؤال الأول في نفس اللحظة.'
