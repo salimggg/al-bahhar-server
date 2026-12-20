@@ -852,7 +852,11 @@ async function handle(req, res) {
     if (needAuth()) return;
     if (!paypalConfigured()) return send(res, 503, { error: 'PayPal غير مضبوط بعد في الخادم', priceUsd: PAYPAL_PRICE });
     try {
-      const origin = (req.headers.origin || ('https://' + (req.headers.host || ''))).replace(/\/$/, '');
+      // Android WebView (file://) sends Origin: null — PayPal rejects a
+      // non-URL return_url, so only trust a real https origin.
+      const rawOrigin = String(req.headers.origin || '').replace(/\/$/, '');
+      const origin = /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(rawOrigin) ? rawOrigin
+        : 'https://' + (req.headers.host || 'noteflow-server-8w6y.onrender.com');
       const sub = await paypalApi('POST', '/v1/billing/subscriptions', {
         plan_id: process.env.PAYPAL_PLAN_ID,
         custom_id: me.id,
