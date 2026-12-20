@@ -839,6 +839,15 @@ async function handle(req, res) {
     return send(res, 200, { user: await publicUser(me), subscriptions: rows, payments: pays, product: PLAY_PRODUCT, priceUsd: PRICE });
   }
 
+  if (p === '/api/subscription/paypal/diagnose' && req.method === 'GET') {
+    if (!paypalConfigured()) return send(res, 503, { ok: false, configured: false });
+    try {
+      const plan = await paypalApi('GET', '/v1/billing/plans/' + encodeURIComponent(process.env.PAYPAL_PLAN_ID));
+      const cycle = (plan.billing_cycles || []).find(c => c.tenure_type === 'REGULAR') || {};
+      const price = cycle.pricing_scheme && cycle.pricing_scheme.fixed_price || {};
+      return send(res, 200, { ok: true, configured: true, env: process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox', planStatus: plan.status || '', price: price.value || '', currency: price.currency_code || '' });
+    } catch (e) { console.error('paypal diagnose', e.message); return send(res, 502, { ok: false, configured: true, error: e.message }); }
+  }
   if (p === '/api/subscription/paypal/create' && req.method === 'POST') {
     if (needAuth()) return;
     if (!paypalConfigured()) return send(res, 503, { error: 'PayPal غير مضبوط بعد في الخادم', priceUsd: PAYPAL_PRICE });
