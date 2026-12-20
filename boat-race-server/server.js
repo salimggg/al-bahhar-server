@@ -27,6 +27,7 @@ async function initDb() {
   await pool.query(schema);
   await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS gems INTEGER NOT NULL DEFAULT 0");
   await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS wear JSONB NOT NULL DEFAULT '{}'");
+  await pool.query("ALTER TABLE players ADD COLUMN IF NOT EXISTS adventure JSONB NOT NULL DEFAULT '{}'");
 }
 function send(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -48,20 +49,20 @@ async function syncPlayer(p) {
   const row = { pid: clean(p.pid, 64), name: clean(p.name, 20),
     coins: Math.max(0, Math.min(1e9, +p.coins || 0)),
     owned: Array.isArray(p.owned) ? p.owned.slice(0, 10) : [0],
-    gems: Math.max(0, Math.min(1e6, +p.gems || 0)), wear: (p.wear&&typeof p.wear==='object')?p.wear:{},
+    gems: Math.max(0, Math.min(1e6, +p.gems || 0)), wear: (p.wear&&typeof p.wear==='object')?p.wear:{}, adventure: (p.adv&&typeof p.adv==='object')?p.adv:{},
     sel: +p.sel || 0, unlockedStage: Math.max(1, Math.min(24, +p.unlockedStage || 1)),
     stars: p.stars || {}, best: p.best || {}, up: p.up || {}, email: clean(p.email,80).toLowerCase(), xp:+p.xp||0, wins:+(p.stats&&p.stats.wins)||0, races:+(p.stats&&p.stats.races)||0, points:+p.points||(+p.xp||0), boat:+p.sel||0, isAdmin:false };
   if (!row.pid) throw new Error('pid required');
   if (pool) {
     await pool.query(
-      `INSERT INTO players(pid,name,coins,owned,sel,unlocked_stage,stars,best,upgrades,email,xp,wins,races,points,boat,is_admin,gems,wear)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+      `INSERT INTO players(pid,name,coins,owned,sel,unlocked_stage,stars,best,upgrades,email,xp,wins,races,points,boat,is_admin,gems,wear,adventure)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        ON CONFLICT(pid) DO UPDATE SET name=$2,coins=$3,owned=$4,sel=$5,
-         unlocked_stage=$6,stars=$7,best=$8,upgrades=$9,email=$10,xp=$11,wins=$12,races=$13,points=$14,boat=$15,is_admin=$16,gems=$17,wear=$18,updated_at=now()`,
+         unlocked_stage=$6,stars=$7,best=$8,upgrades=$9,email=$10,xp=$11,wins=$12,races=$13,points=$14,boat=$15,is_admin=$16,gems=$17,wear=$18,adventure=$19,updated_at=now()`,
       [row.pid, row.name, row.coins, JSON.stringify(row.owned), row.sel,
        row.unlockedStage, JSON.stringify(row.stars), JSON.stringify(row.best),
        JSON.stringify(row.up), row.email, row.xp, row.wins, row.races, row.points, row.boat, row.isAdmin,
-       row.gems, JSON.stringify(row.wear)]);
+       row.gems, JSON.stringify(row.wear), JSON.stringify(row.adventure)]);
     for (const [stage, time] of Object.entries(row.best)) {
       await pool.query(
         `INSERT INTO race_results(pid,stage,time_seconds)

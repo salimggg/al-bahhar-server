@@ -308,6 +308,20 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 .engMotor{margin:0 auto calc(4px*var(--u));background:linear-gradient(90deg,#101d24,#43545e 50%,#101d24);border-radius:calc(9px*var(--u)) calc(9px*var(--u)) calc(5px*var(--u)) calc(5px*var(--u));color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
 .beforeAfter{font-size:calc(14px*var(--u));font-weight:800;color:#386d8a}.beforeAfter b{color:#0673b8}.beforeAfter .up{color:#16a34a}
 @media (max-width:700px){#engineList{grid-template-columns:repeat(2,1fr)}}
+
+/* v3.2 adventure islands */
+.advBanner{background:linear-gradient(120deg,#ffd84d,#ff9f1c);border:3px solid #fff;border-radius:calc(18px*var(--u));padding:calc(8px*var(--u)) calc(12px*var(--u));color:#5c3d00;font-weight:800;box-shadow:0 8px 22px rgba(245,158,11,.35);margin-bottom:calc(12px*var(--u));font-size:calc(15px*var(--u))}
+.islandGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(11px*var(--u))}
+.island{position:relative;border:3px solid #fff;border-radius:calc(20px*var(--u));padding:calc(12px*var(--u));color:#075d92;text-align:center;box-shadow:0 8px 20px rgba(8,145,216,.22);font-family:inherit;cursor:pointer}
+.island .emo{font-size:calc(32px*var(--u));display:block}
+.island b{font-size:calc(17px*var(--u));display:block}
+.island small{display:block;color:#386d8a;font-size:calc(12px*var(--u));line-height:1.55;font-weight:700}
+.island.lock{filter:grayscale(.55);opacity:.72;cursor:default}
+.island .wx{display:inline-block;background:#ffffffd9;border-radius:99px;padding:2px 10px;margin-top:4px}
+.island .go2{display:block;margin-top:7px;background:linear-gradient(180deg,#22c3ee,#0891d8);color:#fff;border-radius:12px;padding:8px;font-weight:900}
+.island.lock .go2{background:#d7ecf7;color:#7aa7bd}
+@media(max-width:700px){.islandGrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-height:520px){#scr-adventure .note{display:none}.island .emo{font-size:calc(26px*var(--u))}}
 </style>
 </head>
 <body>
@@ -325,17 +339,26 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
     <button class="bigbtn" style="background:linear-gradient(180deg,#22c3ee,#0891d8);box-shadow:0 6px 0 #0673b8" onclick="startRace(state.unlockedStage>24?24:state.unlockedStage,false)" id="btnQuick">⚡ سباق سريع</button></div>
   </div>
   <div class="grid2">
+    <button class="card" onclick="go('adventure')" style="background:linear-gradient(140deg,#fff7dd,#ffe9b0)"><span class="ic">🏝️</span><b data-i="adv">مغامرة الجزر</b><span data-i="advD">كنوز ومهام وطقس</span></button>
     <button class="card" onclick="go('garage')"><span class="ic">🚤</span><b data-i="garage">الكراج</b><span data-i="garageD">10 قوارب وتطوير</span></button>
     <button class="card" onclick="go('online')"><span class="ic">🌐</span><b data-i="online">أونلاين</b><span data-i="onlineD">أشباح وصدارة وغرف</span></button>
     <button class="card" onclick="go('tournament')"><span class="ic">🏆</span><b data-i="tourn">البطولة الأسبوعية</b><span data-i="tournD">نقاط وجوائز عملات</span></button>
     <button class="card" onclick="go('shop')"><span class="ic">🪙</span><b data-i="shop">متجر العملات</b><span data-i="shopD">حزم العملات</span></button>
     <button class="card" onclick="go('settings')"><span class="ic">⚙️</span><b data-i="settings">الإعدادات</b><span data-i="settingsD">تحكم ولغة وصوت</span></button>
   </div>
+  <div class="advBanner" id="dailyEventBox"></div>
   <div class="announce" id="announceBox"></div><div id="adminHomeCard"></div>
   <div class="profileStrip"><div class="avatar">🧭</div><div style="flex:1"><b id="profName"></b> <span id="profLevel"></span><div class="xpbar"><i id="xpFill"></i></div><small id="profStats" style="color:#5b8aa5"></small></div><div style="font-size:30px">🏆</div></div>
   <h2 class="secT" style="margin-top:14px" data-i="missionsT">🎯 مهام اليوم</h2><div id="missionList"></div>
   <div class="note" style="margin-top:12px" id="homeNote"></div>
-  <div class="ver" id="verTap">سباق البحار • إصدار 3.1</div>
+  <div class="ver" id="verTap">سباق البحار • إصدار 3.2</div>
+</section>
+
+<section id="scr-adventure" class="screen">
+  <h2 class="secT" data-i="advT">🏝️ مغامرة الجزر والكنوز</h2>
+  <div class="advBanner" id="advEventBox"></div>
+  <div class="note" data-i="advHow" style="margin-bottom:12px">أبحر بين الجزر، اجمع صناديق الكنز في الطريق، وانتبه للطقس: الرياح والمطر يدفعان قاربك. أكمل جزيرة لتفتح التالية!</div>
+  <div class="islandGrid" id="islandList"></div>
 </section>
 
 <section id="scr-garage" class="screen">
@@ -404,7 +427,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
   <div id="accountBox"></div>
   <h2 class="secT" style="margin-top:18px" data-i="achT">🏅 الإنجازات</h2><div id="achList"></div>
   <button class="act" style="background:linear-gradient(180deg,#ff9a7a,#f26d3d);box-shadow:0 4px 0 #c24a1e;margin-top:22px" onclick="resetProgress()" data-i="reset">تصفير التقدم</button>
-  <div class="ver" id="verTap2">سباق البحار • إصدار 3.1</div>
+  <div class="ver" id="verTap2">سباق البحار • إصدار 3.2</div>
 </section>
 
 <section id="scr-admin" class="screen">
@@ -414,6 +437,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 
 <nav class="nav">
   <button data-nav="home" class="on" onclick="go('home')"><span class="ic">🏠</span><span data-i="home">الرئيسية</span></button>
+  <button data-nav="adventure" onclick="go('adventure')"><span class="ic">🏝️</span><span data-i="advShort">مغامرة</span></button>
   <button data-nav="stages" onclick="go('stages')"><span class="ic">🏁</span><span data-i="stages">المراحل</span></button>
   <button data-nav="garage" onclick="go('garage')"><span class="ic">🚤</span><span data-i="garage">الكراج</span></button>
   <button data-nav="online" onclick="go('online')"><span class="ic">🌐</span><span data-i="online">أونلاين</span></button>
@@ -468,7 +492,7 @@ input.txt{padding:calc(10px*var(--u));border-radius:calc(12px*var(--u));font-siz
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
-/* ===== سباق البحار 3.1 — bright boat racing. No ads. ===== */
+/* ===== سباق البحار 3.2 — bright boat racing. No ads. ===== */
 const API_BASE = 'https://boat-race-server.onrender.com'; // يُضبط عند ربط خادم اللعبة (Render) — انظر boat-race-server/README
 const GOOGLE_WEB_CLIENT_ID = ''; // public OAuth web client id only; secret stays on server
 const $ = id => document.getElementById(id);
@@ -507,7 +531,7 @@ const I18N = {
   sound:'الصوت الرئيسي',soundD:'الموسيقى والمحرك والماء وأصوات السباق',volume:'مستوى الصوت',volumeD:'الموسيقى والمحرك والماء والمؤثرات',testSound:'🔊 جرّب الصوت',playerName:'اسم المستخدم',playerNameD:'محجوز لك وحدك ويظهر في الصدارة',save:'حفظ',reset:'تصفير التقدم',
   speed:'السرعة',control:'التحكم',stability:'الثبات',selected:'✓ قاربك الحالي',select:'اختيار هذا القارب',buy:'فتح بـ',
   stage:'مرحلة',locked:'🔒',btnGhost:'👻 سباق ضد الأشباح',coins:'عملة',gas:'سرعة',brake:'فرامل',turbo:'⚡ تيربو',
-  ver:'سباق البحار • إصدار 3.1',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
+  ver:'سباق البحار • إصدار 3.2',adminPower:'وضع السرعة',adminPowerOn:'👑: مفعّلة',adminPowerOff:'👑: مطفأة',adminPowerDesc:'الأسرع في اللعبة 👑 سرعة قصوى +140% دائماً الأسرع • تسارع +200% • تيربو ×2 وأطول +100% • ثبات ×3 • تحكم +60%',adminPowerToggleOff:'إطفاء وضع السرعة واللعب عادياً',adminPowerToggleOn:'تفعيل وضع السرعة',homeNote:'🎮 التحكم: أزرار يمين ويسار كبيرة + سرعة وفرامل وتيربو، وحساسية تضبطها من الإعدادات. اضغط ⚡ تيربو لدفعة سرعة قوية، ويمتلئ من البوابات والعملات. أكمل المراحل لفتح قوارب أقوى!',
   onlineNote:'🌐 أونلاين حقيقي: «ابحث عن سباق» يطابقك مع لاعب حقيقي متصل الآن فقط — لا كمبيوتر ولا أشباح. إن لم يوجد لاعب، نبقى نبحث حتى يتصل واحد.',
   shopNote:'الشراء الحقيقي يُفعَّل بعد نشر اللعبة في Google Play وإنشاء منتجات العملات هناك. الآن تكسب العملات من السباقات والمراحل.',
   notLive:'الشراء لم يُفعَّل بعد',notLiveD:'حزم العملات تُشترى عبر Google Play بعد نشر اللعبة. لا دفع الآن — اجمع العملات من السباقات!',
@@ -528,7 +552,7 @@ const I18N = {
   sound:'Main sound',soundD:'Music, engine, water and race sounds',volume:'Volume',volumeD:'Music, engine, water and effects',testSound:'🔊 Test sound',playerName:'Username',playerNameD:'Reserved for you, shown on the leaderboard',save:'Save',reset:'Reset progress',
   speed:'Speed',control:'Control',stability:'Stability',selected:'✓ Your boat',select:'Select this boat',buy:'Unlock for',
   stage:'Stage',locked:'🔒',btnGhost:'👻 Race the Ghosts',coins:'coins',gas:'GAS',brake:'BRAKE',turbo:'⚡ TURBO',
-  ver:'Sailor Boat Race • Version 3.1',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
+  ver:'Sailor Boat Race • Version 3.2',adminPower:'Speed Mode',adminPowerOn:'👑 Speed Mode: ON',adminPowerOff:'👑 Speed Mode: OFF',adminPowerDesc:'Fastest in the game 👑 Top speed +140%, always fastest • Acceleration +200% • Turbo ×2, +100% longer • Stability ×3 • Steering +60%',adminPowerToggleOff:'Turn Speed Mode off and play normally',adminPowerToggleOn:'Turn Speed Mode on',homeNote:'🎮 Controls: big left/right buttons + gas, brake and turbo, with sensitivity in Settings. Hold ⚡ TURBO for a strong speed boost; gates and coins refill it. Finish stages to unlock stronger boats!',
   onlineNote:'🌐 True online: Find Race matches you only with a real player connected right now — no computer, no ghosts. If nobody is online, we keep searching until someone connects.',
   shopNote:'Real purchases activate after the game is published on Google Play and coin products are created there. For now, earn coins by racing.',
   notLive:'Purchases not live yet',notLiveD:'Coin packs will be bought through Google Play after publishing. No payment now — earn coins by racing!',
@@ -557,6 +581,33 @@ Object.assign(I18N.ar,{antiCheat:'🛡️ ضد الغش: الخادم يتحقق
 Object.assign(I18N.en,{antiCheat:'🛡️ Anti-cheat: the server verifies your speed, distance, time and checkpoints in every race. Impossible jumps are rejected, tournament points count verified results only, and suspicious attempts are flagged to admin and may suspend the account.',newBoats:'New: 4 boats — Fast Omani Fishing, Patrol, Racing Sailboat and Jet Boat'});
 Object.assign(I18N.ar,{chatT:'الكلام مع الخصم',micOff:'المايك مطفأ',micReady:'المايك جاهز — اضغط مطولاً وتكلم',micRec:'يسجل… اترك الزر للإرسال',micPermT:'🎤 إذن المايك',micPermD:'المايك مطفأ الآن ولا يفتح إلا بإذنك. إذا وافقت، اضغط زر المايك مطولاً وتكلم، وخصمك يسمعك فقط إذا وافق هو أيضاً. تقدر ترفض وتكمل السباق عادياً، وتقدر تكتم أو توقف المايك أي وقت.',micAllow:'أوافق، افتح المايك',micDeny:'ليس الآن',micDenied:'المايك مطفأ — تقدر تتسابق عادياً',micNoOpp:'خصمك لم يوافق على الصوت بعد',micSent:'أُرسل صوتك 🎤',voiceMsg:'رسالة صوتية',playVoice:'▶ اسمع',muteOpp:'كتم الخصم',unmuteOpp:'إلغاء الكتم',blockOpp:'حظر',blockedMsg:'حظرت الخصم — لن تصلك رسائله',reportOpp:'بلاغ',reportedMsg:'أُرسل البلاغ للإدارة ✓',chatPh:'اكتب رسالة قصيرة…',quick:['سلام 👋','سباق جميل 🚤','أنا قادم! 💨','أحسنت 👏','مرة أخرى؟ 🔁'],chatReports:'بلاغات الدردشة',oppVoiceReady:'خصمك وافق على الصوت ✓',oppVoiceWait:'خصمك لم يوافق على الصوت بعد'});
 Object.assign(I18N.en,{chatT:'Talk with opponent',micOff:'Mic off',micReady:'Mic ready — hold & talk',micRec:'Recording… release to send',micPermT:'🎤 Microphone permission',micPermD:'Your mic is off and only opens with your permission. If you allow it, hold the mic button and talk; your opponent hears you only if they also allowed voice. You can decline and still race, and mute or stop the mic anytime.',micAllow:'Allow microphone',micDeny:'Not now',micDenied:'Mic off — you can still race',micNoOpp:'Opponent has not allowed voice yet',micSent:'Voice sent 🎤',voiceMsg:'Voice message',playVoice:'▶ Play',muteOpp:'Mute opponent',unmuteOpp:'Unmute',blockOpp:'Block',blockedMsg:'Opponent blocked — no more messages',reportOpp:'Report',reportedMsg:'Report sent to admin ✓',chatPh:'Type a short message…',quick:['Hello 👋','Nice race 🚤','I am coming! 💨','Well done 👏','Again? 🔁'],chatReports:'Chat reports',oppVoiceReady:'Opponent allowed voice ✓',oppVoiceWait:'Opponent has not allowed voice yet'});
+Object.assign(I18N.ar,{adv:'مغامرة الجزر',advShort:'مغامرة',advD:'كنوز ومهام وطقس',advT:'🏝️ مغامرة الجزر والكنوز',advHow:'أبحر بين الجزر، اجمع صناديق الكنز في الطريق، وانتبه للطقس: الرياح والمطر يدفعان قاربك. أكمل جزيرة لتفتح التالية!',advGo:'⛵ أبحر الآن',advLocked:'🔒 أكمل الجزيرة السابقة',advChests:'صناديق الكنز',advMission:'المهمة: اجمع',advChestWord:'صندوقاً',advGotChest:'وجدت كنزاً! 🧰',advDone:'🏝️ أكملت الجزيرة!',advNext:'الجزيرة التالية ▶',advEvent:'🎉 حدث اليوم',advEventD:'كنوز مضاعفة في',advWeather:'طقس اليوم',wx_sunny:'☀️ مشمس',wx_windy:'🌬️ رياح',wx_rain:'🌦️ مطر خفيف',wx_sunset:'🌅 غروب ذهبي',advBest:'أفضل كنوز',advReward:'جائزة الجزيرة'});
+Object.assign(I18N.en,{adv:'Island Adventure',advShort:'Adventure',advD:'Treasures, missions & weather',advT:'🏝️ Island & Treasure Adventure',advHow:'Sail between islands, collect treasure chests on the way, and watch the weather: wind and rain push your boat. Finish an island to unlock the next!',advGo:'⛵ Sail now',advLocked:'🔒 Finish the previous island',advChests:'Treasure chests',advMission:'Mission: collect',advChestWord:'chests',advGotChest:'Treasure found! 🧰',advDone:'🏝️ Island complete!',advNext:'Next island ▶',advEvent:'🎉 Daily event',advEventD:'Double treasure on',advWeather:'Today weather',wx_sunny:'☀️ Sunny',wx_windy:'🌬️ Windy',wx_rain:'🌦️ Light rain',wx_sunset:'🌅 Golden sunset',advBest:'Best chests',advReward:'Island reward'});
+const ISLANDS=[
+ {ar:'جزيرة الهلال',en:'Crescent Island',emo:'🌙',map:0,len:1500,chests:5,need:3,reward:350,bg:'linear-gradient(160deg,#dff6ff,#8fe0f7)'},
+ {ar:'جزيرة المرجان',en:'Coral Island',emo:'🪸',map:1,len:1900,chests:6,need:4,reward:500,bg:'linear-gradient(160deg,#e0fff7,#7fe6dd)'},
+ {ar:'جزيرة الصيادين',en:'Fishermen Island',emo:'🎣',map:2,len:2300,chests:7,need:5,reward:700,bg:'linear-gradient(160deg,#e8f6ff,#9fd8f7)'},
+ {ar:'جزيرة اللؤلؤ',en:'Pearl Island',emo:'🦪',map:1,len:2700,chests:8,need:6,reward:950,bg:'linear-gradient(160deg,#fff0f6,#ffd6e8)'},
+ {ar:'جزيرة الكنز',en:'Treasure Island',emo:'🧰',map:3,len:3200,chests:9,need:7,reward:1300,bg:'linear-gradient(160deg,#fff7dd,#ffd84d)'},
+ {ar:'جزيرة الذهب',en:'Golden Island',emo:'👑',map:3,len:3800,chests:10,need:8,reward:2000,bg:'linear-gradient(160deg,#fff3c4,#ffb62e)'}];
+const WEATHERS=['sunny','windy','rain','sunset'];
+function daySeed(){const d=new Date();return d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();}
+function weatherOf(i){return WEATHERS[(daySeed()+i)%4];}
+function eventIsland(){return daySeed()%ISLANDS.length;}
+function advState(){state.adv=state.adv||{unlocked:1,stars:{},chests:{}};state.adv.stars=state.adv.stars||{};state.adv.chests=state.adv.chests||{};return state.adv;}
+function renderAdventure(){const t=T(),a=advState(),ev=eventIsland();
+  const evTxt=t.advEvent+': '+t.advEventD+' '+(state.lang==='ar'?ISLANDS[ev].ar:ISLANDS[ev].en)+' '+ISLANDS[ev].emo+' • '+t.advWeather+': '+t['wx_'+weatherOf(ev)];
+  const b1=$('advEventBox');if(b1)b1.textContent=evTxt;const b2=$('dailyEventBox');if(b2)b2.textContent=evTxt;
+  const el=$('islandList');if(!el)return;
+  el.innerHTML=ISLANDS.map((is,i)=>{const open=i<a.unlocked,st=a.stars[i]||0,wx=weatherOf(i);
+    return `<button class="island ${open?'':'lock'}" style="background:${is.bg}" onclick="${open?`startAdventure(${i})`:''}">
+    <span class="emo">${is.emo}</span><b>${state.lang==='ar'?is.ar:is.en}</b>
+    <small>${'★'.repeat(st)}${'☆'.repeat(3-st)} • 📏 ${is.len}m</small>
+    <small>🧰 ${t.advMission} ${is.need}/${is.chests} ${t.advChestWord}${a.chests[i]?' • '+t.advBest+': '+a.chests[i]:''}</small>
+    <small>${t.advReward}: 🪙 ${is.reward}${i===ev?' ×2 🎉':''}</small>
+    <small class="wx">${t['wx_'+wx]}</small>
+    <span class="go2">${open?t.advGo:t.advLocked}</span></button>`;}).join('');}
+function startAdventure(i){const is=ISLANDS[i];startRace(4+i*3,false,null,{island:i,weather:weatherOf(i),double:i===eventIsland()});}
 function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
   const map = Math.floor((n-1)/6), k = (n-1)%6;
   return {n, map, len: Math.round((900 + n*70)*1.5),
@@ -567,11 +618,11 @@ function stageCfg(n){ // 1..24 — 2.5: races are 50% longer (1455m..3870m)
 let state;
 function defState(){return {coins:500,gems:25,wear:{},owned:[0],sel:0,unlockedStage:1,stars:{},best:{},
   up:{engine:0,turbo:0,stab:0},engineMax:0,lang:'ar',sens:100,tilt:false,sound:true,volume:80,adminUnlocked:false,adminPower:true,
-  name:'',xp:0,stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},tournPrizeSeen:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
+  name:'',xp:0,adv:{unlocked:1,stars:{},chests:{}},stats:{races:0,wins:0,coins:0,gates:0,crashes:0},colors:{},missionDay:'',missionProg:{},missionClaimed:{},ach:{},tournPrizeSeen:{},account:null,pid:'p'+Math.random().toString(36).slice(2,10),queue:[]};}
 function load(){try{state=Object.assign(defState(),JSON.parse(localStorage.getItem('br_state_v1')||'{}'));}catch(e){state=defState();}
   if(state.adminUnlocked&&state.adminPower==null)state.adminPower=true;
   if(!state.distanceV25){state.best=state.best||{};for(const k in state.best)state.best[k]=Math.round(state.best[k]*1.5*10)/10;state.distanceV25=true;}
-  state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.wear=state.wear||{};state.gems=Math.max(0,+state.gems||0);if(!state.gemsV31){state.gems+=25;state.gemsV31=true;}state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.tournPrizeSeen=state.tournPrizeSeen||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
+  state.up=Object.assign({engine:0,turbo:0,stab:0},state.up||{});state.engineMax=Math.max(state.engineMax||0,state.up.engine||0);state.stats=Object.assign({races:0,wins:0,coins:0,gates:0,crashes:0},state.stats||{});state.colors=state.colors||{};state.wear=state.wear||{};state.gems=Math.max(0,+state.gems||0);if(!state.gemsV31){state.gems+=25;state.gemsV31=true;}state.adv=state.adv||{unlocked:1,stars:{},chests:{}};state.missionProg=state.missionProg||{};state.missionClaimed=state.missionClaimed||{};state.tournPrizeSeen=state.tournPrizeSeen||{};state.ach=state.ach||{};state.xp=+state.xp||0;ensureMissions();if(state.sound==null)state.sound=true;state.volume=Math.max(0,Math.min(100,+state.volume||0));if(!state.volume&&state.sound)state.volume=80;}
 function save(){localStorage.setItem('br_state_v1',JSON.stringify(state));$('coinN').textContent=state.coins.toLocaleString();const gn=$('gemN');if(gn)gn.textContent=(state.gems||0).toLocaleString();}
 const T=()=>I18N[state.lang]||I18N.ar;
 /* Hidden manager power: only after hidden admin activation. */
@@ -768,7 +819,8 @@ function ensureMissions(){if(state.missionDay!==todayKey()){state.missionDay=tod
 const MISSIONS=[
  {id:'races',icon:'🏁',goal:3,reward:300,ar:'أكمل 3 سباقات اليوم',en:'Finish 3 races today'},
  {id:'coins',icon:'🪙',goal:300,reward:250,ar:'اجمع 300 عملة في الطريق',en:'Collect 300 track coins'},
- {id:'gates',icon:'⛩️',goal:5,reward:350,ar:'اعبر 5 بوابات',en:'Pass 5 gates'}];
+ {id:'gates',icon:'⛩️',goal:5,reward:350,ar:'اعبر 5 بوابات',en:'Pass 5 gates'},
+ {id:'chests',icon:'🧰',goal:3,reward:400,ar:'اجمع 3 صناديق كنز في المغامرة',en:'Collect 3 treasure chests in Adventure'}];
 const ACHS=[
  {id:'first',icon:'🌊',ar:'أول سباق',en:'First race',test:()=>state.stats.races>=1},
  {id:'win',icon:'🏆',ar:'أول انتصار',en:'First win',test:()=>state.stats.wins>=1},
@@ -984,7 +1036,7 @@ function go(s){if(s==='admin'&&!isAdmin())s='home';document.querySelectorAll('.s
   $('scr-'+s).classList.add('on');
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.nav===s));
   window.scrollTo(0,0);
-  if(s==='garage')renderGarage(); if(s==='stages')renderStages();
+  if(s==='adventure')renderAdventure(); if(s==='garage')renderGarage(); if(s==='stages')renderStages();
   if(s==='shop')renderShop(); if(s==='online')renderOnline(); if(s==='tournament')renderTournament(); if(s==='settings'){renderSettings();renderAch();renderAccount();} if(s==='home')renderProfile(); if(s==='admin')loadAdminData();}
 function applyLang(){const t=T();document.documentElement.lang=state.lang;document.documentElement.dir=t.dir;
   $('appSub').textContent=t.appSub;$('homeTag').textContent=t.homeTag;
@@ -993,7 +1045,7 @@ function applyLang(){const t=T();document.documentElement.lang=state.lang;docume
   $('btnGas').textContent=t.gas;$('btnBrake').textContent=t.brake;$('btnTurbo').textContent=t.turbo;updateAdminHud();
   document.querySelectorAll('[data-i]').forEach(e=>{const k=e.dataset.i;if(t[k])e.textContent=t[k];});
   $('langAr').classList.toggle('on',state.lang==='ar');$('langEn').classList.toggle('on',state.lang==='en');
-  renderGarage();renderStages();renderShop();renderOnline();renderProfile();renderAch();renderAccount();renderAdminVisibility();renderAnnouncement();if($('btnFindRace'))$('btnFindRace').textContent=t.findRace;}
+  renderAdventure();renderGarage();renderStages();renderShop();renderOnline();renderProfile();renderAch();renderAccount();renderAdminVisibility();renderAnnouncement();if($('btnFindRace'))$('btnFindRace').textContent=t.findRace;}
 function setLang(l){state.lang=l;save();applyLang();}
 function toggleSet(k){state[k]=!state[k];save();renderSettings();
   if(k==='sound'){if(state.sound){ensureAudio();applyVolume();testSound();}
@@ -1364,7 +1416,7 @@ async function claimTournPrize(){checkTournAuto();} // v3.1 auto-delivery, no cl
 
 /* ---------- server sync (queue until API_BASE is set) ---------- */
 function syncSoon(){const payload={pid:state.pid,name:state.name,coins:state.coins,owned:state.owned,
-  sel:state.sel,gems:state.gems,wear:state.wear,unlockedStage:state.unlockedStage,stars:state.stars,best:state.best,up:state.up,engineMax:state.engineMax,xp:state.xp,points:state.xp,stats:state.stats,colors:state.colors,email:state.account?state.account.email:'',isAdmin:adminPowerOn()};
+  sel:state.sel,gems:state.gems,wear:state.wear,unlockedStage:state.unlockedStage,stars:state.stars,best:state.best,up:state.up,engineMax:state.engineMax,xp:state.xp,points:state.xp,stats:state.stats,colors:state.colors,adv:state.adv,email:state.account?state.account.email:'',isAdmin:adminPowerOn()};
   if(!API_BASE){state.queue=[payload];save();return;}
   fetch(API_BASE+'/api/players/sync',{method:'POST',headers:authHeaders(),
     body:JSON.stringify(payload)}).catch(()=>{state.queue=[payload];save();});}
@@ -1387,8 +1439,12 @@ $('verTap2').addEventListener('click',verTap);
 const cv=$('cv'),ctx=cv.getContext('2d');
 let R=null,keys={},tiltX=0;
 function seededRand(seed){let s=seed*9973+17;return()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};}
-function startRace(stageN,ghostMode,online){ensureAudio();sfx('rev');
-  const cfg=stageCfg(stageN),rnd=seededRand(stageN*31+(ghostMode?7:0));
+function startRace(stageN,ghostMode,online,adv){ensureAudio();sfx('rev');
+  const cfg=stageCfg(stageN),rnd=seededRand(stageN*31+(ghostMode?7:0)+(adv?adv.island*101:0));
+  let advChests=[];
+  if(adv){const is=ISLANDS[adv.island];cfg.map=is.map;cfg.len=is.len;cfg.reward=is.reward*(adv.double?2:1);
+    cfg.target=Math.round(is.len/26*10)/10;cfg.buoys=10+adv.island*4;cfg.gates=4+adv.island;
+    for(let i=0;i<is.chests;i++)advChests.push({d:150+(is.len-300)*(i+0.5)/is.chests+rnd()*50,x:rnd()*1.6-0.8,got:false});}
   const tournHard=!!(online&&online.tournament);
   if(tournHard){cfg.buoys=Math.round(cfg.buoys*1.45);cfg.gates=Math.max(3,cfg.gates-1);} // harder: more buoys, fewer turbo gates
   const buoys=[],coinsA=[],gates=[];
@@ -1401,7 +1457,7 @@ function startRace(stageN,ghostMode,online){ensureAudio();sfx('rev');
   R={cfg,ghostMode,online:online||null,t:0,dist:0,x:0,vx:0,speed:0,coins:0,turbo:1,
      cd:online?Math.max(0.3,((online.startAt||0)-((online.serverNow||Date.now())+0))/1000):3.999,
      running:false,done:false,oppPoll:0,
-     buoys,coinsA,gates,tournHard,checkpoints:[{d:0,t:0}],cpNext:0.25,shake:0,spray:[],gateCount:0,coinCount:0,crashCount:0,camera:0,steerSmooth:0,posNow:4,adminPower:power.admin,power,prevKeys:{},splashCd:0,lastCd:4,
+     buoys,coinsA,gates,tournHard,adv:adv||null,chests:advChests,chestGot:0,checkpoints:[{d:0,t:0}],cpNext:0.25,shake:0,spray:[],gateCount:0,coinCount:0,crashCount:0,camera:0,steerSmooth:0,posNow:4,adminPower:power.admin,power,prevKeys:{},splashCd:0,lastCd:4,
      maxSpeed:power.maxSpeed,ghostMaxSpeed:power.normalMaxSpeed,
      ghosts:online?[{dist:0,x:0.55,targetDist:0,targetX:0.55,base:0,ph:0,boat:oppBoat,
        name:'🌐 '+((online.opponent&&online.opponent.name)||'لاعب'),finished:false}]
@@ -1474,7 +1530,8 @@ function update(dt){
   if(R.cpNext<=1&&R.dist>=R.cfg.len*R.cpNext){R.checkpoints.push({d:Math.round(R.dist),t:Math.round(R.t*10)/10});R.cpNext+=0.25;}
   updateRaceAudio(R.speed/R.maxSpeed,!!keys.gas,!!keys.brake,turboOn,steer);
   // waves push (stability resists)
-  const wave=Math.sin(R.t*1.7+R.dist*0.02)*(R.tournHard?0.30:0.16)/((boat.stab*0.55+state.up.stab*0.35)*(R.adminPower?ADMIN_BOOST.stability:1));
+  const wxF=R.adv?(R.adv.weather==='windy'?2.1:R.adv.weather==='rain'?1.6:R.adv.weather==='sunset'?0.8:1):1;
+  const wave=Math.sin(R.t*1.7+R.dist*0.02)*(R.tournHard?0.30:0.16)*wxF/((boat.stab*0.55+state.up.stab*0.35)*(R.adminPower?ADMIN_BOOST.stability:1));
   R.x+=wave*dt;R.shake=Math.max(0,R.shake-dt*2.4);
   // spray
   if(R.speed>4){const n=R.speed>30?4:(R.speed>16?3:2);
@@ -1485,6 +1542,10 @@ function update(dt){
   // pickups / buoys / gates
   for(const c of R.coinsA)if(!c.got&&Math.abs(c.d-R.dist)<2.4&&Math.abs(c.x-R.x)<0.24){
     c.got=true;R.coins+=10;R.coinCount+=10;R.turbo=Math.min(1,R.turbo+0.06);sfx('coin');}
+  if(R.adv)for(const c of R.chests)if(!c.got&&Math.abs(c.d-R.dist)<2.8&&Math.abs(c.x-R.x)<0.28){
+    c.got=true;R.chestGot++;const gain=(R.adv.double?120:60);R.coins+=gain;R.turbo=Math.min(1,R.turbo+0.25);
+    ensureMissions();state.missionProg.chests=(state.missionProg.chests||0)+1;sfx('gate');
+    toast(T().advGotChest+' +'+gain+'🪙 ('+R.chestGot+'/'+ISLANDS[R.adv.island].chests+')');}
   for(const b of R.buoys)if(!b.hit&&Math.abs(b.d-R.dist)<2.2&&Math.abs(b.x-R.x)<0.22){
     b.hit=true;R.crashCount++;R.speed*=0.42;R.shake=1;sfx('crash');toast(T().crash);}
   for(const g of R.gates)if(!g.passed&&!g.missed&&R.dist>=g.d){
@@ -1510,7 +1571,7 @@ function update(dt){
   }
   // HUD
   const pos=R.online?(R.ghosts[0].finished?2:(R.dist>=R.ghosts[0].dist?1:2)):1+R.ghosts.filter(g=>g.dist>R.dist).length;
-  $('hudPos').textContent=pos+'/'+(R.online?2:4);$('hudTime').textContent=fmtTime(R.t)+' • '+(state.lang==='ar'?'مرحلة ':'Stage ')+R.cfg.n;
+  $('hudPos').textContent=pos+'/'+(R.online?2:4);$('hudTime').textContent=fmtTime(R.t)+' • '+(R.adv?('🏝️ 🧰'+R.chestGot+'/'+ISLANDS[R.adv.island].chests+' '+T()['wx_'+R.adv.weather]):((state.lang==='ar'?'مرحلة ':'Stage ')+R.cfg.n));
   $('hudCoins').textContent=R.coins;
   $('hudSpeed').textContent=Math.round(R.speed*1.94)+' kn';
   $('btnTurbo').textContent=T().turbo+' '+Math.round(R.turbo*100)+'%';
@@ -1534,12 +1595,17 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
   state.missionProg.coins=(state.missionProg.coins||0)+R.coinCount;
   state.missionProg.gates=(state.missionProg.gates||0)+R.gateCount;
   const xpGain=80+(R.t<=cfg.target?90:(R.t<=cfg.target*1.25?60:30))+(pos===1?70:0);state.xp+=xpGain;
-  const stars=R.t<=cfg.target?3:(R.t<=cfg.target*1.25?2:1);
+  let stars=R.t<=cfg.target?3:(R.t<=cfg.target*1.25?2:1);
+  if(R.adv){const is=ISLANDS[R.adv.island],a=advState();
+    stars=R.chestGot>=is.need?(R.t<=cfg.target?3:2):1;
+    a.stars[R.adv.island]=Math.max(a.stars[R.adv.island]||0,stars);
+    a.chests[R.adv.island]=Math.max(a.chests[R.adv.island]||0,R.chestGot);
+    if(R.adv.island+2>a.unlocked&&a.unlocked<ISLANDS.length)a.unlocked=R.adv.island+2;}
   const gemsEarned=(pos===1?(R.online?2:1):0)+(stars===3?1:0);
   if(gemsEarned)state.gems=(state.gems||0)+gemsEarned;
-  state.stars[cfg.n]=Math.max(state.stars[cfg.n]||0,stars);
+  if(!R.adv){state.stars[cfg.n]=Math.max(state.stars[cfg.n]||0,stars);
   if(!state.best[cfg.n]||R.t<state.best[cfg.n])state.best[cfg.n]=Math.round(R.t*10)/10;
-  if(cfg.n>=state.unlockedStage&&state.unlockedStage<24)state.unlockedStage=cfg.n+1;
+  if(cfg.n>=state.unlockedStage&&state.unlockedStage<24)state.unlockedStage=cfg.n+1;}
   save();syncSoon();
   if(API_BASE){const nonce=state.pid+'-'+cfg.n+'-'+Math.round(R.t*10)+'-'+Date.now();
     fetch(API_BASE+'/api/results',{method:'POST',headers:authHeaders(),
@@ -1553,11 +1619,11 @@ function finishRace(pos){R.done=true;const t=T(),cfg=R.cfg;
       tournData=d;if(d&&d.me&&before!=null&&d.me.points>before){toast('🏆 +'+(d.me.points-before)+' '+T().tournEarned);sfx('gate');return;}}catch(e){}
       if(tries<8)setTimeout(poll,1500);};setTimeout(poll,1200);}
   const stageN=cfg.n,ghost=R.ghostMode,onlineRace=!!R.online,total=onlineRace?2:4;
-  modal(`<h2>${t.finish}</h2><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+  modal(`<h2>${R.adv?t.advDone+' '+(state.lang==='ar'?ISLANDS[R.adv.island].ar:ISLANDS[R.adv.island].en)+' 🧰 '+R.chestGot+'/'+ISLANDS[R.adv.island].chests:t.finish}</h2><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
     <p>${t.pos}: <b>${pos}/${total}</b> • ${t.time}: <b>${fmtTime(R.t)}</b></p>
     <div class="resultGrid"><div>${t.stageReward}<b>🪙 ${cfg.reward}</b></div><div>${t.posBonus}<b>🪙 ${posBonus}</b></div><div>${t.timeBonus}<b>🪙 ${timeBonus}</b></div><div>${t.collected}<b>🪙 ${R.coins}</b></div></div>
     <p>${t.earned}: <b>🪙 ${earned}</b>${gemsEarned?' + <b>💎 '+gemsEarned+'</b>':''} • +${xpGain} ${t.xp}<br>🔧 ${t.condition}: <b>${boatCondition(state.sel)}%</b>${boatCondition(state.sel)<40?' — '+t.wearWarn:''}</p>
-    <div class="resultBtns">${onlineRace?`<button class="act gold" onclick="closeModal();quitRace();go('online');findRace()">${t.findRace}</button>`
+    <div class="resultBtns">${R.adv?(R.adv.island+1<ISLANDS.length?`<button class="act gold" onclick="closeModal();startAdventure(${R.adv.island+1})">${t.advNext}</button>`:'')+'<button class="act" onclick="closeModal();startAdventure('+R.adv.island+')">'+t.again+'</button><button class="act" onclick="closeModal();quitRace();go(\'adventure\')">'+t.adv+'</button>':onlineRace?`<button class="act gold" onclick="closeModal();quitRace();go('online');findRace()">${t.findRace}</button>`
       :(stageN<24?`<button class="act gold" onclick="closeModal();startRace(${stageN+1},${ghost})">${t.next} ▶</button>`:'')}
     ${onlineRace?'':`<button class="act" onclick="closeModal();startRace(${stageN},${ghost})">${t.again}</button>`}
     <button class="act" onclick="closeModal();quitRace()">${t.menu}</button></div>
@@ -1749,6 +1815,15 @@ function drawBoatShape(x,y,w,boat,tilt,alpha,speedF,opts){opts=opts||{};const eT
     for(let k=0;k<turboLv;k++){ctx.lineWidth=Math.max(1.4,2.6*u);ctx.beginPath();
       ctx.moveTo(-W*.20+k*W*.09,L*.30);ctx.lineTo(-W*.13+k*W*.09,L*.20);ctx.stroke();}}
   const es=0.78+eTier*0.13; // bigger engine = visibly bigger outboard
+  // stern flag + anchor + nameplate (realistic details)
+  ctx.strokeStyle='#8aa5b1';ctx.lineWidth=2*u;ctx.beginPath();ctx.moveTo(W*.30,L*.34);ctx.lineTo(W*.34,L*.10);ctx.stroke();
+  ctx.fillStyle=boat.acc;ctx.beginPath();ctx.moveTo(W*.34,L*.10);
+  ctx.quadraticCurveTo(W*.48,L*.13+Math.sin(performance.now()/180)*2*u,W*.34,L*.20);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#5b7180';ctx.lineWidth=2.2*u;ctx.beginPath();
+  ctx.moveTo(0,-L*.44);ctx.lineTo(0,-L*.36);ctx.moveTo(-W*.07,-L*.38);ctx.quadraticCurveTo(0,-L*.33,W*.07,-L*.38);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.92)';roundRect(-W*.20,L*.315,W*.40,L*.045,W*.02);ctx.fill();
+  ctx.fillStyle=boat.deep;ctx.font='900 '+(6.5*u)+'px Cairo';ctx.textAlign='center';
+  ctx.fillText('SAILOR',0,L*.348);
   const engines=boat.kind==='jet'?[]
     :boat.kind==='cat'?[-W*.34,W*.34]
     :boat.kind==='sail'?[0]
@@ -1782,7 +1857,9 @@ function draw(){
   const horizon=H*0.30,boatY=H*0.76,cx=W/2;
   // bright sky
   let g=ctx.createLinearGradient(0,0,0,horizon);
-  g.addColorStop(0,'#7fd4ff');g.addColorStop(1,'#dff6ff');
+  if(R.adv&&R.adv.weather==='sunset'){g.addColorStop(0,'#ffd9a0');g.addColorStop(1,'#fff3d6');}
+  else if(R.adv&&R.adv.weather==='rain'){g.addColorStop(0,'#a8d8f0');g.addColorStop(1,'#e6f4fb');}
+  else{g.addColorStop(0,'#7fd4ff');g.addColorStop(1,'#dff6ff');}
   ctx.fillStyle=g;ctx.fillRect(0,0,W,horizon+2);
   // sun + clouds
   ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(W*0.10,horizon*0.42,30*dpr,0,7);ctx.fill();
@@ -1887,6 +1964,17 @@ function draw(){
     for(const gx of[gx1,gx2]){ctx.fillStyle='#ff8a00';ctx.beginPath();
       ctx.arc(gx,y,Math.max(2,11*dpr*k),0,7);ctx.fill();ctx.fillStyle='#fff';
       ctx.beginPath();ctx.arc(gx,y,Math.max(1,5*dpr*k),0,7);ctx.fill();}}
+  // treasure chests (adventure)
+  if(R.adv)for(const c of [...R.chests].sort(farFirst)){if(c.got)continue;const rel=c.d-R.dist;
+    if(rel<-6||rel>330)continue;const {y,k}=proj(rel),bx=pxAt(c.x,k),bob=Math.sin(R.t*3.4+c.d)*4*dpr*k;
+    const cw=Math.max(6,42*dpr*k),ch2=cw*0.72,cy=y+bob;
+    ctx.fillStyle='rgba(255,216,77,.45)';ctx.beginPath();ctx.arc(bx,cy,cw*0.85,0,7);ctx.fill();
+    ctx.fillStyle='#a9743f';roundRect(bx-cw/2,cy-ch2/2,cw,ch2,cw*0.12);ctx.fill();
+    ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.ellipse(bx,cy-ch2/2,cw/2,ch2*0.34,0,Math.PI,0);ctx.fill();
+    ctx.strokeStyle='#ffd84d';ctx.lineWidth=Math.max(1.4,4*dpr*k);
+    ctx.beginPath();ctx.moveTo(bx,cy-ch2*0.82);ctx.lineTo(bx,cy+ch2/2);ctx.stroke();
+    ctx.fillStyle='#ffd84d';ctx.beginPath();ctx.arc(bx,cy,cw*0.13,0,7);ctx.fill();
+    if(k>0.22){ctx.font=(20*dpr*k)+'px Cairo';ctx.textAlign='center';ctx.fillText('✨',bx,cy-ch2*0.95);}}
   // coins
   for(const c of [...R.coinsA].sort(farFirst)){if(c.got)continue;const rel=c.d-R.dist;
     if(rel<-6||rel>330)continue;const {y,k}=proj(rel);
@@ -1922,6 +2010,14 @@ function draw(){
   if(R.adminPower){ctx.font=(30*dpr)+'px Cairo';ctx.textAlign='center';
     ctx.fillText('👑',pxp,boatY+bob-62*dpr);}
   ctx.restore();
+  // weather overlay (light, never dark)
+  if(R.adv&&R.adv.weather==='rain'){ctx.strokeStyle='rgba(140,200,240,.65)';ctx.lineWidth=2*dpr;ctx.lineCap='round';
+    for(let i=0;i<70;i++){const rx=((i*173+R.t*260)%W),ry=((i*97+R.t*720)%H);
+      ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx-6*dpr,ry+20*dpr);ctx.stroke();}}
+  if(R.adv&&R.adv.weather==='windy'){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=3*dpr;ctx.lineCap='round';
+    for(let i=0;i<16;i++){const rx=((i*211+R.t*520)%(W+200))-100,ry=H*0.18+((i*83)%Math.max(1,H*0.55));
+      ctx.beginPath();ctx.moveTo(rx,ry);ctx.quadraticCurveTo(rx+42*dpr,ry-8*dpr,rx+86*dpr,ry);ctx.stroke();}}
+  if(R.adv&&R.adv.weather==='sunset'){ctx.fillStyle='rgba(255,190,90,.14)';ctx.fillRect(0,0,W,H);}
   // light speed streaks at high speed / turbo
   const sr=R.speed/R.maxSpeed;
   if(sr>0.72){ctx.strokeStyle=`rgba(255,255,255,${Math.min(.45,(sr-.72)*1.1)})`;ctx.lineWidth=3*dpr;ctx.lineCap='round';
